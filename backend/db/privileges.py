@@ -81,7 +81,8 @@ def menu_privilege_catalog() -> list[dict]:
             "permission": key,
             "label": meta.get("label", key),
             "description": meta.get("description", ""),
-            "flag": int(row.get("flag") or 1),
+            # Keep flag 0. ``int(flag or 1)`` treated 0 as missing and became 1.
+            "flag": int(row["flag"]) if row.get("flag") is not None else 1,
         })
     return out
 

@@ -656,6 +656,13 @@
           "integer": false,
           "required": false,
           "default": null
+        },
+        {
+          "name": "flag",
+          "kind": "scalar",
+          "integer": true,
+          "required": false,
+          "default": 1
         }
       ],
       "primary_key": [

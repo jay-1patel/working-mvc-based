@@ -243,6 +243,14 @@ def register_send2_admin(
             f"username '{plain_username}' is already used by admins.id={by_username.get('id')}"
         )
 
+    if existing:
+        existing_plain = str(existing.get("username") or "").strip()
+        if existing_plain and existing_plain not in (stored_username, legacy_username):
+            # Re-signup must not rename / take over another admin's row by id.
+            raise Send2RegisterError(
+                f"admins.id={admin_id} is already registered to a different username"
+            )
+
     tenant_id = _resolve_signup_tenant_id(
         existing_admin=existing,
         requested_tenant_id=tenant_id,

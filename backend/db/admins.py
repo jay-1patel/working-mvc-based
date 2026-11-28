@@ -126,7 +126,7 @@ def list_admins() -> list:
     return [_perm(dict(r)) for r in rows]
 
 
-def update_admin(username: str, **kwargs) -> bool:
+def update_admin(username: str, /, **kwargs) -> bool:
     """Update an admin row. Prefer ``admin_id=`` when the caller has it — username
     encoding mismatches otherwise look like a successful write that never landed.
     """

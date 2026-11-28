@@ -2202,13 +2202,15 @@ def impersonate_tenant(
     return _impersonate_target(current_admin, target, via="tenant")
 
 
-﻿# ── menu_privilege + menu_set_privilege ───────────────────────────────────────
-# Auth (headers only): username + session_id
+# ── menu_privilege + menu_set_privilege ───────────────────────────────────────
+# Auth: username + session_id (headers, or a matching JSON body)
 #   POST /api/auth/menu-privileges/users  → dropdown (id + username)
+#   GET|POST /api/auth/menu-privileges/menus → catalog (flag=1) + caller active
 #   POST /api/auth/menu-privileges/get    → body: id
 #   POST /api/auth/menu-privileges/save   → body: id + privileges (or select_all)
 #   get/save response: identity fields + items[{key, active, ...}] only
-# Superadmin only. Superadmin itself is never grant-edited (full access by role).
+# users/get/save: superadmin only. menus: any logged-in user.
+# Superadmin itself is never grant-edited (full access by role).
 
 class MenuPrivilegeGetRequest(BaseModel):
     """Selected dropdown user — get active/inactive menus. Body needs ``id`` only."""
@@ -2286,6 +2288,20 @@ def _items_with_active(active_keys: list[str] | set[str], *, all_active: bool = 
     return items
 
 
+def _admin_row_flag_on(row: dict) -> bool:
+    """``admins.flag`` gate for user listings: 0 / "0" / False hides the user.
+
+    Rows without a flag (all rows created before the column existed) stay
+    visible; set the default to 1 in mongo_schema.json for new rows.
+    """
+    if "flag" not in row or row.get("flag") is None:
+        return True
+    try:
+        return int(row.get("flag")) == 1
+    except (TypeError, ValueError):
+        return bool(row.get("flag"))
+
+
 def _menu_privileges_users() -> dict:
     """Dropdown: admin + sub_admin with id and username."""
     records = list_admin_records()
@@ -2293,6 +2309,8 @@ def _menu_privileges_users() -> dict:
     for a in records:
         role = str(a.get("role") or "").strip()
         if role not in ("admin", "sub_admin"):
+            continue
+        if not _admin_row_flag_on(a):
             continue
         try:
             uid = int(a.get("id"))
@@ -2423,6 +2441,32 @@ def menu_privileges_users_api(
 ):
     """Dropdown of admin/sub_admin users (id + username). Auth via headers only."""
     return _menu_privileges_users()
+
+
+@router.api_route("/menu-privileges/menus", methods=["GET", "POST"])
+def menu_privileges_menus_api(
+    current_admin: dict = Depends(get_current_admin),
+):
+    """Privileges menu catalog (menu_privilege rows with flag=1) + the caller's
+    own active/inactive state. Any logged-in admin; read-only."""
+    from db.privileges import effective_menu_privileges
+
+    mine = effective_menu_privileges(
+        username=current_admin.get("username"),
+        role=current_admin.get("role"),
+        admin_id=current_admin.get("id"),
+    )
+    items = []
+    for row in _menu_privilege_catalog():
+        flag = row.get("flag")
+        try:
+            visible = True if flag is None else int(flag) == 1
+        except (TypeError, ValueError):
+            visible = bool(flag)
+        if not visible:
+            continue
+        items.append({**row, "active": bool(mine.get(row.get("key")))})
+    return {"ok": True, "items": items, "count": len(items)}
 
 
 @router.post("/menu-privileges/get")

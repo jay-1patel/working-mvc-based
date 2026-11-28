@@ -72,6 +72,13 @@ _TENANT_TOKEN_ROUTES = (
     re.compile(r"^/api/admin/tenants/[^/]+(?:/|$)"),
     re.compile(r"^/api/tenants/[^/]+(?:/|$)"),
 )
+# JSON ``username`` on these writes names another account, not the caller.
+# The panel still attaches the caller's session_id, so a different body
+# username must not be treated as bad credentials. A mismatched session_id
+# is still rejected.
+_BODY_USERNAME_IS_TARGET = (
+    re.compile(r"^/api/auth/create$"),
+)
 
 
 async def _load_body_credentials(request: Request) -> None:
@@ -124,9 +131,11 @@ async def _load_body_credentials(request: Request) -> None:
         except Exception:
             pass
 
-    if username:
+    request.state.body_auth_username = username
+    request.state.body_auth_session_id = session_id
+    if username and not getattr(request.state, "auth_username", ""):
         request.state.auth_username = username
-    if session_id:
+    if session_id and not getattr(request.state, "auth_session_id", ""):
         request.state.auth_session_id = session_id
 
 
@@ -152,10 +161,32 @@ async def admin_session_auth_middleware(request: Request, call_next):
         request.state.auth_username = header_username
     if header_session:
         request.state.auth_session_id = header_session
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and not (
-        header_session and header_username
-    ):
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        # Always read body credentials on writes. Headers win, but a body that
+        # carries a DIFFERENT username/session_id is refused instead of being
+        # silently ignored (a wrong session_id in the body used to "work").
         await _load_body_credentials(request)
+        body_username = getattr(request.state, "body_auth_username", "")
+        body_session = getattr(request.state, "body_auth_session_id", "")
+        # Only treat the body as credentials when it carries a session_id.
+        # A body username with no session_id names a target account (create
+        # admin). Create also sends the caller's session_id next to that
+        # target username, so username is not compared on that route; a
+        # different session_id still fails.
+        if header_session and body_session:
+            session_mismatch = body_session != header_session
+            username_is_target = any(
+                pattern.fullmatch(path) for pattern in _BODY_USERNAME_IS_TARGET
+            )
+            username_mismatch = bool(
+                header_username
+                and body_username
+                and body_username != header_username
+                and not username_is_target
+            )
+            if session_mismatch or username_mismatch:
+                request.state.api_code = 401
+                return json_fail("Invalid credentials", 401)
     try:
         try:
             from routes.auth import authenticate_basic_header

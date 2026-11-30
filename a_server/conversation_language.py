@@ -412,6 +412,54 @@ def reply_language_instruction(wa_id: str, tenant_id: str | None = None) -> str:
     )
 
 
+def _menu_as_chat_text(menu: dict | None) -> str:
+    """Format an interactive menu the same way greeting/chat history does."""
+    if not isinstance(menu, dict):
+        return ""
+    try:
+        from routing.message import _menu_as_stored_text
+        return str(_menu_as_stored_text(menu) or "").strip()
+    except Exception:
+        pass
+    try:
+        from routing.whatsapp import format_list_menu_as_text
+        body = (menu.get("body") or menu.get("text") or "").strip()
+        sections = menu.get("sections") or []
+        if sections:
+            return str(format_list_menu_as_text(body, sections, menu.get("footer")) or "").strip()
+    except Exception:
+        pass
+    return (menu.get("body") or menu.get("text") or "").strip()
+
+
+def _main_menu_stored_text(wa_id: str, tenant_id: str | None = None) -> str:
+    """Numbered text of the live main menu (content or language picker)."""
+    try:
+        from bots.customer_b2c.menus import get_main_menu
+        menu = get_main_menu(wa_id, tenant_id=tenant_id)
+    except Exception:
+        try:
+            from app.services.whatsapp.flows.customer_b2c.menus import get_main_menu
+            menu = get_main_menu(wa_id, tenant_id=tenant_id)
+        except Exception:
+            logger.debug("main menu lookup for chat history failed", exc_info=True)
+            return ""
+    return _menu_as_chat_text(menu if isinstance(menu, dict) else None)
+
+
+def _language_picker_stored_text() -> str:
+    """Fallback chat-history copy for the EN/HI/BN list when main menu is unavailable."""
+    rows = [
+        {"id": f"lang_{code}", "title": LANG_META[code]["title"][:20], "description": ""}
+        for code in SUPPORTED_LANGS
+    ]
+    return _menu_as_chat_text({
+        "header": "Language",
+        "body": ui("select_language", "en"),
+        "sections": [{"title": "Languages", "rows": rows}],
+    })
+
+
 async def prompt_language_if_needed(
     wa_id: str,
     *,
@@ -438,7 +486,8 @@ async def prompt_language_if_needed(
             except ImportError:
                 from backend.services import whatsapp_sender as sender
             await _send_language_menu(wa_id, tenant_id=tenant_id, sender=sender)
-    return {"handled": True, "action": "language_required"}
+    sent_text = _main_menu_stored_text(wa_id, tenant_id) or _language_picker_stored_text()
+    return {"handled": True, "action": "language_required", "sent_text": sent_text}
 
 
 async def handle_language_action(
@@ -483,7 +532,12 @@ async def handle_language_action(
                 await _send_main_menu(wa_id, tenant_id=tenant_id)
             except Exception:
                 await _send_language_menu(wa_id, tenant_id=tenant_id, sender=sender)
-        return {"handled": True, "action": "language_change_prompt"}
+        sent_text = _main_menu_stored_text(wa_id, tenant_id) or _language_picker_stored_text()
+        return {
+            "handled": True,
+            "action": "language_change_prompt",
+            "sent_text": sent_text,
+        }
 
     set_preferred_lang(wa_id, choice, tenant_id=tenant_id)
     name = LANG_META[choice]["name"]
@@ -501,8 +555,22 @@ async def handle_language_action(
         except Exception:
             logger.debug("post-language main menu send failed", exc_info=True)
 
+    menu_text = _main_menu_stored_text(wa_id, tenant_id)
+    # WhatsApp sends two separate messages (confirm, then menu). Keep them
+    # separate for chat history so Past chats matches the phone.
+    sent_messages = [confirm]
+    if menu_text:
+        sent_messages.append(menu_text)
+    sent_text = "\n\n".join(sent_messages)
     trigger = pressed or raw_message
-    return {"handled": True, "action": "language_set", "lang": choice, "trigger": trigger}
+    return {
+        "handled": True,
+        "action": "language_set",
+        "lang": choice,
+        "trigger": trigger,
+        "sent_text": sent_text,
+        "sent_messages": sent_messages,
+    }
 
 
 async def _send_language_menu(wa_id: str, *, tenant_id: str | None, sender) -> None:

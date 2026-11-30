@@ -611,10 +611,28 @@ async def _process_and_reply(
             )
             if lang_result and lang_result.get("handled"):
                 action = lang_result.get("action")
-                save_chat(wa_id, sender_name, user_text, f"[language] {action}", "language")
+                # language_set sends confirm + menu as two WhatsApp messages —
+                # persist each as its own history row (user text only on first).
+                parts = [
+                    str(p).strip()
+                    for p in (lang_result.get("sent_messages") or [])
+                    if str(p or "").strip()
+                ]
+                if not parts:
+                    fallback = lang_result.get("sent_text") or f"[language] {action}"
+                    if str(fallback).strip():
+                        parts = [str(fallback).strip()]
+                for idx, part in enumerate(parts):
+                    save_chat(
+                        wa_id,
+                        sender_name,
+                        user_text if idx == 0 else "",
+                        part,
+                        "language",
+                    )
                 logger.info(
-                    "LANGUAGE_ACTION | %s | action=%s | lang=%s",
-                    wa_id, action, lang_result.get("lang"),
+                    "LANGUAGE_ACTION | %s | action=%s | lang=%s | parts=%s",
+                    wa_id, action, lang_result.get("lang"), len(parts),
                 )
                 response_time_ms = int((time.time() - start_time) * 1000)
                 log_webhook(
@@ -635,7 +653,11 @@ async def _process_and_reply(
                 wa_id, tenant_id=tenant_id,
             )
             if need_lang and need_lang.get("handled"):
-                save_chat(wa_id, sender_name, user_text, "[language] required", "language")
+                save_chat(
+                    wa_id, sender_name, user_text,
+                    need_lang.get("sent_text") or "[language] required",
+                    "language",
+                )
                 response_time_ms = int((time.time() - start_time) * 1000)
                 log_webhook(
                     "outgoing", "/webhook/language",

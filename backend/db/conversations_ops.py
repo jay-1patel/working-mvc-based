@@ -173,7 +173,7 @@ def conversation_detail(tenant_id: str, wa_id: str, limit: int = 300) -> dict:
         owns = bool(rows)
         if not owns:
             return {"owned": False, "messages": []}
-        return {"owned": True, "messages": [dict(r) for r in rows]}
+        return {"owned": True, "messages": [_enrich_language_history_row(dict(r)) for r in rows]}
 
     tenant_scope = (
         "(ch.tenant_id = ? OR (ch.tenant_id IS NULL AND ch.wa_id IN "
@@ -193,9 +193,33 @@ def conversation_detail(tenant_id: str, wa_id: str, limit: int = 300) -> dict:
                 ORDER BY ch.created_at ASC, ch.id ASC LIMIT ?""",
             (tenant_id, tenant_id, wa_id, limit),
         ).fetchall()
-        return {"owned": True, "messages": [dict(r) for r in rows]}
+        return {"owned": True, "messages": [_enrich_language_history_row(dict(r)) for r in rows]}
     finally:
         conn.close()
+
+
+def _enrich_language_history_row(row: dict) -> dict:
+    """Expand legacy ``[language] language_*`` tags so Past chats shows the menu."""
+    if str(row.get("route") or "").strip().lower() != "language":
+        return row
+    try:
+        from .chat import expand_language_history_response
+    except ImportError:
+        try:
+            from backend.db.chat import expand_language_history_response
+        except ImportError:
+            return row
+    raw = str(row.get("response") or "")
+    expanded = expand_language_history_response(
+        str(row.get("wa_id") or ""),
+        raw,
+        tenant_id=str(row.get("tenant_id") or "") or None,
+        route=str(row.get("route") or ""),
+    )
+    if expanded and expanded != raw:
+        row = dict(row)
+        row["response"] = expanded
+    return row
 
 
 def tenant_chat_history(
@@ -232,7 +256,7 @@ def tenant_chat_history(
                     for field in ("wa_id", "sender_name", "message", "response")
                 ):
                     continue
-            out.append(dict(row))
+            out.append(_enrich_language_history_row(dict(row)))
             if len(out) >= limit:
                 break
         return {"history": out}
@@ -256,7 +280,7 @@ def tenant_chat_history(
         sql += " ORDER BY ch.created_at DESC LIMIT ?"
         params.append(limit)
         rows = conn.execute(sql, params).fetchall()
-        return {"history": [dict(r) for r in rows]}
+        return {"history": [_enrich_language_history_row(dict(r)) for r in rows]}
     finally:
         conn.close()
 

@@ -312,12 +312,32 @@ def get_profile_for(wa_id: str = "", tenant_id: Optional[str] = None):
         return None
 
 
+def _iter_profile_menu_buttons(profile):
+    """Main menu buttons plus nested submenu rows (Melas → Kumbh → …)."""
+    menu = getattr(profile, "menu", None)
+    if menu is None:
+        return []
+    out = list(getattr(menu, "buttons", None) or [])
+    submenus = getattr(menu, "submenus", None) or {}
+    if isinstance(submenus, dict):
+        for rows in submenus.values():
+            out.extend(list(rows or []))
+    return out
+
+
 def profile_button_status(button_id: str, wa_id: str = "", tenant_id: Optional[str] = None):
-    """Return (exists, enabled) for a profile menu button and its feature gate."""
+    """Return (exists, enabled) for a profile menu button and its feature gate.
+
+    Searches main ``menu.buttons`` and nested ``menu.submenus`` so hierarchical
+    taps (e.g. Melas → Kumbh Mela) are not rejected as ``menu_unavailable``.
+    """
     profile = get_profile_for(wa_id, tenant_id)
     if profile is None:
         return False, False
-    button = next((b for b in profile.menu.buttons if b.id == button_id), None)
+    button = next(
+        (b for b in _iter_profile_menu_buttons(profile) if getattr(b, "id", None) == button_id),
+        None,
+    )
     if button is None:
         return False, False
     enabled = button.enabled and (

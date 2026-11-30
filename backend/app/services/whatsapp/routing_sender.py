@@ -623,6 +623,24 @@ def send_whatsapp_list_menu(to, header_text, body_text, button_text, sections, f
     return False
 
 
+def menu_as_stored_text(menu: dict | None) -> str:
+    """Chat-history copy for a captured list/button message (matches phone view)."""
+    if not isinstance(menu, dict):
+        return ""
+    try:
+        from routing.message import _menu_as_stored_text
+        stored = _menu_as_stored_text(menu)
+        if stored:
+            return str(stored).strip()
+    except Exception:
+        pass
+    body = (menu.get("body") or menu.get("text") or "").strip()
+    sections = menu.get("sections") or []
+    if sections:
+        return format_list_menu_as_text(body, sections, menu.get("footer"))
+    return body
+
+
 def format_list_menu_as_text(body_text, sections, footer_text=None) -> str:
     """Numbered text version of a list menu (reliable session-msg-send fallback)."""
     text = (body_text or "").rstrip() + "\n\n"

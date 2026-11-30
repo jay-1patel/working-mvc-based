@@ -69,20 +69,33 @@ class ConversationLanguageTests(unittest.TestCase):
 
     def test_handle_language_action_accepts_menu_button(self):
         async def _run():
+            menu_text = (
+                "What would you like help with?\n\n"
+                "*Options*\n1. Melas\n2. Yatras\n\nReply with a number (*1*-*2*)"
+            )
             with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
                 lang, "get_preferred_lang", return_value=None
-            ), patch.object(lang, "set_preferred_lang", return_value=True) as set_lang, patch(
-                "backend.services.whatsapp_sender.send_text_message", return_value=True
+            ), patch.object(lang, "set_preferred_lang", return_value=True) as set_lang, patch.object(
+                lang, "_main_menu_stored_text", return_value=menu_text
+            ), patch(
+                "services.whatsapp_sender.send_text_message", return_value=True
             ), patch(
                 "backend.services.conversation_language._send_language_menu", return_value=None
             ), patch(
-                "app.services.whatsapp.flows.customer_b2c.workflows._send_main_menu", return_value=None
+                "bots.customer_b2c.workflows._send_main_menu", return_value={"status": "menu_sent"}
             ):
                 out = await lang.handle_language_action(
                     "wa-1", "Hindi", tenant_id="spiritual", pressed_id="lang_hi",
                 )
                 self.assertTrue(out and out.get("handled"))
                 self.assertEqual(out.get("lang"), "hi")
+                sent = out.get("sent_text") or ""
+                parts = out.get("sent_messages") or []
+                self.assertIn("Hindi", sent)
+                self.assertIn("Melas", sent)
+                self.assertEqual(len(parts), 2)
+                self.assertIn("Hindi", parts[0])
+                self.assertIn("Melas", parts[1])
                 set_lang.assert_called_once()
 
         import asyncio

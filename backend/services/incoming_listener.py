@@ -180,49 +180,86 @@ def _is_duplicate_content(wa_id: str, text: str, business_number: str = "") -> b
         return False
 
 
-def _reply_text(outgoing: list) -> str:
-    """Concatenate the reply text for chat_history logging.
+def _menu_message_as_text(msg: dict) -> str:
+    """Full WhatsApp-visible copy for a captured list/button payload."""
+    if not isinstance(msg, dict):
+        return ""
+    try:
+        from routing.message import _menu_as_stored_text
+        stored = _menu_as_stored_text(msg)
+        if stored:
+            return str(stored).strip()
+    except Exception:
+        pass
+    try:
+        from routing.whatsapp import format_list_menu_as_text
+        body = (msg.get("body") or msg.get("text") or "").strip()
+        sections = msg.get("sections") or []
+        if sections:
+            return str(format_list_menu_as_text(body, sections, msg.get("footer")) or "").strip()
+    except Exception:
+        pass
+    buttons = msg.get("buttons") or []
+    if buttons:
+        lines = [(msg.get("text") or msg.get("body") or "").strip()]
+        for i, b in enumerate(buttons, 1):
+            if isinstance(b, dict) and "reply" in b:
+                title = ((b.get("reply") or {}).get("title") or "").strip()
+            else:
+                title = str((b or {}).get("title") or "").strip() if isinstance(b, dict) else ""
+            if title:
+                lines.append(f"{i}. {title}")
+        return "\n".join(l for l in lines if l).strip()
+    return (msg.get("body") or msg.get("text") or "").strip()
+
+
+def _reply_parts(outgoing: list) -> list:
+    """One chat-history string per WhatsApp outbound message.
 
     List/button menus store the full WhatsApp-visible copy (header + body +
     numbered options), not just the body — so a greeting ``Hi`` matches what
-    the user saw.
+    the user saw. Language set sends confirm text then a menu as two messages;
+    those must stay separate history rows.
     """
-    try:
-        from routing.whatsapp import menu_as_stored_text
-    except ImportError:
-        try:
-            from backend.app.services.whatsapp.routing_sender import menu_as_stored_text
-        except ImportError:
-            menu_as_stored_text = None
-
     parts = []
     for msg in outgoing or []:
         # Include live-sent messages too: in live mode every captured message
         # carries sent_live=True, so skipping them left chat_history empty.
         mtype = str(msg.get("type") or "").strip().lower()
         if mtype == "text" and msg.get("text"):
-            parts.append(msg["text"])
-        elif mtype in ("list", "buttons", "button") and menu_as_stored_text:
-            stored = menu_as_stored_text(msg)
+            parts.append(str(msg["text"]).strip())
+        elif mtype in ("list", "buttons", "button"):
+            stored = _menu_message_as_text(msg)
             if stored:
                 parts.append(stored)
-            elif msg.get("body") or msg.get("text"):
-                parts.append(msg.get("body") or msg.get("text"))
-        elif mtype == "list" and msg.get("body"):
-            parts.append(msg["body"])
-        elif mtype == "buttons" and msg.get("text"):
-            parts.append(msg["text"])
-    return "\n".join(p for p in parts if p.strip())[:4000]
+    return [p for p in parts if p]
+
+
+def _reply_text(outgoing: list) -> str:
+    """Concatenate reply parts (legacy single-string view)."""
+    return "\n".join(_reply_parts(outgoing))[:4000]
 
 
 def _record_chat(wa_id: str, sender_name: str, text: str, outgoing: list) -> None:
-    """Persist the exchange so the admin console shows it in chat history."""
-    reply = _reply_text(outgoing)
-    if not text or not reply:
+    """Persist the exchange so the admin console shows it in chat history.
+
+    When the bot sends multiple WhatsApp messages (e.g. language confirm +
+    main menu), write one history row per message so Past chats matches the
+    phone. User text is attached only to the first row.
+    """
+    parts = _reply_parts(outgoing)
+    if not text or not parts:
         return
     try:
         from database import save_chat
-        save_chat(wa_id, sender_name or "", text, reply, route="send2")
+        for idx, part in enumerate(parts):
+            save_chat(
+                wa_id,
+                sender_name or "",
+                text if idx == 0 else "",
+                part[:4000],
+                route="send2",
+            )
     except Exception as e:
         logger.warning(f"Could not save chat for {wa_id}: {e}")
 

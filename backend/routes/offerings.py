@@ -56,7 +56,6 @@ try:
 except ImportError:
     from backend.services.audit_context import set_audit_actor
 
-
 def _public_media_url(value: Any) -> Optional[str]:
     """Keep only absolute public HTTP(S) media URLs, not pasted placeholders."""
     url = str(value or "").strip()
@@ -73,7 +72,6 @@ def _public_media_url(value: Any) -> Optional[str]:
     ):
         return None
     return url
-
 
 # ── request models ────────────────────────────────────────────────────────
 
@@ -95,7 +93,6 @@ class OfferingIn(BaseModel):
     # Legacy vertical detail; folded into `values` so the bot still reads it.
     attrs: Dict[str, Any] = Field(default_factory=dict)
 
-
 class OfferingPatch(BaseModel):
     name: Optional[str] = None
     category: Optional[str] = None
@@ -112,7 +109,6 @@ class OfferingPatch(BaseModel):
     values: Optional[Dict[str, Any]] = None
     attrs: Optional[Dict[str, Any]] = None
 
-
 class ColumnIn(BaseModel):
     key: str = Field(min_length=1, max_length=40)
     label: str = ""
@@ -121,7 +117,6 @@ class ColumnIn(BaseModel):
     options: List[str] = Field(default_factory=list)
     help: str = ""
 
-
 class ColumnPatch(BaseModel):
     label: Optional[str] = None
     type: Optional[str] = None
@@ -129,7 +124,6 @@ class ColumnPatch(BaseModel):
     options: Optional[List[str]] = None
     help: Optional[str] = None
     sort_order: Optional[int] = None
-
 
 # ── auth ──────────────────────────────────────────────────────────────────
 
@@ -159,9 +153,7 @@ def _require_record_access(perm: str):
         return principal
     return dependency
 
-
 read_access = _require_record_access("view_products")
-
 
 def _require_write_access(action: str):
     """Write access, honouring the vertical-specific catalogue permissions.
@@ -201,14 +193,12 @@ def _require_write_access(action: str):
     return dependency
 schema_access = _require_record_access("manage_operations")
 
-
 # ── helpers ───────────────────────────────────────────────────────────────
 
 def _vertical(tenant_id: str) -> str:
     from shared.tenancy.store import get_tenant
     row = get_tenant(tenant_id) or {}
     return str(row.get("vertical") or "")
-
 
 def _columns(tenant_id: str) -> List[Dict[str, Any]]:
     """The tenant's columns, seeded and reconciled with the physical table."""
@@ -217,10 +207,8 @@ def _columns(tenant_id: str) -> List[Dict[str, Any]]:
     with get_db_context() as conn:
         return record_schema.sync_columns(conn, tenant_id, _vertical(tenant_id))
 
-
 def _slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-") or "offering"
-
 
 def _unique_slug(name: str, exclude_id: int = None) -> str:
     """`slug` is UNIQUE across the table, not per tenant, so the loop is global."""
@@ -241,7 +229,6 @@ def _unique_slug(name: str, exclude_id: int = None) -> str:
             candidate = f"{base}-{counter}"
             continue
         return candidate
-
 
 def _public(item: dict, columns: Optional[List[Dict[str, Any]]] = None) -> dict:
     values = record_schema.present(columns, item) if columns else {}
@@ -267,7 +254,6 @@ def _public(item: dict, columns: Optional[List[Dict[str, Any]]] = None) -> dict:
         "updated_at": item.get("updated_at"),
     }
 
-
 def _prepare_values(
     columns: List[Dict[str, Any]], values: Dict[str, Any], attrs: Dict[str, Any]
 ) -> tuple[Dict[str, Any], Dict[str, Any]]:
@@ -291,12 +277,10 @@ def _prepare_values(
     }
     return clean, attrs_json
 
-
 #: Presentation columns (price, link, image) that the forms also send as
 #: top-level record fields. Seed them into the cells so a column the admin
 #: marked required validates, whatever path the value arrived by.
 _SHARED_TOP_FIELDS = ("price", "detail_url", "media_url")
-
 
 def _cell_values(values: Optional[Dict[str, Any]], body) -> Dict[str, Any]:
     merged = dict(values or {})
@@ -308,7 +292,6 @@ def _cell_values(values: Optional[Dict[str, Any]], body) -> Dict[str, Any]:
     if image_url is not None and "media_url" not in merged:
         merged["media_url"] = image_url
     return merged
-
 
 def _write_cells(tenant_id: str, offering_id: int, columns: List[Dict[str, Any]], clean: Dict[str, Any]):
     """Push coerced values into the physical columns the admin created."""
@@ -339,20 +322,13 @@ def _write_cells(tenant_id: str, offering_id: int, columns: List[Dict[str, Any]]
             list(updates.values()) + [offering_id, tenant_id],
         )
 
-
 # ── column schema ─────────────────────────────────────────────────────────
 # Declared before the offerings routes so the literal path segments win.
-
-@router.get("/record-schema")
-def get_record_schema(tenant_id: str, principal: dict = Depends(read_access)):
-    return {"tenant_id": tenant_id, "vertical": _vertical(tenant_id), "columns": _columns(tenant_id)}
-
 
 @router.post("/record-schema")
 def get_record_schema_post(tenant_id: str, principal: dict = Depends(read_access)):
     """Prefer POST over GET for panel clients."""
     return get_record_schema(tenant_id=tenant_id, principal=principal)
-
 
 @router.post("/record-schema/columns")
 def create_record_column(tenant_id: str, body: ColumnIn, principal: dict = Depends(schema_access)):
@@ -399,7 +375,6 @@ def create_record_column(tenant_id: str, body: ColumnIn, principal: dict = Depen
             record_admin_audit_event(conn, **audit)
     return {"status": "created", "column": column, "columns": _columns(tenant_id)}
 
-
 @router.post("/record-schema/columns/{key}/update")
 def patch_record_column_post(
     tenant_id: str, key: str, body: ColumnPatch, principal: dict = Depends(schema_access)
@@ -407,98 +382,10 @@ def patch_record_column_post(
     """Prefer POST .../update over PUT."""
     return patch_record_column(tenant_id=tenant_id, key=key, body=body, principal=principal)
 
-
-@router.put("/record-schema/columns/{key}")
-def patch_record_column(tenant_id: str, key: str, body: ColumnPatch, principal: dict = Depends(schema_access)):
-    try:
-        if use_mongodb():
-            record_schema.seed_columns(None, tenant_id, _vertical(tenant_id))
-            column = record_schema.update_column(
-                None,
-                tenant_id,
-                key,
-                label=body.label,
-                col_type=body.type,
-                required=body.required,
-                options=body.options,
-                help=body.help,
-                sort_order=body.sort_order,
-            )
-        else:
-            with get_db_context() as conn:
-                record_schema.seed_columns(conn, tenant_id, _vertical(tenant_id))
-                column = record_schema.update_column(
-                    conn,
-                    tenant_id,
-                    key,
-                    label=body.label,
-                    col_type=body.type,
-                    required=body.required,
-                    options=body.options,
-                    help=body.help,
-                    sort_order=body.sort_order,
-                )
-    except record_schema.ColumnError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    audit = dict(
-        action="record_schema_column_updated",
-        actor=principal,
-        resource_type="record_schema_column",
-        resource_id=f"{tenant_id}/{key}",
-        tenant_id=tenant_id,
-        details={
-            "column_key": key,
-            "changed_fields": [
-                name for name, value in body.model_dump(exclude_unset=True).items() if value is not None
-            ],
-        },
-    )
-    if use_mongodb():
-        record_admin_audit_event(None, **audit)
-    else:
-        with get_db_context() as conn:
-            record_admin_audit_event(conn, **audit)
-    return {"status": "updated", "column": column, "columns": _columns(tenant_id)}
-
-
 @router.post("/record-schema/columns/{key}/delete")
 def delete_record_column_post(tenant_id: str, key: str, principal: dict = Depends(schema_access)):
     """Prefer POST .../delete over DELETE."""
     return delete_record_column(tenant_id=tenant_id, key=key, principal=principal)
-
-
-@router.delete("/record-schema/columns/{key}")
-def delete_record_column(tenant_id: str, key: str, principal: dict = Depends(schema_access)):
-    try:
-        if use_mongodb():
-            record_schema.seed_columns(None, tenant_id, _vertical(tenant_id))
-            dropped = record_schema.remove_column(None, tenant_id, key)
-        else:
-            with get_db_context() as conn:
-                record_schema.seed_columns(conn, tenant_id, _vertical(tenant_id))
-                dropped = record_schema.remove_column(conn, tenant_id, key)
-    except record_schema.ColumnError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    audit = dict(
-        action="record_schema_column_deleted",
-        actor=principal,
-        resource_type="record_schema_column",
-        resource_id=f"{tenant_id}/{key}",
-        tenant_id=tenant_id,
-        details={"column_key": key, "database_column_dropped": dropped},
-    )
-    if use_mongodb():
-        record_admin_audit_event(None, **audit)
-    else:
-        with get_db_context() as conn:
-            record_admin_audit_event(conn, **audit)
-    return {
-        "status": "deleted",
-        "key": key,
-        "database_column_dropped": dropped,
-        "columns": _columns(tenant_id),
-    }
-
 
 @router.post("/record-schema/reset")
 def reset_record_schema(tenant_id: str, principal: dict = Depends(schema_access)):
@@ -528,32 +415,12 @@ def reset_record_schema(tenant_id: str, principal: dict = Depends(schema_access)
             )
     return {"status": "reset", "vertical": _vertical(tenant_id), "columns": columns}
 
-
 # ── records ───────────────────────────────────────────────────────────────
 
 class OfferingsListRequest(BaseModel):
     category: Optional[str] = None
     include_inactive: bool = False
     limit: int = 200
-
-
-@router.get("/offerings")
-def list_offerings(
-    tenant_id: str,
-    category: Optional[str] = None,
-    include_inactive: bool = False,
-    limit: int = 200,
-    principal: dict = Depends(read_access),
-):
-    items = list_products(
-        category=category,
-        active_only=not include_inactive,
-        limit=max(1, min(limit, 500)),
-        tenant_id=tenant_id,
-    )
-    columns = _columns(tenant_id)
-    return {"count": len(items), "columns": columns, "offerings": [_public(i, columns) for i in items]}
-
 
 @router.post("/offerings/list")
 def list_offerings_post(
@@ -570,11 +437,9 @@ def list_offerings_post(
         principal=principal,
     )
 
-
-@router.get("/offerings/categories")
+@router.post('/offerings/categories')
 def list_offering_categories(tenant_id: str, principal: dict = Depends(read_access)):
     return {"categories": list_product_categories(active_only=True, tenant_id=tenant_id)}
-
 
 @router.post("/offerings")
 def create_offering(tenant_id: str, body: OfferingIn, principal: dict = Depends(_require_write_access("create"))):
@@ -617,44 +482,6 @@ def create_offering(tenant_id: str, body: OfferingIn, principal: dict = Depends(
     item = get_product(offering_id, tenant_id=tenant_id)
     return {"status": "created", "offering": _public(item, columns)}
 
-
-@router.put("/offerings/{offering_id}")
-def patch_offering(tenant_id: str, offering_id: int, body: OfferingPatch, principal: dict = Depends(_require_write_access("update"))):
-    if not get_product(offering_id, tenant_id=tenant_id):
-        raise HTTPException(status_code=404, detail="Record not found for this tenant")
-
-    columns = _columns(tenant_id)
-    updates: Dict[str, Any] = body.model_dump(
-        exclude_unset=True, exclude_none=True, exclude={"values", "attrs"}
-    )
-    image_url = updates.pop("image_url", None)
-    if image_url is not None and "media_url" not in updates:
-        updates["media_url"] = image_url
-    if "name" in updates and updates["name"]:
-        updates["name"] = updates["name"].strip()
-        updates["slug"] = _unique_slug(updates["name"], exclude_id=offering_id)
-    if "is_active" in updates:
-        updates["is_active"] = 1 if updates["is_active"] else 0
-    if "price" in updates and not str(updates["price"]).strip():
-        updates["price"] = None
-    if "media_url" in updates:
-        updates["media_url"] = _public_media_url(updates["media_url"])
-
-    if body.values is not None or body.attrs is not None:
-        clean, attrs_json = _prepare_values(columns, _cell_values(body.values, body), body.attrs or {})
-        updates["attrs_json"] = attrs_json
-    else:
-        clean = {}
-
-    if updates:
-        update_product(offering_id, tenant_id=tenant_id, actor=principal, **updates)
-    _write_cells(tenant_id, offering_id, columns, clean)
-    return {
-        "status": "updated",
-        "offering": _public(get_product(offering_id, tenant_id=tenant_id), columns),
-    }
-
-
 @router.post("/offerings/{offering_id}/update")
 def patch_offering_post(
     tenant_id: str,
@@ -665,23 +492,8 @@ def patch_offering_post(
     """Prefer POST .../update over PUT."""
     return patch_offering(tenant_id=tenant_id, offering_id=offering_id, body=body, principal=principal)
 
-
 class OfferingDeleteRequest(BaseModel):
     hard: bool = False
-
-
-@router.delete("/offerings/{offering_id}")
-def remove_offering(
-    tenant_id: str,
-    offering_id: int,
-    hard: bool = False,
-    principal: dict = Depends(_require_write_access("delete")),
-):
-    if not get_product(offering_id, tenant_id=tenant_id):
-        raise HTTPException(status_code=404, detail="Record not found for this tenant")
-    delete_product(offering_id, hard=hard, tenant_id=tenant_id, actor=principal)
-    return {"status": "deleted" if hard else "deactivated", "id": offering_id}
-
 
 @router.post("/offerings/{offering_id}/delete")
 def remove_offering_post(
@@ -695,13 +507,11 @@ def remove_offering_post(
         tenant_id=tenant_id, offering_id=offering_id, hard=body.hard, principal=principal
     )
 
-
 # ── Automated PDF-to-Products Ingestion & Staging ─────────────────────────
 
 class ApproveStagedIn(BaseModel):
     product_ids: Optional[List[int]] = None
     approve_all: bool = False
-
 
 @router.post("/ingest-file")
 async def ingest_file(
@@ -784,7 +594,6 @@ async def ingest_and_bifurcate_pdf(
 
     return result
 
-
 @router.post("/offerings/upload-pdf")
 @router.post("/products/upload-pdf")
 async def upload_pdf_catalog(
@@ -819,9 +628,8 @@ async def upload_pdf_catalog(
 
     return result
 
-
-@router.get("/offerings/staged")
-@router.get("/products/staged")
+@router.post('/offerings/staged')
+@router.post('/products/staged')
 def get_staged_products(
     tenant_id: str,
     principal: dict = Depends(read_access),
@@ -834,7 +642,6 @@ def get_staged_products(
         "count": len(staged),
         "staged_products": staged,
     }
-
 
 @router.post("/offerings/approve-staged")
 @router.post("/products/approve-staged")
@@ -853,9 +660,8 @@ def approve_staged(
         "approved_count": count,
     }
 
-
-@router.delete("/offerings/staged")
-@router.delete("/products/staged")
+@router.post('/offerings/staged/delete')
+@router.post('/products/staged/delete')
 def discard_staged(
     tenant_id: str,
     payload: Optional[ApproveStagedIn] = None,

@@ -24,7 +24,6 @@ from services.error_reporter import get_error, list_recent_errors, count_errors,
 
 router = APIRouter(tags=["api-errors"])
 
-
 def _scoped_tenant_id(current_admin: dict, requested_tenant_id: Optional[str]) -> Optional[str]:
     role = current_admin.get("role")
     if role == "super_admin":
@@ -38,7 +37,6 @@ def _scoped_tenant_id(current_admin: dict, requested_tenant_id: Optional[str]) -
             raise HTTPException(status_code=403, detail="Admins can only view their own tenant's errors")
         return own
     raise HTTPException(status_code=403, detail="Admin access required")
-
 
 @router.post("/api/admin/errors")
 def list_api_errors(
@@ -77,8 +75,7 @@ def list_api_errors(
     return {"count": len(rows), "total": total, "offset": offset,
             "has_more": offset + len(rows) < total, "errors": rows}
 
-
-@router.get("/api/admin/errors/{error_id}")
+@router.post('/api/admin/errors/{error_id}')
 def get_api_error(
     error_id: int,
     current_admin: dict = Depends(get_current_admin),
@@ -94,7 +91,6 @@ def get_api_error(
         raise HTTPException(status_code=403, detail="Admin access required")
     return row
 
-
 class ClientError(BaseModel):
     message: str = Field(min_length=1, max_length=500)
     detail: str = Field(default='', max_length=4000)
@@ -103,10 +99,8 @@ class ClientError(BaseModel):
     request_id: Optional[str] = Field(default=None, pattern=r'^client_[a-f0-9-]{8,64}$')
     occurred_at: Optional[datetime] = None
 
-
 _client_reports = defaultdict(deque)
 _client_report_lock = Lock()
-
 
 @router.post('/api/client-errors', status_code=202)
 def report_client_error(body: ClientError, current_admin: dict = Depends(get_current_admin)):

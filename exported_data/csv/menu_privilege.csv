@@ -1,0 +1,8 @@
+﻿_id,id,menu_name,permission,flag,created_datetime
+"{""$oid"": ""6b07ff84aab0c0a20defdae1""}",1,graphic,graphic,1,26-11-2026 15:14
+"{""$oid"": ""6b07ff85aab0c0a20defdae2""}",2,chats,chats,1,26-11-2026 15:14
+"{""$oid"": ""6b07ff85aab0c0a20defdae3""}",3,profile,profile,1,26-11-2026 15:14
+"{""$oid"": ""6b07ff85aab0c0a20defdae4""}",4,customer,customer,1,26-11-2026 15:14
+"{""$oid"": ""6b07ff85aab0c0a20defdae5""}",5,website_crawler,website_crawler,1,26-11-2026 15:14
+"{""$oid"": ""6b07ff85aab0c0a20defdae6""}",6,setup_chatbot,setup_chatbot,1,26-11-2026 15:14
+"{""$oid"": ""6b07ff85aab0c0a20defdae7""}",7,menu,menu,1,26-11-2026 15:14

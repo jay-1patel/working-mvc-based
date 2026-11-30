@@ -639,6 +639,45 @@ def format_list_menu_as_text(body_text, sections, footer_text=None) -> str:
     return text.strip()
 
 
+def menu_as_stored_text(menu: dict | None) -> str:
+    """Exact WhatsApp-visible menu copy for ``chat_history.response``.
+
+    Interactive list/button greetings include header, body, and numbered
+    option titles — the same menu the user received on WhatsApp.
+    """
+    if not isinstance(menu, dict):
+        return ""
+    body = (menu.get("body") or menu.get("text") or "").strip()
+    header = (menu.get("header") or "").strip()
+    sections = list(menu.get("sections") or [])
+    buttons = menu.get("buttons") or []
+
+    # Flatten quick-reply buttons into list-style sections for a readable transcript.
+    if not sections and buttons:
+        rows = []
+        for b in buttons:
+            if isinstance(b, dict) and "reply" in b:
+                title = ((b.get("reply") or {}).get("title") or "").strip()
+                bid = ((b.get("reply") or {}).get("id") or "").strip()
+            else:
+                title = (b.get("title") or "").strip()
+                bid = (b.get("id") or "").strip()
+            if title:
+                rows.append({"id": bid, "title": title, "description": ""})
+        if rows:
+            sections = [{"title": "Options", "rows": rows}]
+
+    if sections:
+        numbered = format_list_menu_as_text(body, sections, menu.get("footer"))
+        if header and header.lower() not in numbered.lower():
+            return f"*{header}*\n\n{numbered}".strip()
+        return numbered
+
+    if header and body:
+        return f"*{header}*\n\n{body}".strip()
+    return body or header
+
+
 def _truncate_body(text: str, limit: int = 1020) -> str:
     if len(text) <= limit:
         return text

@@ -1,9 +1,9 @@
 """Signup, menu-privilege credential checks, user-list flag, and menus API.
 
 Covers the review fixes that had no route tests: repeat signup must not 502,
-a repeat signup must not rename another admins.id, a body session_id that
+repeat signup must reject existing users (no password overwrite), a body session_id that
 disagrees with the headers is rejected, the user dropdown hides flag 0, and
-GET/POST /api/auth/menu-privileges/menus returns the active catalog.
+POST /api/auth/menu-privileges/menus returns the active catalog.
 """
 from __future__ import annotations
 
@@ -101,23 +101,26 @@ class SignupRouteTests(_ReviewApiCase):
         self.assertEqual(stored.get("username"), "first-signup")
         self.assertTrue(stored.get("session_id"))
 
-    def test_repeat_signup_updates_same_account(self):
+    def test_repeat_signup_rejects_existing_user_and_does_not_reset_password(self):
         first = self._signup("repeat-signup", 89102, password="Signup-Password-1")
         self.assertEqual(first.status_code, 200, first.text)
-        first_session = first.json().get("session_id")
+        first_body = first.json()
+        first_session = first_body.get("session_id")
+        stored_before = database.get_admin_by_id(89102)
+        password_before = stored_before.get("password_hash")
 
         second = self._signup("repeat-signup", 89102, password="Signup-Password-2")
         body = second.json()
-        self.assertEqual(second.status_code, 200, body)
+        self.assertEqual(second.status_code, 400, body)
+        self.assertIn("already exists", str(body.get("detail") or "").lower())
         self.assertNotEqual(body.get("code"), 502)
         self.assertNotEqual(body.get("detail"), "Signup failed")
-        self.assertEqual(body.get("action"), "updated")
-        self.assertEqual(body.get("username"), "repeat-signup")
-        self.assertNotEqual(body.get("session_id"), first_session)
         stored = database.get_admin_by_id(89102)
         self.assertEqual(stored.get("username"), "repeat-signup")
+        self.assertEqual(stored.get("session_id"), first_session)
+        self.assertEqual(stored.get("password_hash"), password_before)
 
-    def test_repeat_signup_of_legacy_encoded_username_does_not_look_like_takeover(self):
+    def test_repeat_signup_of_legacy_encoded_username_already_exists(self):
         database.create_admin(
             encode_send2_username("legacy-owner"),
             role="admin",
@@ -127,40 +130,58 @@ class SignupRouteTests(_ReviewApiCase):
         )
         response = self._signup("legacy-owner", 89103)
         body = response.json()
-        self.assertEqual(response.status_code, 200, body)
-        self.assertEqual(body.get("action"), "updated")
-        self.assertEqual(body.get("username"), "legacy-owner")
-        self.assertEqual(database.get_admin_by_id(89103).get("username"), "legacy-owner")
+        self.assertEqual(response.status_code, 400, body)
+        self.assertIn("already exists", str(body.get("detail") or "").lower())
+        self.assertEqual(
+            database.get_admin_by_id(89103).get("username"),
+            encode_send2_username("legacy-owner"),
+        )
 
     def test_repeat_signup_cannot_take_over_different_username(self):
         created = self._signup("owned-account", 89104)
         self.assertEqual(created.status_code, 200, created.text)
+        password_before = database.get_admin_by_id(89104).get("password_hash")
 
         takeover = self._signup("attacker-account", 89104)
         body = takeover.json()
         self.assertEqual(takeover.status_code, 400, body)
-        self.assertIn("different username", str(body.get("detail") or ""))
+        self.assertIn("already exists", str(body.get("detail") or "").lower())
         self.assertNotEqual(body.get("code"), 502)
         stored = database.get_admin_by_id(89104)
         self.assertEqual(stored.get("username"), "owned-account")
         self.assertNotEqual(stored.get("username"), "attacker-account")
+        self.assertEqual(stored.get("password_hash"), password_before)
 
-    def _complete_setup(self, username: str, session_id: str, mobile: str = "+919812345678"):
+    def _complete_setup(
+        self,
+        username: str,
+        session_id: str,
+        mobile: str = "+919812345678",
+        *,
+        tenant_id: str | None = None,
+        display_name: str = "Fresh Signup Co",
+        extra: dict | None = None,
+    ):
+        payload = {
+            "mobile_number": mobile,
+            "snapshot": {
+                "display_name": display_name,
+                "vertical": "generic",
+                "brand": {
+                    "name": display_name,
+                    "support_email": "fresh-signup@example.com",
+                    "support_phone": mobile,
+                },
+            },
+        }
+        if tenant_id:
+            payload["tenant_id"] = tenant_id
+        if extra:
+            payload.update(extra)
         return self.client.post(
             "/api/auth/first-login/complete",
             headers={"username": username, "session_id": session_id},
-            json={
-                "mobile_number": mobile,
-                "snapshot": {
-                    "display_name": "Fresh Signup Co",
-                    "vertical": "generic",
-                    "brand": {
-                        "name": "Fresh Signup Co",
-                        "support_email": "fresh-signup@example.com",
-                        "support_phone": mobile,
-                    },
-                },
-            },
+            json=payload,
         )
 
     def test_fresh_signup_can_complete_setup_and_only_gets_setup_chatbot(self):
@@ -205,9 +226,11 @@ class SignupRouteTests(_ReviewApiCase):
         )
         response = self._signup("existing-admin", 89302)
         body = response.json()
-        self.assertEqual(response.status_code, 200, body)
-        self.assertEqual(body.get("action"), "updated")
-        blocked = self._complete_setup(body["username"], body["session_id"], mobile="+919812345679")
+        self.assertEqual(response.status_code, 400, body)
+        self.assertIn("already exists", str(body.get("detail") or "").lower())
+        blocked = self._complete_setup(
+            "existing-admin", "existing-session", mobile="+919812345679"
+        )
         blocked_body = blocked.json()
         self.assertEqual(blocked.status_code, 403, blocked_body)
         self.assertIn("setup_chatbot", str(blocked_body.get("detail") or ""))
@@ -229,6 +252,106 @@ class SignupRouteTests(_ReviewApiCase):
                 {"username": "plain-sub", "role": "sub_admin", "id": 89303}
             )
         self.assertEqual(ctx.exception.status_code, 403)
+
+    def test_super_admin_can_complete_and_update_first_login_for_tenant(self):
+        created = self._signup("super-setup", 89310)
+        body = created.json()
+        self.assertEqual(created.status_code, 200, body)
+        tenant_id = body.get("tenant_id")
+        self.assertTrue(tenant_id)
+
+        # Super admin completes setup for that company tenant.
+        completed = self._complete_setup(
+            self.root_name,
+            self.root_session,
+            mobile="+919812345681",
+            tenant_id=tenant_id,
+            display_name="Super Setup Co",
+        )
+        completed_body = completed.json()
+        self.assertEqual(completed.status_code, 200, completed_body)
+        self.assertTrue(completed_body.get("ok"), completed_body)
+        self.assertEqual(completed_body.get("tenant_id"), tenant_id)
+        self.assertFalse(completed_body.get("updated_existing"))
+
+        # Company admin may not re-complete; super admin may update details.
+        blocked = self._complete_setup(
+            body["username"],
+            body["session_id"],
+            mobile="+919812345681",
+            display_name="Should Fail",
+        )
+        self.assertEqual(blocked.status_code, 409, blocked.text)
+
+        updated = self._complete_setup(
+            self.root_name,
+            self.root_session,
+            mobile="+919812345682",
+            tenant_id=tenant_id,
+            display_name="Super Setup Updated",
+        )
+        updated_body = updated.json()
+        self.assertEqual(updated.status_code, 200, updated_body)
+        self.assertTrue(updated_body.get("ok"), updated_body)
+        self.assertTrue(updated_body.get("updated_existing"))
+        self.assertEqual(
+            (updated_body.get("tenant") or {}).get("display_name"),
+            "Super Setup Updated",
+        )
+        # Super admin account must stay unscoped to the company tenant.
+        root = database.get_admin_by_id(self.root_id)
+        self.assertNotEqual(str(root.get("tenant_id") or "").strip(), tenant_id)
+
+    def test_super_admin_can_upload_first_login_pdf_for_tenant(self):
+        created = self._signup("super-upload", 89311)
+        body = created.json()
+        self.assertEqual(created.status_code, 200, body)
+        tenant_id = body.get("tenant_id")
+        completed = self._complete_setup(
+            self.root_name,
+            self.root_session,
+            mobile="+919812345683",
+            tenant_id=tenant_id,
+            display_name="Upload Co",
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
+
+        fake_summary = {"status": "configured", "version": 2, "tenant_id": tenant_id}
+
+        def fake_run(**kwargs):
+            self.assertEqual(kwargs.get("tid"), tenant_id)
+            self.assertEqual(kwargs.get("role"), "super_admin")
+            return fake_summary, None
+
+        with patch.object(auth_routes, "_run_first_login_upload", side_effect=fake_run):
+            uploaded = self.client.post(
+                "/api/auth/first-login/upload",
+                headers=self._root_headers(),
+                json={
+                    "tenant_id": tenant_id,
+                    "lane": "kit",
+                    "files": [
+                        {
+                            "filename": "company.pdf",
+                            "content": base64.b64encode(b"%PDF-fake").decode(),
+                        }
+                    ],
+                },
+            )
+        uploaded_body = uploaded.json()
+        self.assertEqual(uploaded.status_code, 200, uploaded_body)
+        self.assertTrue(uploaded_body.get("ok"), uploaded_body)
+        self.assertEqual(uploaded_body.get("tenant_id"), tenant_id)
+        self.assertEqual(
+            (uploaded_body.get("upload") or {}).get("status"),
+            "published",
+        )
+
+    def test_super_admin_first_login_requires_tenant_id(self):
+        blocked = self._complete_setup(self.root_name, self.root_session)
+        body = blocked.json()
+        self.assertEqual(blocked.status_code, 400, body)
+        self.assertIn("tenant_id", str(body.get("detail") or "").lower())
 
     def test_company_admin_with_no_grants_still_blocked(self):
         database.create_admin(
@@ -351,6 +474,126 @@ class MenuPrivilegeCredentialTests(_ReviewApiCase):
             database.get_admin_by_username(encode_send2_username("created-admin"))
         )
 
+    def test_save_rejects_mismatched_body_username_without_session(self):
+        response = self.client.post(
+            "/api/auth/menu-privileges/save",
+            headers=self._root_headers(),
+            json={
+                "id": self.target_id,
+                "privileges": {"chats": True},
+                "username": "someone-else",
+            },
+        )
+        body = response.json()
+        self.assertEqual(body.get("success"), 0)
+        self.assertEqual(body.get("code"), 401)
+        from db.privileges import menu_ids_for_user
+
+        self.assertEqual(menu_ids_for_user(self.target_id), [])
+
+
+class WrongCredentialRejectionTests(_ReviewApiCase):
+    """Wrong username / session_id / password must fail on protected APIs."""
+
+    ROOT_PASSWORD = "Root-Correct-Password-9"
+
+    def setUp(self):
+        super().setUp()
+        from services.send2_admin_register import _encrypt_password
+
+        sealed = _encrypt_password(
+            self.ROOT_PASSWORD,
+            tenant_id="platform",
+            admin_id=int(self.root_id),
+        )
+        database.update_admin(
+            encode_send2_username(self.root_name),
+            password_hash=sealed,
+            salt="",
+            tenant_id="platform",
+        )
+
+    def _assert_401(self, response):
+        body = response.json()
+        self.assertEqual(response.status_code, 200, body)
+        self.assertEqual(body.get("success"), 0, body)
+        self.assertEqual(body.get("code"), 401, body)
+        self.assertEqual(body.get("detail"), "Invalid credentials", body)
+
+    def test_wrong_header_session_rejected(self):
+        for path, payload in (
+            ("/api/auth/me", {}),
+            ("/api/auth/privileges", {}),
+            ("/api/auth/menu-privileges/users", {}),
+            ("/api/auth/menu-privileges/menus", {}),
+            (
+                "/api/auth/menu-privileges/save",
+                {"id": self.target_id, "privileges": {"chats": True}},
+            ),
+        ):
+            with self.subTest(path=path):
+                response = self.client.post(
+                    path,
+                    headers={
+                        "username": self.root_name,
+                        "session_id": "wrong-session",
+                    },
+                    json=payload,
+                )
+                self._assert_401(response)
+
+    def test_wrong_header_username_rejected(self):
+        response = self.client.post(
+            "/api/auth/privileges",
+            headers={"username": "no-such-user", "session_id": self.root_session},
+            json={},
+        )
+        self._assert_401(response)
+
+    def test_wrong_body_password_rejected_even_with_valid_headers(self):
+        for path, payload in (
+            ("/api/auth/me", {}),
+            ("/api/auth/privileges", {}),
+            (
+                "/api/auth/menu-privileges/save",
+                {"id": self.target_id, "privileges": {"chats": True}},
+            ),
+            ("/api/auth/menu-privileges/menus", {}),
+        ):
+            with self.subTest(path=path):
+                response = self.client.post(
+                    path,
+                    headers=self._root_headers(),
+                    json={**payload, "password": "definitely-wrong"},
+                )
+                self._assert_401(response)
+
+    def test_wrong_header_password_rejected(self):
+        response = self.client.post(
+            "/api/auth/privileges",
+            headers={**self._root_headers(), "password": "definitely-wrong"},
+            json={},
+        )
+        self._assert_401(response)
+
+    def test_matching_password_still_allowed(self):
+        response = self.client.post(
+            "/api/auth/privileges",
+            headers=self._root_headers(),
+            json={"password": self.ROOT_PASSWORD},
+        )
+        body = response.json()
+        self.assertEqual(response.status_code, 200, body)
+        self.assertNotEqual(body.get("success"), 0, body)
+        self.assertEqual(body.get("username"), self.root_name)
+
+    def test_body_only_wrong_session_rejected(self):
+        response = self.client.post(
+            "/api/auth/privileges",
+            json={"username": self.root_name, "session_id": "wrong-session"},
+        )
+        self._assert_401(response)
+
 
 class MenuPrivilegeUsersFlagTests(_ReviewApiCase):
     def _set_flag(self, admin_id: int, flag):
@@ -437,29 +680,30 @@ class MenuPrivilegeMenusTests(_ReviewApiCase):
             self.assertEqual(body.get("success"), 0, body)
             self.assertEqual(body.get("code"), 401, body)
 
-    def test_menus_get_and_post_for_super_admin_are_all_active(self):
-        for method in ("get", "post"):
-            kwargs = {"headers": self._root_headers()}
-            if method == "post":
-                kwargs["json"] = {}
-            response = getattr(self.client, method)("/api/auth/menu-privileges/menus", **kwargs)
-            body = response.json()
-            self.assertEqual(response.status_code, 200, body)
-            self.assertTrue(body.get("ok"), body)
-            self.assertEqual(body["count"], len(MENU_PRIVILEGE_KEYS))
-            keys = [item["key"] for item in body["items"]]
-            self.assertEqual(keys, list(MENU_PRIVILEGE_KEYS))
-            for item in body["items"]:
-                self.assertEqual(item["flag"], 1)
-                self.assertTrue(item["active"])
-                self.assertIn("label", item)
-                self.assertIn("permission", item)
+    def test_menus_post_for_super_admin_are_all_active(self):
+        response = self.client.post(
+            "/api/auth/menu-privileges/menus",
+            headers=self._root_headers(),
+            json={},
+        )
+        body = response.json()
+        self.assertEqual(response.status_code, 200, body)
+        self.assertTrue(body.get("ok"), body)
+        self.assertEqual(body["count"], len(MENU_PRIVILEGE_KEYS))
+        keys = [item["key"] for item in body["items"]]
+        self.assertEqual(keys, list(MENU_PRIVILEGE_KEYS))
+        for item in body["items"]:
+            self.assertEqual(item["flag"], 1)
+            self.assertTrue(item["active"])
+            self.assertIn("label", item)
+            self.assertIn("permission", item)
 
     def test_menus_for_admin_reflects_grants_only(self):
         set_user_menu_privileges(self.admin_id, ["chats", "menu"])
-        response = self.client.get(
+        response = self.client.post(
             "/api/auth/menu-privileges/menus",
             headers={"username": self.admin_name, "session_id": self.admin_session},
+            json={},
         )
         body = response.json()
         self.assertEqual(response.status_code, 200, body)
@@ -511,9 +755,10 @@ class MenuPrivilegeMenusTests(_ReviewApiCase):
         with patch("db.privileges.menu_privilege_catalog", return_value=fake), patch(
             "db.privileges.ensure_menu_privilege_catalog", return_value=[]
         ):
-            response = self.client.get(
+            response = self.client.post(
                 "/api/auth/menu-privileges/menus",
                 headers=self._root_headers(),
+                json={},
             )
         body = response.json()
         self.assertEqual(response.status_code, 200, body)

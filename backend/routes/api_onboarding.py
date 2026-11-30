@@ -17,7 +17,6 @@ router = APIRouter(tags=["api-onboarding"])
 ApiType = Literal["payment_api", "order_api"]
 RequestStatus = Literal["pending", "approved", "rejected"]
 
-
 class OnboardingRequestCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
@@ -46,7 +45,6 @@ class OnboardingRequestCreate(BaseModel):
             raise ValueError("Do not include API keys, passwords, or secrets in this request")
         return value
 
-
 class DecisionBody(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
@@ -61,7 +59,6 @@ class DecisionBody(BaseModel):
             raise ValueError("Do not include credentials or secrets in the review note")
         return value
 
-
 def _require_tenant_admin(admin: dict) -> str:
     """Only a tenant-bound admin with operation-management permission may request access."""
     if admin.get("role") not in ("admin", "sub_admin"):
@@ -71,20 +68,16 @@ def _require_tenant_admin(admin: dict) -> str:
         raise HTTPException(status_code=403, detail="A tenant and manage_operations permission are required")
     return tenant_id
 
-
 def _require_super_admin(admin: dict) -> None:
     # Do not use require_permission here: super admins bypass permissions while
     # tenant admins may be granted arbitrary permission switches.
     if admin.get("role") != "super_admin":
         raise HTTPException(status_code=403, detail="Super admin access is required")
 
-
 def _request_dict(row) -> dict:
     return dict(row)
 
-
 _AUTH_BODY_KEYS = frozenset({"username", "session_id"})
-
 
 async def _parse_body(request: Request, model):
     """Validate JSON after dropping panel auth fields the frontend always sends."""
@@ -102,7 +95,6 @@ async def _parse_body(request: Request, model):
             for error in exc.errors()
         ]
         raise HTTPException(status_code=422, detail=errors) from exc
-
 
 def _add_event(
     conn,
@@ -146,7 +138,6 @@ def _add_event(
         ),
     )
 
-
 def _with_eligible(rows: list) -> list:
     """Attach ``eligible`` like the SQL LEFT JOIN on api_onboarding_entitlements."""
     if not rows:
@@ -168,7 +159,6 @@ def _with_eligible(rows: list) -> list:
         out.append(item)
     return out
 
-
 @router.post("/api/integration-requests", status_code=201)
 async def create_request(
     request: Request,
@@ -176,7 +166,6 @@ async def create_request(
 ):
     body = await _parse_body(request, OnboardingRequestCreate)
     return _create_request(body, current_admin)
-
 
 def _create_request(body: OnboardingRequestCreate, current_admin: dict):
     tenant_id = _require_tenant_admin(current_admin)
@@ -294,7 +283,6 @@ def _create_request(body: OnboardingRequestCreate, current_admin: dict):
             ).fetchone()
     return {"request": _request_dict(row)}
 
-
 def _list_my_requests_payload(current_admin: dict) -> dict:
     tenant_id = _require_tenant_admin(current_admin)
     if use_mongodb():
@@ -317,23 +305,14 @@ def _list_my_requests_payload(current_admin: dict) -> dict:
     finally:
         conn.close()
 
-
-@router.get("/api/integration-requests")
-def list_my_requests(current_admin: dict = Depends(get_current_admin)):
-    """Legacy GET; prefer POST /api/integration-requests/mine."""
-    return _list_my_requests_payload(current_admin)
-
-
 @router.post("/api/integration-requests/mine")
 def list_my_requests_post(current_admin: dict = Depends(get_current_admin)):
     return _list_my_requests_payload(current_admin)
-
 
 class AdminIntegrationListRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     status: RequestStatus | None = None
-
 
 def _list_all_integration_requests_payload(
     current_admin: dict,
@@ -369,16 +348,6 @@ def _list_all_integration_requests_payload(
     finally:
         conn.close()
 
-
-@router.get("/api/admin/integration-requests")
-def list_all_requests(
-    status: RequestStatus | None = Query(default=None),
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST /api/admin/integration-requests."""
-    return _list_all_integration_requests_payload(current_admin, status)
-
-
 @router.post("/api/admin/integration-requests")
 def list_all_requests_post(
     body: Optional[AdminIntegrationListRequest] = None,
@@ -386,7 +355,6 @@ def list_all_requests_post(
 ):
     status = body.status if body is not None else None
     return _list_all_integration_requests_payload(current_admin, status)
-
 
 def _list_integration_events_payload(request_id: int, current_admin: dict) -> dict:
     _require_super_admin(current_admin)
@@ -413,23 +381,12 @@ def _list_integration_events_payload(request_id: int, current_admin: dict) -> di
     finally:
         conn.close()
 
-
-@router.get("/api/admin/integration-requests/{request_id}/events")
-def list_request_events(
-    request_id: int,
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST .../events."""
-    return _list_integration_events_payload(request_id, current_admin)
-
-
 @router.post("/api/admin/integration-requests/{request_id}/events")
 def list_request_events_post(
     request_id: int,
     current_admin: dict = Depends(get_current_admin),
 ):
     return _list_integration_events_payload(request_id, current_admin)
-
 
 @router.post("/api/admin/integration-requests/{request_id}/decision")
 async def decide_request(

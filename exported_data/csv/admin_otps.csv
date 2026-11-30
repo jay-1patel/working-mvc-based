@@ -1,0 +1,5 @@
+﻿_id,username,otp_code,expires_at,created_at,id
+"{""$oid"": ""6afa946a989e653631b707b7""}",root,$2b$12$0rgAckDhdvRBFuh4u/49ueRK.QyaH0fdS43xfTHZxmO9e./25VhQa,2026-11-16 05:38:10.643000,2026-11-16 05:28:10.643000,1
+"{""$oid"": ""6afa94c8a7c9228d4865498a""}",root,$2b$12$09u1fqp9sndGqCvrPnoCLOQ2cbUB8YNSGvbSoU7AYosc4/NJ7RIKq,2026-11-16 05:39:44.619000,2026-11-16 05:29:44.619000,2
+"{""$oid"": ""6afa9522411b693cb4fa9a65""}",root,$2b$12$3BC/m6RUNcJLtR14XLVh4uke/PV3NcxlAF46BqLtBoBNQ5mLMxmQ2,2026-11-16 05:41:14.015000,2026-11-16 05:31:14.015000,3
+"{""$oid"": ""6afa9578134a8a20b14c919e""}",root,$2b$12$q8vTNhYucn9uVglfHwWr0OiBt5lDKrKLS/sCTkRnOM8LkblhpbVw6,2026-11-16 05:42:40.911000,2026-11-16 05:32:40.911000,4

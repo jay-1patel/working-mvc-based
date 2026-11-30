@@ -53,6 +53,10 @@ class SpiritualMenuTitleRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["action"], "spiritual_event_topic")
         self.assertEqual(result["event"], "gangasagar")
         self.assertEqual(result["topic"], "travel")
+        self.assertIn(
+            "Grounded Gangasagar travel answer from tenant KB.",
+            result.get("sent_text") or "",
+        )
         sender.send_text_message.assert_awaited_once()
         self.assertEqual(
             sender.send_text_message.await_args.args[1],
@@ -123,6 +127,7 @@ class SpiritualMenuTitleRoutingTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertEqual(result["action"], "spiritual_emergency_menu")
+        self.assertIn("Emergency Support", result.get("sent_text") or "")
         sender.send_list_menu.assert_awaited_once()
 
 

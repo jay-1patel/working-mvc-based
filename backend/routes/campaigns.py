@@ -18,7 +18,6 @@ from shared.tenancy.gating import is_enabled
 
 logger = logging.getLogger("campaigns")
 
-
 def _require_campaigns(tenant_id: str):
     from shared.tenancy import store, CLIENTS_DIR
     client_dir_exists = (CLIENTS_DIR / tenant_id).is_dir() if hasattr(CLIENTS_DIR, "is_dir") else os.path.isdir(os.path.join(CLIENTS_DIR, tenant_id))
@@ -29,13 +28,11 @@ def _require_campaigns(tenant_id: str):
                 detail=f"Campaigns feature is not enabled for tenant '{tenant_id}'",
             )
 
-
 router = APIRouter(
     prefix="/api/admin/tenants/{tenant_id}/campaigns",
     tags=["campaigns"],
     dependencies=[Depends(_require_campaigns)],
 )
-
 
 # ── Vocabulary ───────────────────────────────────────────────────────────
 # The status set is engine-owned: admins may only park a campaign in draft,
@@ -76,7 +73,6 @@ CATEGORY_BY_CAMPAIGN_TYPE = {
 APPROVED_TEMPLATE_STATUSES = ("registered", "already_exists")
 TEMPLATE_STATUSES = ("registered", "pending", "rejected")
 
-
 # ── Pydantic models ────────────────────────────────────────────────────
 
 class CampaignCreate(BaseModel):
@@ -98,20 +94,16 @@ class CampaignCreate(BaseModel):
     scheduled_at: str | None = None
     timezone: str = "Asia/Kolkata"
 
-
 class SegmentCreate(BaseModel):
     name: str = ""
     audience_type: str = "distributors"
     criteria: dict = {}
 
-
 class AudienceCount(BaseModel):
     audience_type: str = "distributors"
     criteria: dict = {}
 
-
 TEMPLATE_CATEGORIES = ("MARKETING", "UTILITY", "AUTHENTICATION")
-
 
 class TemplateCreate(BaseModel):
     name: str = ""
@@ -122,10 +114,8 @@ class TemplateCreate(BaseModel):
     footer: str = ""
     params: list = []
 
-
 class TemplateStatus(BaseModel):
     status: str = "approved"
-
 
 # ── Helpers ────────────────────────────────────────────────────────────
 
@@ -156,11 +146,9 @@ def _row_to_dict(row) -> dict:
 
     return d
 
-
 def _opt_out_clause(tenant_id: str) -> tuple:
     """Consent guard: opted-out contacts never receive campaigns."""
     return ("wa_id NOT IN (SELECT wa_id FROM campaign_opt_outs WHERE tenant_id = ?)", [tenant_id])
-
 
 def _estimate_target_count(conn, criteria: dict | None, tenant_id: str, audience_type: str = "distributors") -> int:
     """Count the contacts a campaign will reach.
@@ -273,7 +261,6 @@ def _estimate_target_count(conn, criteria: dict | None, tenant_id: str, audience
     ).fetchone()
     return row["cnt"] if row else 0
 
-
 def _get_campaign(conn, campaign_id: int, tenant_id: str):
     """Fetch one of this tenant's campaigns, or raise 404."""
     row = conn.execute(
@@ -283,7 +270,6 @@ def _get_campaign(conn, campaign_id: int, tenant_id: str):
     if not row:
         raise HTTPException(404, f"Campaign {campaign_id} not found")
     return row
-
 
 def _campaign_errors(conn, body: CampaignCreate, tenant_id: str):
     """Collect the compulsory / format problems with one campaign submission.
@@ -362,7 +348,6 @@ def _campaign_errors(conn, body: CampaignCreate, tenant_id: str):
 
     return errors, template, segment
 
-
 def _criteria_errors(audience_type: str, criteria: dict) -> list:
     """Validate one segment's criteria against its audience type."""
     if audience_type not in SEGMENT_AUDIENCES:
@@ -399,13 +384,11 @@ def _criteria_errors(audience_type: str, criteria: dict) -> list:
                 errors.append("min_sales_volume must be a number")
     return errors
 
-
 # ── MongoDB helpers ────────────────────────────────────────────────────
 
 def _mongo_repo(table: str):
     from db.mongo import Repository
     return Repository(table)
-
 
 def _segment_criteria(segment: dict | None) -> dict:
     if not segment:
@@ -418,11 +401,9 @@ def _segment_criteria(segment: dict | None) -> dict:
     except (json.JSONDecodeError, TypeError):
         return {}
 
-
 def _opt_out_wa_ids_mongo(tenant_id: str) -> set:
     rows = _mongo_repo("campaign_opt_outs").find_all({"tenant_id": tenant_id})
     return {r["wa_id"] for r in rows if r.get("wa_id")}
-
 
 def _parse_dt(value) -> datetime | None:
     if value is None or value == "":
@@ -433,7 +414,6 @@ def _parse_dt(value) -> datetime | None:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00")).replace(tzinfo=None)
     except ValueError:
         return None
-
 
 def _product_interests_blob(row: dict) -> str:
     raw = row.get("product_interests", "")
@@ -449,7 +429,6 @@ def _product_interests_blob(row: dict) -> str:
         return raw
     return str(raw or "")
 
-
 def _distributor_positive_match(d: dict, c: dict) -> bool:
     checks = []
     if c.get("regions") and "All" not in c["regions"]:
@@ -464,7 +443,6 @@ def _distributor_positive_match(d: dict, c: dict) -> bool:
     if not checks:
         return True
     return any(checks) if c.get("match") == "any" else all(checks)
-
 
 def _distributor_matches(d: dict, c: dict | None, opted_out: set) -> bool:
     wa_id = (d.get("wa_id") or "").strip()
@@ -506,7 +484,6 @@ def _distributor_matches(d: dict, c: dict | None, opted_out: set) -> bool:
             return False
     return True
 
-
 def _customer_metrics_mongo(tenant_id: str) -> dict[str, dict]:
     opted_out = _opt_out_wa_ids_mongo(tenant_id)
     metrics: dict[str, dict] = {}
@@ -536,7 +513,6 @@ def _customer_metrics_mongo(tenant_id: str) -> dict[str, dict]:
         if created and (entry["last_order"] is None or created > entry["last_order"]):
             entry["last_order"] = created
     return metrics
-
 
 def _customer_criteria_match(metrics: dict, c: dict) -> bool:
     total = metrics.get("total", 0.0)
@@ -577,7 +553,6 @@ def _customer_criteria_match(metrics: dict, c: dict) -> bool:
             return False
     return True
 
-
 def _estimate_target_count_mongo(
     criteria: dict | None, tenant_id: str, audience_type: str = "distributors",
 ) -> int:
@@ -589,13 +564,11 @@ def _estimate_target_count_mongo(
     distributors = _mongo_repo("distributors").find_all({"tenant_id": tenant_id})
     return sum(1 for d in distributors if _distributor_matches(d, c, opted_out))
 
-
 def _get_campaign_mongo(campaign_id: int, tenant_id: str) -> dict:
     row = _mongo_repo("campaigns").find_one({"id": campaign_id, "tenant_id": tenant_id})
     if not row:
         raise HTTPException(404, f"Campaign {campaign_id} not found")
     return row
-
 
 def _campaign_errors_mongo(body: CampaignCreate, tenant_id: str):
     errors = []
@@ -666,7 +639,6 @@ def _campaign_errors_mongo(body: CampaignCreate, tenant_id: str):
 
     return errors, template, segment
 
-
 def _audience_wa_ids_mongo(tenant_id: str, audience_type: str, criteria: dict | None) -> list:
     if audience_type == "customers":
         rows = _mongo_repo("customers").find_all({"tenant_id": tenant_id})
@@ -680,7 +652,6 @@ def _audience_wa_ids_mongo(tenant_id: str, audience_type: str, criteria: dict | 
         d["wa_id"] for d in distributors
         if _distributor_matches(d, criteria, opted_out)
     ]
-
 
 def _mongo_bump_campaign_stats(
     campaign_id: int,
@@ -701,7 +672,6 @@ def _mongo_bump_campaign_stats(
     changes.update(extra)
     repo.update({"id": campaign_id, "tenant_id": tenant_id}, changes)
 
-
 def _loads_json_val(raw, default):
     if isinstance(raw, (dict, list)):
         return raw
@@ -710,53 +680,7 @@ def _loads_json_val(raw, default):
     except (json.JSONDecodeError, TypeError):
         return default
 
-
 # ── WhatsApp templates — the campaign builder's message source ─────────
-
-@router.get("/templates")
-def list_templates(
-    tenant_id: str,
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    """The WhatsApp template registry the campaign form picks from."""
-    if use_mongodb():
-        from db.mongo import Repository
-        rows = Repository("whatsapp_templates").find_all(sort=[("name", 1)])
-    else:
-        with get_db_context() as conn:
-            rows = conn.execute(
-                "SELECT id, name, category, body_template, header_text, footer, "
-                "language, params_json, status, send2_response, "
-                "registered_at, updated_at "
-                "FROM whatsapp_templates ORDER BY name COLLATE NOCASE",
-            ).fetchall()
-
-    def _loads(raw, default):
-        try:
-            return json.loads(raw) if raw else default
-        except (json.JSONDecodeError, TypeError):
-            return default
-
-    return {
-        "templates": [
-            {
-                "id": r["id"],
-                "name": r["name"],
-                "category": r["category"],
-                "body": r["body_template"],
-                "header": r["header_text"],
-                "footer": r["footer"],
-                "language": r["language"],
-                "params": _loads(r["params_json"], []),
-                "status": r["status"],
-                "provider_response": r["send2_response"],
-                "created_at": r["registered_at"],
-                "updated_at": r["updated_at"],
-            }
-            for r in rows
-        ]
-    }
-
 
 @router.post("/templates/list")
 def list_templates_post(
@@ -765,7 +689,6 @@ def list_templates_post(
 ):
     """Prefer POST /templates/list (POST /templates creates)."""
     return list_templates(tenant_id=tenant_id, current_admin=current_admin)
-
 
 @router.post("/templates", status_code=201)
 def create_template(
@@ -801,37 +724,6 @@ def create_template(
     logger.info(f"WA_TEMPLATE_CREATED | tenant={tenant_id} | name={name}")
     return {"ok": True, "id": template_id}
 
-
-@router.put("/templates/{template_id}")
-def set_template_status(
-    tenant_id: str,
-    template_id: int,
-    body: TemplateStatus,
-    current_admin: dict = Depends(require_permission("manage_campaigns")),
-):
-    if body.status not in TEMPLATE_STATUSES and body.status not in ("failed", "error"):
-        raise HTTPException(422, f"status must be one of: {', '.join(TEMPLATE_STATUSES)}")
-
-    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-    if use_mongodb():
-        from db.mongo import Repository
-        updated = Repository("whatsapp_templates").update(
-            {"id": template_id}, {"status": body.status, "updated_at": now},
-        )
-        if not updated:
-            raise HTTPException(404, "template not found")
-    else:
-        with get_db_context() as conn:
-            result = conn.execute(
-                "UPDATE whatsapp_templates SET status = ?, updated_at = ? WHERE id = ?",
-                (body.status, now, template_id),
-            )
-            if result.rowcount == 0:
-                raise HTTPException(404, "template not found")
-
-    return {"ok": True}
-
-
 @router.post("/templates/{template_id}/update")
 def set_template_status_post(
     tenant_id: str,
@@ -843,7 +735,6 @@ def set_template_status_post(
     return set_template_status(
         tenant_id=tenant_id, template_id=template_id, body=body, current_admin=current_admin
     )
-
 
 @router.post("/media")
 async def upload_campaign_media(
@@ -893,29 +784,6 @@ async def upload_campaign_media(
         "media_type": _guess_media_type(stored),
     }
 
-
-@router.delete("/templates/{template_id}")
-def delete_template(
-    tenant_id: str,
-    template_id: int,
-    current_admin: dict = Depends(require_permission("manage_campaigns")),
-):
-    if use_mongodb():
-        from db.mongo import Repository
-        deleted = Repository("whatsapp_templates").delete_one({"id": template_id})
-        if not deleted:
-            raise HTTPException(404, "template not found")
-    else:
-        with get_db_context() as conn:
-            result = conn.execute(
-                "DELETE FROM whatsapp_templates WHERE id = ?", (template_id,)
-            )
-            if result.rowcount == 0:
-                raise HTTPException(404, "template not found")
-    logger.info(f"WA_TEMPLATE_DELETED | tenant={tenant_id} | id={template_id}")
-    return {"ok": True}
-
-
 @router.post("/templates/{template_id}/delete")
 def delete_template_post(
     tenant_id: str,
@@ -927,10 +795,8 @@ def delete_template_post(
         tenant_id=tenant_id, template_id=template_id, current_admin=current_admin
     )
 
-
 class TestSendBody(BaseModel):
     wa_id: str
-
 
 @router.post("/{campaign_id}/test-send")
 def test_send_campaign(
@@ -967,7 +833,6 @@ def test_send_campaign(
     )
     return {"ok": True, "sent_to": wa_id}
 
-
 # ── Segments — named, reusable audiences ───────────────────────────────
 
 def _segment_to_dict(conn, row: dict, tenant_id: str) -> dict:
@@ -986,27 +851,6 @@ def _segment_to_dict(conn, row: dict, tenant_id: str) -> dict:
         "updated_at": row["updated_at"],
     }
 
-
-@router.get("/segments")
-def list_segments(
-    tenant_id: str,
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    """The tenant's saved segments, each with the audience it reaches."""
-    if use_mongodb():
-        from db.mongo import Repository
-        rows = Repository("segments").find_all({"tenant_id": tenant_id}, sort=[("name", 1)])
-        segments = [_segment_to_dict(None, dict(r), tenant_id) for r in rows]
-    else:
-        with get_db_context() as conn:
-            rows = conn.execute(
-                "SELECT * FROM segments WHERE tenant_id = ? ORDER BY name COLLATE NOCASE",
-                (tenant_id,),
-            ).fetchall()
-            segments = [_segment_to_dict(conn, dict(r), tenant_id) for r in rows]
-    return {"segments": segments}
-
-
 @router.post("/segments/list")
 def list_segments_post(
     tenant_id: str,
@@ -1014,7 +858,6 @@ def list_segments_post(
 ):
     """Prefer POST /segments/list (POST /segments creates)."""
     return list_segments(tenant_id=tenant_id, current_admin=current_admin)
-
 
 @router.post("/segments", status_code=201)
 def create_segment(
@@ -1060,56 +903,6 @@ def create_segment(
     logger.info(f"SEGMENT_CREATED | tenant={tenant_id} | name={name} | audience={body.audience_type}")
     return {"ok": True, "id": cursor.lastrowid}
 
-
-@router.put("/segments/{segment_id}")
-def update_segment(
-    tenant_id: str,
-    segment_id: int,
-    body: SegmentCreate,
-    current_admin: dict = Depends(require_permission("manage_campaigns")),
-):
-    name = (body.name or "").strip()
-    if not name:
-        raise HTTPException(422, "segment name is required")
-    errors = _criteria_errors(body.audience_type, body.criteria)
-    if errors:
-        raise HTTPException(422, "; ".join(errors))
-
-    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-    if use_mongodb():
-        from db.mongo import Repository
-        repo = Repository("segments")
-        try:
-            updated = repo.update(
-                {"id": segment_id, "tenant_id": tenant_id},
-                {
-                    "name": name,
-                    "audience_type": body.audience_type,
-                    "criteria_json": json.dumps(body.criteria or {}),
-                    "updated_at": now,
-                },
-            )
-        except unique_violation_error_types() as exc:
-            raise HTTPException(409, f"a segment named '{name}' already exists") from exc
-        if not updated:
-            raise HTTPException(404, "segment not found")
-        return {"ok": True}
-
-    with get_db_context() as conn:
-        try:
-            result = conn.execute(
-                """UPDATE segments SET name = ?, audience_type = ?, criteria_json = ?,
-                   updated_at = ? WHERE id = ? AND tenant_id = ?""",
-                (name, body.audience_type, json.dumps(body.criteria or {}), now, segment_id, tenant_id),
-            )
-        except unique_violation_error_types() as exc:
-            raise HTTPException(409, f"a segment named '{name}' already exists") from exc
-        if result.rowcount == 0:
-            raise HTTPException(404, "segment not found")
-
-    return {"ok": True}
-
-
 @router.post("/segments/{segment_id}/update")
 def update_segment_post(
     tenant_id: str,
@@ -1122,30 +915,6 @@ def update_segment_post(
         tenant_id=tenant_id, segment_id=segment_id, body=body, current_admin=current_admin
     )
 
-
-@router.delete("/segments/{segment_id}")
-def delete_segment(
-    tenant_id: str,
-    segment_id: int,
-    current_admin: dict = Depends(require_permission("manage_campaigns")),
-):
-    if use_mongodb():
-        from db.mongo import Repository
-        deleted = Repository("segments").delete_one({"id": segment_id, "tenant_id": tenant_id})
-        if not deleted:
-            raise HTTPException(404, "segment not found")
-    else:
-        with get_db_context() as conn:
-            result = conn.execute(
-                "DELETE FROM segments WHERE id = ? AND tenant_id = ?",
-                (segment_id, tenant_id),
-            )
-            if result.rowcount == 0:
-                raise HTTPException(404, "segment not found")
-
-    return {"ok": True}
-
-
 @router.post("/segments/{segment_id}/delete")
 def delete_segment_post(
     tenant_id: str,
@@ -1157,86 +926,7 @@ def delete_segment_post(
         tenant_id=tenant_id, segment_id=segment_id, current_admin=current_admin
     )
 
-
 # ── GET /campaigns — list + stats ──────────────────────────────────────
-
-@router.get("")
-def list_campaigns(
-    tenant_id: str,
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    if use_mongodb():
-        from db.mongo import Repository
-        rows = Repository("campaigns").find_all(
-            {"tenant_id": tenant_id}, sort=[("created_at", -1)],
-        )
-        campaigns = [_row_to_dict(r) for r in rows]
-        cutoff_dt = datetime.utcnow() - timedelta(hours=24)
-        total_sent = 0
-        active = 0
-        all_sent = 0
-        all_delivered = 0
-        all_replied = 0
-        for row in rows:
-            created = _parse_dt(row.get("created_at"))
-            sent = int(row.get("sent") or 0)
-            all_sent += sent
-            all_delivered += int(row.get("delivered") or 0)
-            all_replied += int(row.get("replied") or 0)
-            if created and created >= cutoff_dt.replace(tzinfo=None):
-                total_sent += sent
-                if row.get("status") in ("sending", "scheduled"):
-                    active += 1
-        delivery_rate = round((all_delivered / all_sent * 100), 1) if all_sent else 0
-        reply_rate = round((all_replied / all_sent * 100), 1) if all_sent else 0
-    else:
-        with get_db_context() as conn:
-            rows = conn.execute(
-                "SELECT * FROM campaigns WHERE tenant_id = ? ORDER BY created_at DESC",
-                (tenant_id,),
-            ).fetchall()
-
-            campaigns = [_row_to_dict(r) for r in rows]
-
-            cutoff = (datetime.utcnow() - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
-            stats_row = conn.execute(
-                """SELECT
-                    COALESCE(SUM(sent), 0) AS total_sent_24h,
-                    COUNT(CASE WHEN status = 'sending' OR status = 'scheduled' THEN 1 END) AS active_campaigns
-                FROM campaigns WHERE tenant_id = ? AND created_at >= ?""",
-                (tenant_id, cutoff),
-            ).fetchone()
-
-            total_sent = stats_row["total_sent_24h"] if stats_row else 0
-            active = stats_row["active_campaigns"] if stats_row else 0
-
-            rate_row = conn.execute(
-                """SELECT
-                    COALESCE(SUM(sent), 0) AS all_sent,
-                    COALESCE(SUM(delivered), 0) AS all_delivered,
-                    COALESCE(SUM(read_count), 0) AS all_read,
-                    COALESCE(SUM(replied), 0) AS all_replied
-                FROM campaigns WHERE tenant_id = ?""",
-                (tenant_id,),
-            ).fetchone()
-
-            all_sent = rate_row["all_sent"] if rate_row else 0
-            all_delivered = rate_row["all_delivered"] if rate_row else 0
-            all_replied = rate_row["all_replied"] if rate_row else 0
-
-            delivery_rate = round((all_delivered / all_sent * 100), 1) if all_sent else 0
-            reply_rate = round((all_replied / all_sent * 100), 1) if all_sent else 0
-
-    return {
-        "campaigns": campaigns,
-        "stats": {
-            "total_sent_24h": total_sent,
-            "delivery_rate": delivery_rate,
-            "reply_rate": reply_rate,
-            "active_campaigns": active,
-        },
-    }
-
 
 @router.post("/list")
 def list_campaigns_post(
@@ -1245,7 +935,6 @@ def list_campaigns_post(
 ):
     """Prefer POST /list (POST "" creates)."""
     return list_campaigns(tenant_id=tenant_id, current_admin=current_admin)
-
 
 # ── POST /campaigns — create ──────────────────────────────────────────
 
@@ -1374,144 +1063,7 @@ def create_campaign(
     logger.info(f"CAMPAIGN_CREATED | tenant={tenant_id} | id={campaign_id} | name={body.name}")
     return {"ok": True, "id": campaign_id}
 
-
 # ── PUT /campaigns/{id} — update ──────────────────────────────────────
-
-@router.put("/{campaign_id}")
-def update_campaign(
-    tenant_id: str,
-    campaign_id: int,
-    body: CampaignCreate,
-    current_admin: dict = Depends(require_permission("manage_campaigns")),
-):
-    if body.status not in ADMIN_STATUSES:
-        raise HTTPException(
-            422,
-            f"status is engine-managed; admins may only set: {', '.join(ADMIN_STATUSES)}",
-        )
-
-    if use_mongodb():
-        _get_campaign_mongo(campaign_id, tenant_id)
-        errors, template, segment = _campaign_errors_mongo(body, tenant_id)
-        if errors:
-            raise HTTPException(422, "; ".join(errors))
-        audience = segment["audience_type"] if segment else body.audience_type
-        criteria = _segment_criteria(segment) if segment else {}
-        target = _estimate_target_count_mongo(criteria, tenant_id, audience)
-        message = (body.message_template or "").strip() or (template or {}).get("body_template", "")
-        now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-        from db.mongo import Repository
-        updated = Repository("campaigns").update(
-            {"id": campaign_id, "tenant_id": tenant_id},
-            {
-                "name": body.name,
-                "status": body.status,
-                "campaign_type": body.campaign_type,
-                "audience_type": body.audience_type,
-                "segment_id": body.segment_id,
-                "segment_json": json.dumps(criteria),
-                "target_count": target,
-                "whatsapp_template": body.whatsapp_template.strip(),
-                "template_type": body.template_type,
-                "message_template": message,
-                "template_variables_json": json.dumps(body.template_variables),
-                "variable_fallbacks_json": json.dumps(body.variable_fallbacks or {}),
-                "buttons_json": json.dumps(body.buttons),
-                "list_items_json": json.dumps(body.list_items),
-                "media_filename": body.media_filename,
-                "schedule_mode": body.schedule_mode,
-                "scheduled_at": body.scheduled_at,
-                "timezone": body.timezone,
-                "updated_at": now,
-            },
-        )
-        if not updated:
-            raise HTTPException(404, f"Campaign {campaign_id} not found")
-        record_admin_audit_event(
-            None,
-            action="campaign_updated",
-            actor=current_admin,
-            resource_type="campaign",
-            resource_id=campaign_id,
-            tenant_id=tenant_id,
-            details={
-                "campaign_name": body.name,
-                "campaign_type": body.campaign_type,
-                "audience_type": body.audience_type,
-                "status": body.status,
-                "target_count": target,
-            },
-        )
-    else:
-        with get_db_context() as conn:
-            _get_campaign(conn, campaign_id, tenant_id)
-
-            errors, template, segment = _campaign_errors(conn, body, tenant_id)
-            if errors:
-                raise HTTPException(422, "; ".join(errors))
-
-            audience = segment["audience_type"] if segment else body.audience_type
-            criteria = json.loads(segment["criteria_json"] or "{}") if segment else {}
-            target = _estimate_target_count(conn, criteria, tenant_id, audience)
-            message = (body.message_template or "").strip() or (template or {}).get("body_template", "")
-
-            now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-
-            result = conn.execute(
-                """UPDATE campaigns SET
-                    name = ?, status = ?, campaign_type = ?, audience_type = ?, segment_id = ?,
-                    segment_json = ?, target_count = ?, whatsapp_template = ?, template_type = ?,
-                    message_template = ?, template_variables_json = ?, variable_fallbacks_json = ?,
-                    buttons_json = ?, list_items_json = ?, media_filename = ?, schedule_mode = ?,
-                    scheduled_at = ?, timezone = ?, updated_at = ?
-                WHERE id = ? AND tenant_id = ?""",
-                (
-                    body.name,
-                    body.status,
-                    body.campaign_type,
-                    body.audience_type,
-                    body.segment_id,
-                    json.dumps(criteria),
-                    target,
-                    body.whatsapp_template.strip(),
-                    body.template_type,
-                    message,
-                    json.dumps(body.template_variables),
-                    json.dumps(body.variable_fallbacks or {}),
-                    json.dumps(body.buttons),
-                    json.dumps(body.list_items),
-                    body.media_filename,
-                    body.schedule_mode,
-                    body.scheduled_at,
-                    body.timezone,
-                    now,
-                    campaign_id,
-                    tenant_id,
-                ),
-            )
-
-            if result.rowcount == 0:
-                raise HTTPException(404, f"Campaign {campaign_id} not found")
-
-            record_admin_audit_event(
-                conn,
-                action="campaign_updated",
-                actor=current_admin,
-                resource_type="campaign",
-                resource_id=campaign_id,
-                tenant_id=tenant_id,
-                details={
-                    "campaign_name": body.name,
-                    "campaign_type": body.campaign_type,
-                    "audience_type": body.audience_type,
-                    "status": body.status,
-                    "target_count": target,
-                },
-            )
-
-    logger.info(f"CAMPAIGN_UPDATED | tenant={tenant_id} | id={campaign_id}")
-    return {"ok": True}
-
 
 @router.post("/{campaign_id}/update")
 def update_campaign_post(
@@ -1525,67 +1077,7 @@ def update_campaign_post(
         tenant_id=tenant_id, campaign_id=campaign_id, body=body, current_admin=current_admin
     )
 
-
 # ── DELETE /campaigns/{id} ────────────────────────────────────────────
-
-@router.delete("/{campaign_id}")
-def delete_campaign(
-    tenant_id: str,
-    campaign_id: int,
-    current_admin: dict = Depends(require_permission("manage_campaigns")),
-):
-    if use_mongodb():
-        from db.mongo import Repository
-        repo = Repository("campaigns")
-        campaign_row = repo.find_one({"id": campaign_id, "tenant_id": tenant_id})
-        if not campaign_row:
-            raise HTTPException(404, f"Campaign {campaign_id} not found")
-        repo.delete_one({"id": campaign_id, "tenant_id": tenant_id})
-        record_admin_audit_event(
-            None,
-            action="campaign_deleted",
-            actor=current_admin,
-            resource_type="campaign",
-            resource_id=campaign_id,
-            tenant_id=tenant_id,
-            details={
-                "campaign_name": campaign_row.get("name", ""),
-                "campaign_status": campaign_row.get("status", ""),
-            },
-        )
-    else:
-        with get_db_context() as conn:
-            campaign_row = conn.execute(
-                "SELECT name, status FROM campaigns WHERE id = ? AND tenant_id = ?",
-                (campaign_id, tenant_id),
-            ).fetchone()
-
-            result = conn.execute(
-                "DELETE FROM campaigns WHERE id = ? AND tenant_id = ?",
-                (campaign_id, tenant_id),
-            )
-
-            if result.rowcount == 0:
-                raise HTTPException(404, f"Campaign {campaign_id} not found")
-
-            if campaign_row:
-                campaign_details = dict(campaign_row)
-                record_admin_audit_event(
-                    conn,
-                    action="campaign_deleted",
-                    actor=current_admin,
-                    resource_type="campaign",
-                    resource_id=campaign_id,
-                    tenant_id=tenant_id,
-                    details={
-                        "campaign_name": campaign_details.get("name", ""),
-                        "campaign_status": campaign_details.get("status", ""),
-                    },
-                )
-
-    logger.info(f"CAMPAIGN_DELETED | tenant={tenant_id} | id={campaign_id}")
-    return {"ok": True}
-
 
 @router.post("/{campaign_id}/delete")
 def delete_campaign_post(
@@ -1597,7 +1089,6 @@ def delete_campaign_post(
     return delete_campaign(
         tenant_id=tenant_id, campaign_id=campaign_id, current_admin=current_admin
     )
-
 
 # ── POST /campaigns/{id}/duplicate ────────────────────────────────────
 
@@ -1671,7 +1162,6 @@ def duplicate_campaign(
     logger.info(f"CAMPAIGN_DUPLICATED | tenant={tenant_id} | from={campaign_id} → to={new_id}")
     return {"ok": True, "id": new_id}
 
-
 # ── POST /campaigns/audience/count ────────────────────────────────────
 
 @router.post("/audience/count")
@@ -1692,10 +1182,9 @@ def audience_count(
 
     return {"count": count}
 
-
 # ── GET /campaigns/{id}/metrics ───────────────────────────────────────
 
-@router.get("/{campaign_id}/metrics")
+@router.post('/{campaign_id}/metrics')
 def campaign_metrics(
     tenant_id: str,
     campaign_id: int,
@@ -1723,10 +1212,9 @@ def campaign_metrics(
         },
     }
 
-
 # ── GET /campaigns/{id}/replies ───────────────────────────────────────
 
-@router.get("/{campaign_id}/replies")
+@router.post('/{campaign_id}/replies')
 def campaign_replies(
     tenant_id: str,
     campaign_id: int,
@@ -1751,7 +1239,6 @@ def campaign_replies(
 
     return {"replies": [dict(r) for r in rows]}
 
-
 # ── Recipient sync + send-to-selection ─────────────────────────────────
 
 def _render_campaign_message(d: dict, fallbacks: dict, extra: dict | None = None) -> str:
@@ -1764,172 +1251,8 @@ def _render_campaign_message(d: dict, fallbacks: dict, extra: dict | None = None
 
     return re.sub(r"\{\{\s*(\w+)\s*\}\}|\{(\w+)\}", _render, d.get("message_template") or "")
 
-
 class SendSelectionBody(BaseModel):
     wa_ids: List[str] = Field(default_factory=list)
-
-
-@router.get("/recipients")
-def list_recipients(
-    tenant_id: str,
-    current_admin: dict = Depends(require_permission("view_campaigns")),
-):
-    """Everyone the tenant can message, from the customer directory and the
-    distributor network, de-duplicated by WhatsApp id. The console's Sync
-    button reads this so an admin can pick exactly who receives a campaign."""
-    if use_mongodb():
-        wa_ids: set[str] = set()
-        for table in ("customers", "orders", "complaints", "chat_history", "user_states"):
-            for row in _mongo_repo(table).find_all({"tenant_id": tenant_id}):
-                wa = (row.get("wa_id") or "").strip()
-                if wa:
-                    wa_ids.add(wa)
-        customers_by = {
-            (r.get("wa_id") or "").strip(): r
-            for r in _mongo_repo("customers").find_all({"tenant_id": tenant_id})
-            if (r.get("wa_id") or "").strip()
-        }
-        orders_by_wa: dict = {}
-        for order in _mongo_repo("orders").find_all({"tenant_id": tenant_id}):
-            wa = (order.get("wa_id") or "").strip()
-            if not wa:
-                continue
-            oid = int(order.get("id") or 0)
-            prev = orders_by_wa.get(wa)
-            if prev is None or oid > int(prev.get("id") or 0):
-                orders_by_wa[wa] = order
-        chat_by_wa: dict = {}
-        for chat in _mongo_repo("chat_history").find_all({"tenant_id": tenant_id}):
-            wa = (chat.get("wa_id") or "").strip()
-            if not wa:
-                continue
-            cid = int(chat.get("id") or 0)
-            prev = chat_by_wa.get(wa)
-            if prev is None or cid > int(prev.get("id") or 0):
-                chat_by_wa[wa] = chat
-        customers = []
-        for wa_id in wa_ids:
-            cust = customers_by.get(wa_id)
-            name = (cust.get("name") if cust else "") or ""
-            phone = (cust.get("phone") if cust else "") or ""
-            city = (cust.get("city") if cust else "") or ""
-            company = (cust.get("company") if cust else "") or ""
-            if not name:
-                order = orders_by_wa.get(wa_id)
-                if order and (order.get("customer_name") or "").strip():
-                    name = order["customer_name"]
-                    phone = phone or order.get("customer_mobile") or ""
-            if not name:
-                chat = chat_by_wa.get(wa_id)
-                if chat and (chat.get("sender_name") or "").strip():
-                    name = chat["sender_name"]
-            customers.append({
-                "wa_id": wa_id, "name": name, "phone": phone,
-                "city": city, "company": company,
-            })
-        distributors = [
-            d for d in _mongo_repo("distributors").find_all({"tenant_id": tenant_id})
-            if (d.get("wa_id") or "").strip()
-        ]
-        opted_out = _opt_out_wa_ids_mongo(tenant_id)
-    else:
-        with get_db_context() as conn:
-            customer_ids = conn.execute(
-                """SELECT wa_id FROM (
-                       SELECT wa_id FROM customers WHERE tenant_id = ? AND wa_id IS NOT NULL AND wa_id != ''
-                       UNION
-                       SELECT wa_id FROM orders WHERE tenant_id = ? AND wa_id IS NOT NULL AND wa_id != ''
-                       UNION
-                       SELECT wa_id FROM complaints WHERE tenant_id = ? AND wa_id IS NOT NULL AND wa_id != ''
-                       UNION
-                       SELECT wa_id FROM chat_history WHERE tenant_id = ? AND wa_id IS NOT NULL AND wa_id != ''
-                       UNION
-                       SELECT wa_id FROM user_states WHERE tenant_id = ? AND wa_id IS NOT NULL AND wa_id != ''
-                   )""",
-                (tenant_id, tenant_id, tenant_id, tenant_id, tenant_id),
-            ).fetchall()
-            customers = []
-            for row in customer_ids:
-                wa_id = row["wa_id"]
-                cust = conn.execute(
-                    """SELECT name, phone, city, company FROM customers
-                       WHERE tenant_id = ? AND wa_id = ?""",
-                    (tenant_id, wa_id),
-                ).fetchone()
-                name = cust["name"] if cust and cust["name"] else ""
-                phone = cust["phone"] if cust and cust["phone"] else ""
-                city = cust["city"] if cust and cust["city"] else ""
-                company = cust["company"] if cust and cust["company"] else ""
-                if not name:
-                    order = conn.execute(
-                        """SELECT customer_name, customer_mobile FROM orders
-                           WHERE tenant_id = ? AND wa_id = ? AND customer_name IS NOT NULL AND customer_name != ''
-                           ORDER BY id DESC LIMIT 1""",
-                        (tenant_id, wa_id),
-                    ).fetchone()
-                    if order:
-                        name = order["customer_name"]
-                        phone = phone or order["customer_mobile"] or ""
-                if not name:
-                    chat = conn.execute(
-                        """SELECT sender_name FROM chat_history
-                           WHERE tenant_id = ? AND wa_id = ? AND sender_name IS NOT NULL AND sender_name != ''
-                           ORDER BY id DESC LIMIT 1""",
-                        (tenant_id, wa_id),
-                    ).fetchone()
-                    if chat:
-                        name = chat["sender_name"]
-                customers.append({
-                    "wa_id": wa_id, "name": name, "phone": phone,
-                    "city": city, "company": company,
-                })
-            distributors = conn.execute(
-                """SELECT wa_id, name, phone, region, tier, city FROM distributors
-                   WHERE tenant_id = ? AND wa_id IS NOT NULL AND wa_id != ''""",
-                (tenant_id,),
-            ).fetchall()
-            opted_out = {
-                r["wa_id"] for r in conn.execute(
-                    "SELECT wa_id FROM campaign_opt_outs WHERE tenant_id = ?", (tenant_id,)
-                ).fetchall()
-            }
-
-    merged: dict = {}
-
-    def _add(wa_id, name, phone, city, company, source):
-        wa_id = (wa_id or "").strip()
-        if not wa_id:
-            return
-        entry = merged.setdefault(wa_id, {
-            "wa_id": wa_id, "name": "", "phone": "", "city": "",
-            "company": "", "sources": set(),
-        })
-        entry["name"] = entry["name"] or (name or "").strip()
-        entry["phone"] = entry["phone"] or (phone or "").strip()
-        entry["city"] = entry["city"] or (city or "").strip()
-        entry["company"] = entry["company"] or (company or "").strip()
-        entry["sources"].add(source)
-
-    for r in customers:
-        _add(r["wa_id"], r["name"], r["phone"], r["city"], r["company"], "customer")
-    for r in distributors:
-        _add(r["wa_id"], r["name"], r["phone"], r["city"] or r["region"], r["name"], "distributor")
-
-    recipients = []
-    for entry in merged.values():
-        sources = sorted(entry["sources"])
-        recipients.append({
-            "wa_id": entry["wa_id"],
-            "name": entry["name"] or entry["wa_id"],
-            "phone": entry["phone"],
-            "city": entry["city"],
-            "company": entry["company"],
-            "source": "+".join(sources) if len(sources) > 1 else sources[0],
-            "opted_out": entry["wa_id"] in opted_out,
-        })
-    recipients.sort(key=lambda r: r["name"].lower())
-    return {"ok": True, "recipients": recipients, "count": len(recipients)}
-
 
 @router.post("/recipients")
 def list_recipients_post(
@@ -1938,7 +1261,6 @@ def list_recipients_post(
 ):
     """Prefer POST over GET for panel clients."""
     return list_recipients(tenant_id=tenant_id, current_admin=current_admin)
-
 
 @router.post("/{campaign_id}/send-selection")
 def send_selection(
@@ -1986,7 +1308,6 @@ def send_selection(
         f"| sent={sent} failed={failed} skipped={skipped}"
     )
     return {"ok": True, "sent": sent, "failed": failed, "skipped_opt_out": skipped}
-
 
 def _blast_campaign(row, tenant_id: str, wa_ids: list) -> tuple:
     """Render and send one campaign to a list of recipients.
@@ -2058,7 +1379,6 @@ def _blast_campaign(row, tenant_id: str, wa_ids: list) -> tuple:
         else:
             failed += 1
     return sent, failed, skipped
-
 
 def _audience_wa_ids(conn, tenant_id: str, audience_type: str, criteria: dict | None) -> list:
     """Everyone in one audience: all distributors, all customers (the
@@ -2134,7 +1454,6 @@ def _audience_wa_ids(conn, tenant_id: str, audience_type: str, criteria: dict | 
     ).fetchall()
     return [r["wa_id"] for r in rows]
 
-
 def _async_campaign_blast(row, tenant_id: str, wa_ids: list, campaign_id: int):
     """Background worker for large broadcast batches."""
     sent, failed, skipped = _blast_campaign(row, tenant_id, wa_ids)
@@ -2154,7 +1473,6 @@ def _async_campaign_blast(row, tenant_id: str, wa_ids: list, campaign_id: int):
         f"ASYNC_CAMPAIGN_FINISHED | tenant={tenant_id} | campaign={campaign_id} "
         f"| sent={sent} failed={failed} skipped={skipped}"
     )
-
 
 @router.post("/{campaign_id}/send")
 def send_campaign_to_audience(

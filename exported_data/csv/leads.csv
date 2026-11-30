@@ -1,0 +1,15 @@
+﻿_id,id,tenant_id,wa_id,user_name,phone,email,collected,status,assignee,source,flow,created_at,updated_at,collected.need,service_required,collected.urgency,collected.preferred_slot
+"{""$oid"": ""6afa93c4baab16bed28e4613""}",5,c,919512777899,Riya Shah,919512777899,riya@example.com,{},new,cars,dummy:whatsapp,test_drive,2026-11-16 03:11:47,2026-11-16 04:06:47,,,,
+"{""$oid"": ""6afa93c4baab16bed28e4614""}",6,c,919876543210,Amit Patel,919876543210,amit@example.com,{},contacted,cars,dummy:whatsapp,quote,2026-11-16 03:11:47,2026-11-16 04:06:47,,,,
+"{""$oid"": ""6afa93c4baab16bed28e4615""}",7,c,918888777666,Neha Joshi,918888777666,neha@example.com,{},qualified,cars,dummy:website,service,2026-11-16 03:11:47,2026-11-16 04:06:47,,,,
+"{""$oid"": ""6afa93c4baab16bed28e4616""}",8,c,919900112233,Sana Khan,919900112233,sana@example.com,{},new,cars,dummy:walk_in,insurance,2026-11-16 03:11:47,2026-11-16 04:06:47,,,,
+"{""$oid"": ""6afa9464989e653631b70787""}",9,c,918888888888,,,,,new,,callback,book_callback,2026-11-16 05:28:04.838000,2026-11-16 05:28:04.838000,Need help with onboarding,Need help with onboarding,,
+"{""$oid"": ""6afa9465989e653631b7078a""}",10,c,918888888888,,,,,new,,complaint,raise_ticket,2026-11-16 05:28:05.346000,2026-11-16 05:28:05.346000,,,urgent,
+"{""$oid"": ""6afa94c2a7c9228d48654960""}",11,c,918888888888,,,,,new,,callback,book_callback,2026-11-16 05:29:38.054000,2026-11-16 05:29:38.054000,Need help with onboarding,Need help with onboarding,,
+"{""$oid"": ""6afa94c2a7c9228d48654963""}",12,c,918888888888,,,,,new,,complaint,raise_ticket,2026-11-16 05:29:38.554000,2026-11-16 05:29:38.554000,,,urgent,
+"{""$oid"": ""6afa951b411b693cb4fa9a3a""}",13,c,918888888888,,,,,new,,callback,book_callback,2026-11-16 05:31:07.481000,2026-11-16 05:31:07.481000,Need help with onboarding,Need help with onboarding,,
+"{""$oid"": ""6afa951c411b693cb4fa9a3d""}",14,c,918888888888,,,,,new,,complaint,raise_ticket,2026-11-16 05:31:08.031000,2026-11-16 05:31:08.031000,,,urgent,
+"{""$oid"": ""6afa9573134a8a20b14c9174""}",15,c,918888888888,,,,,new,,callback,book_callback,2026-11-16 05:32:35.038000,2026-11-16 05:32:35.038000,Need help with onboarding,Need help with onboarding,,
+"{""$oid"": ""6afa9573134a8a20b14c9177""}",16,c,918888888888,,,,,new,,complaint,raise_ticket,2026-11-16 05:32:35.609000,2026-11-16 05:32:35.609000,,,urgent,
+"{""$oid"": ""6afbfd62183d84de11a8620e""}",17,c,919512777899,,,,,new,,appointment,book_appointment,2026-11-17 07:08:18.788000,2026-11-17 07:08:18.788000,,,,Tomorrow
+"{""$oid"": ""6afd1b54c73b112556202edf""}",18,c,919512777899,,,,,new,,callback,book_callback,2026-11-18 03:28:20.766000,2026-11-18 03:28:20.766000,Uguvufutufufuf,Uguvufutufufuf,,

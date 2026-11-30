@@ -111,12 +111,12 @@ class AuditHistoryTests(unittest.TestCase):
         # Sub admins are refused. A tenant admin is allowed but scoped to
         # their own tenant (role-panels item 12); super admins see all.
         self.current_admin = {"id": 2, "username": "staff", "role": "sub_admin", "tenant_id": "tenant-a"}
-        response = self.client.get("/api/admin/audit-history")
+        response = self.client.post("/api/admin/audit-history")
         self.assertEqual(response.status_code, 403)
         self.current_admin = {"id": 2, "username": "staff", "role": "admin", "tenant_id": "tenant-a"}
-        response = self.client.get("/api/admin/audit-history")
+        response = self.client.post("/api/admin/audit-history")
         self.assertEqual(response.status_code, 200)
-        response = self.client.get("/api/admin/audit-history", params={"tenant_id": "tenant-b"})
+        response = self.client.post("/api/admin/audit-history", params={"tenant_id": "tenant-b"})
         self.assertEqual(response.status_code, 403)
 
     def test_filters_and_pagination_return_safe_event_fields(self):
@@ -124,8 +124,7 @@ class AuditHistoryTests(unittest.TestCase):
         self._insert(action="tenant_profile_published", details={"version": 3}, created_at="2026-10-06 12:00:00")
         self._insert(action="tenant_deleted", actor="another", tenant="tenant-b", created_at="2026-10-05 12:00:00")
 
-        response = self.client.get(
-            "/api/admin/audit-history",
+        response = self.client.post("/api/admin/audit-history",
             params={"action": "login", "outcome": "failure", "tenant_id": "tenant-a", "limit": 1},
         )
         self.assertEqual(response.status_code, 200)
@@ -136,7 +135,7 @@ class AuditHistoryTests(unittest.TestCase):
         self.assertEqual(payload["events"][0]["details"], {"reason": "invalid_credentials"})
         self.assertNotIn("details_json", payload["events"][0])
 
-        search = self.client.get("/api/admin/audit-history", params={"search": "published", "start_date": "2026-10-06", "end_date": "2026-10-06"})
+        search = self.client.post("/api/admin/audit-history", params={"search": "published", "start_date": "2026-10-06", "end_date": "2026-10-06"})
         self.assertEqual(search.status_code, 200)
         self.assertEqual(search.json()["total"], 1)
 
@@ -144,15 +143,14 @@ class AuditHistoryTests(unittest.TestCase):
         self._insert(action="login", actor="leewayadmin")
         self._insert(action="login", actor="otheruser")
 
-        partial = self.client.get("/api/admin/audit-history", params={"actor": "lee"})
+        partial = self.client.post("/api/admin/audit-history", params={"actor": "lee"})
         self.assertEqual(partial.status_code, 200)
         payload = partial.json()
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["events"][0]["actor_username"], "leewayadmin")
 
         # Stuck pagination past the filtered total must not hide matches that exist on page 1.
-        empty_page = self.client.get(
-            "/api/admin/audit-history",
+        empty_page = self.client.post("/api/admin/audit-history",
             params={"actor": "lee", "limit": 50, "offset": 50},
         )
         self.assertEqual(empty_page.status_code, 200)
@@ -161,10 +159,10 @@ class AuditHistoryTests(unittest.TestCase):
 
     def test_invalid_date_range_and_outcome_are_rejected(self):
         self.assertEqual(
-            self.client.get("/api/admin/audit-history", params={"start_date": "2026-10-08", "end_date": "2026-10-07"}).status_code,
+            self.client.post("/api/admin/audit-history", params={"start_date": "2026-10-08", "end_date": "2026-10-07"}).status_code,
             422,
         )
-        self.assertEqual(self.client.get("/api/admin/audit-history", params={"outcome": "maybe"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/admin/audit-history", params={"outcome": "maybe"}).status_code, 422)
 
     def test_first_admin_creation_is_audited_without_password_material(self):
         missing = self.client.post(
@@ -252,9 +250,8 @@ class AuditHistoryTests(unittest.TestCase):
             "id": 3, "username": "tenant-admin", "role": "admin", "tenant_id": "tenant-a",
             "permissions": {"manage_admins": True},
         }
-        refused = self.client.patch("/api/auth/admins/staff", json={"role": "admin"})
-        response = self.client.patch(
-            "/api/auth/admins/staff", json={"permissions": {"view_customers": True}}
+        refused = self.client.post("/api/auth/admins/staff/update", json={"role": "admin"})
+        response = self.client.post("/api/auth/admins/staff/update", json={"permissions": {"view_customers": True}}
         )
         self.assertEqual(refused.status_code, 403, refused.text)
         self.assertEqual(response.status_code, 200, response.text)
@@ -269,7 +266,7 @@ class AuditHistoryTests(unittest.TestCase):
 
     def test_login_history_is_available_through_superadmin_endpoint(self):
         self._insert(action="login", outcome="failure")
-        response = self.client.get("/api/admin/audit-history", params={"category": "authentication"})
+        response = self.client.post("/api/admin/audit-history", params={"category": "authentication"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 1)
         self.assertEqual(response.json()["events"][0]["outcome"], "failure")
@@ -308,7 +305,7 @@ class AuditHistoryTests(unittest.TestCase):
         details = row.get("details_json") or {}
         self.assertEqual(details, {"file_name": "services.pdf"})
         self._insert(action="legacy_sensitive", details={"auth_token_value": "legacy-secret", "visible": "safe"})
-        response = self.client.get("/api/admin/audit-history", params={"action": "legacy_sensitive"})
+        response = self.client.post("/api/admin/audit-history", params={"action": "legacy_sensitive"})
         self.assertNotIn("legacy-secret", response.text)
         self.assertEqual(response.json()["events"][0]["details"], {"visible": "safe"})
 

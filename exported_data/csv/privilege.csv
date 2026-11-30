@@ -1,0 +1,2 @@
+﻿_id,username,tenant_id,privileges.graphic,privileges.chats,privileges.profit,privileges.customer,privileges.website_crawler,privileges.setup_chatbot,privileges.menu,updated_at,created_at,id
+"{""$oid"": ""6b07f5d466aeda8397549a47""}",customer_care,,True,True,True,True,True,True,True,26-11-2026 14:33,26-11-2026 14:33,1

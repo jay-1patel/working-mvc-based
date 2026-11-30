@@ -440,7 +440,8 @@ async def _process_and_reply(
                     action = loc_result.get("action")
                     save_chat(
                         wa_id, sender_name, user_text,
-                        f"[spiritual] {action}", "spiritual_location",
+                        loc_result.get("sent_text") or "",
+                        "spiritual_location",
                     )
                     logger.info(
                         "SPIRITUAL_LOCATION | %s | action=%s | facility=%s | km=%s",
@@ -649,7 +650,11 @@ async def _process_and_reply(
             )
             if spiritual_result and spiritual_result.get("handled"):
                 action = spiritual_result.get("action")
-                save_chat(wa_id, sender_name, user_text, f"[spiritual] {action}", "spiritual")
+                save_chat(
+                    wa_id, sender_name, user_text,
+                    spiritual_result.get("sent_text") or "",
+                    "spiritual",
+                )
                 logger.info(
                     "SPIRITUAL_MENU | %s | action=%s | trigger=%r",
                     wa_id, action, (spiritual_trigger or "")[:80],
@@ -674,7 +679,11 @@ async def _process_and_reply(
             )
             if package_result and package_result.get("handled"):
                 action = package_result.get("action")
-                save_chat(wa_id, sender_name, user_text, f"[package] {action}", "package")
+                save_chat(
+                    wa_id, sender_name, user_text,
+                    package_result.get("sent_text") or "",
+                    "package",
+                )
                 logger.info("PACKAGE_ACTION | %s | action=%s | package=%s", wa_id, action,
                             package_result.get("package", ""))
                 response_time_ms = int((time.time() - start_time) * 1000)
@@ -770,16 +779,66 @@ async def _process_and_reply(
 
         response = await process_message(user_text, wa_id, raw_message=message, tenant_id=tenant_id)
         response_text = response.get("answer", "")
-
-        # Log outgoing response to company API
-        await log_outgoing_message(wa_id, response_text, msg_type)
         media_url = response.get("media_url")
         media_type = response.get("media_type")
         whatsapp_sent = response.get("whatsapp_sent", False)
         route = response.get("query_type", "faq")
         interactive = response.get("interactive")
-        logger.info(f"process_message returned: media_url={media_url}, media_type={media_type}, whatsapp_sent={whatsapp_sent}")
-        save_chat(wa_id, sender_name, user_text, response_text, route)
+        # Persist the exact WhatsApp-visible copy for greeting/menu replies.
+        # Do NOT overwrite a real answer that only attaches fallback menu buttons.
+        if isinstance(interactive, dict) and (
+            not str(response_text or "").strip()
+            or str(route or "").strip().lower() in ("greeting", "menu")
+        ):
+            try:
+                from routing.message import _menu_as_stored_text
+                stored = _menu_as_stored_text(interactive)
+            except Exception:
+                stored = ""
+            if not stored:
+                # Already-imported formatter — never leave greeting response blank
+                # when WhatsApp was shown a list/button menu.
+                body = (interactive.get("body") or interactive.get("text") or "").strip()
+                sections = interactive.get("sections") or []
+                if sections:
+                    stored = format_list_menu_as_text(
+                        body, sections, interactive.get("footer")
+                    )
+                    header = (interactive.get("header") or "").strip()
+                    if header and header.lower() not in stored.lower():
+                        stored = f"*{header}*\n\n{stored}".strip()
+                else:
+                    stored = body
+            if stored:
+                response_text = stored
+        if str(route or "").strip().lower() in ("greeting", "menu") and not str(response_text or "").strip():
+            # Last chance before DB write — rebuild from live greeting menu.
+            try:
+                from services.menu_service import get_greeting_menu
+                from routing.message import _menu_as_stored_text
+                response_text = _menu_as_stored_text(
+                    get_greeting_menu(wa_id, tenant_id=tenant_id) or {}
+                ) or response_text
+            except Exception as grex:
+                logger.error(
+                    "GREETING_RESPONSE_EMPTY | wa=%s | tenant=%s | interactive=%s | err=%s",
+                    wa_id, tenant_id, bool(interactive), grex,
+                )
+            if not str(response_text or "").strip():
+                logger.error(
+                    "GREETING_RESPONSE_EMPTY | wa=%s | tenant=%s | interactive=%s",
+                    wa_id, tenant_id, bool(interactive),
+                )
+        # Log outgoing response to company API
+        await log_outgoing_message(wa_id, response_text, msg_type)
+        logger.info(
+            "process_message returned: media_url=%s, media_type=%s, whatsapp_sent=%s, "
+            "route=%s, response_len=%s",
+            media_url, media_type, whatsapp_sent, route, len(str(response_text or "")),
+        )
+        save_chat(
+            wa_id, sender_name, user_text, response_text, route, tenant_id=tenant_id
+        )
 
         # Prefer sending the file when media_url is present. Drop the redundant
         # "View/Download Document" button only when we will send the media

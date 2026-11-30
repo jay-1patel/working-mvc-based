@@ -23,7 +23,6 @@ from shared.tenancy.schemas import is_valid_email, is_valid_phone
 
 logger = logging.getLogger("distributors")
 
-
 def _require_distributors(tenant_id: str):
     import os
     from shared.tenancy import store, CLIENTS_DIR
@@ -35,13 +34,11 @@ def _require_distributors(tenant_id: str):
                 detail=f"Distributors feature is not enabled for tenant '{tenant_id}'",
             )
 
-
 router = APIRouter(
     prefix="/api/admin/tenants/{tenant_id}/distributors",
     tags=["distributors"],
     dependencies=[Depends(_require_distributors)],
 )
-
 
 # ── Pydantic models ────────────────────────────────────────────────────
 
@@ -61,7 +58,6 @@ class DistributorCreate(BaseModel):
     outstanding_payments: float = 0
     notes: str = ""
 
-
 class DistributorUpdate(BaseModel):
     name: str | None = None
     phone: str | None = None
@@ -76,7 +72,6 @@ class DistributorUpdate(BaseModel):
     last_order_value: float | None = None
     outstanding_payments: float | None = None
     notes: str | None = None
-
 
 # ── Helpers ─────────────────────────────────────────────────────────────
 
@@ -105,30 +100,12 @@ def _contact_errors(name=None, phone=None, email=None, wa_id=None):
         errors.append("the WhatsApp phone number id must be exactly 15 digits")
     return errors
 
-
 # ── Routes ─────────────────────────────────────────────────────────────
 
 class DistributorListRequest(BaseModel):
     q: str = ""
     region: str = ""
     tier: str = ""
-
-
-@router.get("")
-def list_distributors(
-    tenant_id: str,
-    q: str = "",
-    region: str = "",
-    tier: str = "",
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    """List this tenant's distributors, with optional search / filter."""
-    return {
-        "distributors": list_tenant_distributors(
-            tenant_id, q=q, region=region, tier=tier
-        )
-    }
-
 
 @router.post("/list")
 def list_distributors_post(
@@ -145,8 +122,7 @@ def list_distributors_post(
         current_admin=current_admin,
     )
 
-
-@router.get("/count")
+@router.post('/count')
 def distributor_count(
     tenant_id: str,
     region: str = "",
@@ -163,8 +139,7 @@ def distributor_count(
         )
     }
 
-
-@router.get("/lookup/{wa_id}")
+@router.post('/lookup/{wa_id}')
 def lookup_distributor(
     tenant_id: str,
     wa_id: str,
@@ -175,7 +150,6 @@ def lookup_distributor(
     if not row:
         raise HTTPException(status_code=404, detail=f"Distributor '{wa_id}' not found")
     return row
-
 
 @router.post("")
 def create_distributor(
@@ -222,57 +196,6 @@ def create_distributor(
     logger.info(f"DISTRIBUTOR_CREATED | tenant={tenant_id} | wa_id={wa_id} | name={body.name}")
     return {"ok": True, "wa_id": wa_id}
 
-
-@router.put("/{wa_id}")
-def update_distributor(
-    tenant_id: str,
-    wa_id: str,
-    body: DistributorUpdate,
-    current_admin: dict = Depends(require_permission("manage_distributors")),
-):
-    """Update one of this tenant's distributors (partial update — only sent fields)."""
-    updates = body.model_dump(exclude_unset=True)
-
-    errors = _contact_errors(
-        name=updates.get("name"),
-        phone=updates.get("phone"),
-        email=updates.get("email"),
-    )
-    if errors:
-        raise HTTPException(422, "; ".join(errors))
-
-    if not updates:
-        raise HTTPException(400, "Nothing to update")
-
-    try:
-        _, changes = patch_distributor(tenant_id, wa_id, updates)
-    except LookupError:
-        raise HTTPException(404, f"Distributor '{wa_id}' not found")
-
-    audit = dict(
-        action="distributor_updated",
-        actor=current_admin,
-        resource_type="distributor",
-        resource_id=wa_id,
-        tenant_id=tenant_id,
-        details={
-            "wa_id": wa_id,
-            "changed_fields": sorted(updates.keys()),
-            "changes": changes,
-        },
-    )
-    if use_mongodb():
-        record_admin_audit_event(None, **audit)
-    else:
-        from database import get_db_context
-
-        with get_db_context() as conn:
-            record_admin_audit_event(conn, **audit)
-
-    logger.info(f"DISTRIBUTOR_UPDATED | tenant={tenant_id} | wa_id={wa_id}")
-    return {"ok": True}
-
-
 @router.post("/{wa_id}/update")
 def update_distributor_post(
     tenant_id: str,
@@ -284,42 +207,6 @@ def update_distributor_post(
     return update_distributor(
         tenant_id=tenant_id, wa_id=wa_id, body=body, current_admin=current_admin
     )
-
-
-@router.delete("/{wa_id}")
-def delete_distributor(
-    tenant_id: str,
-    wa_id: str,
-    current_admin: dict = Depends(require_permission("manage_distributors")),
-):
-    """Delete one of this tenant's distributors."""
-    row = remove_distributor(tenant_id, wa_id)
-    if not row:
-        raise HTTPException(404, f"Distributor '{wa_id}' not found")
-
-    audit = dict(
-        action="distributor_deleted",
-        actor=current_admin,
-        resource_type="distributor",
-        resource_id=wa_id,
-        tenant_id=tenant_id,
-        details={
-            "wa_id": wa_id,
-            "name": (row.get("name") or "")[:100],
-            "phone": (row.get("phone") or "")[:30],
-        },
-    )
-    if use_mongodb():
-        record_admin_audit_event(None, **audit)
-    else:
-        from database import get_db_context
-
-        with get_db_context() as conn:
-            record_admin_audit_event(conn, **audit)
-
-    logger.info(f"DISTRIBUTOR_DELETED | tenant={tenant_id} | wa_id={wa_id}")
-    return {"ok": True}
-
 
 @router.post("/{wa_id}/delete")
 def delete_distributor_post(

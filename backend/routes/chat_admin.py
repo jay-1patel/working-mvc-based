@@ -18,15 +18,12 @@ from routes.auth import get_current_admin, has_permission, require_permission
 logger = logging.getLogger("chiki_webhook")
 router = APIRouter()
 
-
 def make_chat_id(a: str, b: str) -> str:
     return "|".join(sorted([a, b]))
-
 
 def _strip_conn_id(raw_username: str) -> str:
     """Strip :conn_id suffix from username (e.g. 'admin1:bell' -> 'admin1')."""
     return raw_username.split(":")[0] if ":" in raw_username else raw_username
-
 
 class ChatManager:
     def __init__(self):
@@ -91,9 +88,7 @@ class ChatManager:
                 # deliberate: one dead websocket must not stop the broadcast.
                 logger.debug("WS_BROADCAST_SEND_SKIPPED | send_message", exc_info=True)
 
-
 chat_manager = ChatManager()
-
 
 def _verify_ws_token(token: str) -> bool:
     if not token:
@@ -111,12 +106,10 @@ def _verify_ws_token(token: str) -> bool:
     except jwt.InvalidTokenError:
         return False
 
-
-@router.delete("/api/admin/chat/message/{msg_id}")
+@router.post('/api/admin/chat/message/{msg_id}/delete')
 def delete_chat_message(msg_id: int, current_admin: dict = Depends(require_permission("chat"))):
     soft_delete_message_for_everyone(msg_id)
     return {"status": "ok"}
-
 
 @router.post("/api/admin/chat/send")
 def send_chat_message_api(
@@ -131,8 +124,7 @@ def send_chat_message_api(
     saved = save_admin_chat_message(chat_id, current_admin["username"], text, attachment=attachment)
     return {"status": "ok", "message": saved}
 
-
-@router.get("/api/admin/chat/users")
+@router.post('/api/admin/chat/users')
 def list_chat_users(current_admin: dict = Depends(require_permission("chat_history"))):
     username = current_admin["username"]
     admins = get_all_admins_except(username)
@@ -155,7 +147,6 @@ def list_chat_users(current_admin: dict = Depends(require_permission("chat_histo
         })
 
     return {"users": result}
-
 
 @router.websocket("/api/admin/chat/ws/{username}")
 async def chat_websocket(websocket: WebSocket, username: str, token: str = Query(None), conn_id: str = Query("chat")):

@@ -5,8 +5,7 @@ from db.core import use_mongodb
 
 router = APIRouter()
 
-
-@router.get("/faqs")
+@router.post('/faqs')
 def get_faqs():
     """FAQ chunks for the admin view.
 

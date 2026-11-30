@@ -1,0 +1,4 @@
+﻿_id,wa_id,tenant_id,name,phone,email,region,tier,product_interests,sales_volume,last_order_value,outstanding_payments,notes,city,address,service_area,created_at,updated_at
+"{""$oid"": ""6afa93c3baab16bed28e45e3""}",917700112233,c,Dummy Motors LLP,917700112233,partner@example.com,West,gold,[],0.0,0.0,0.0,Seed partner,Ahmedabad,,,2026-11-16 02:49:47,2026-11-16 04:16:47
+"{""$oid"": ""6afa93c3baab16bed28e45e4""}",917711223344,c,City Auto Hub,917711223344,hub@example.com,West,silver,[],0.0,0.0,0.0,Seed partner 2,Surat,,,2026-11-16 02:59:47,2026-11-16 04:15:47
+"{""$oid"": ""6afa9486989e653631b707c9""}",919999999997,,Test Distributor,,,,Bronze,[],0,0,0.0,,,,,2026-11-16 05:28:38.985000,2026-11-16 05:28:38.985000

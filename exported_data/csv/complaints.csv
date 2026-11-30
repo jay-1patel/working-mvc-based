@@ -1,0 +1,9 @@
+﻿_id,id,ticket_id,wa_id,complaint_type,description,status,created_at,priority,assigned_to,updated_at,resolved_at,subject,tenant_id
+"{""$oid"": ""6afa93c2baab16bed28e45d7""}",1,TKT-DUMMY-001,919512777899,Other,Waiting 3 days for periodic service slot,open,2026-11-16 03:49:47,high,cars,2026-11-16 04:11:47,,Service delay,c
+"{""$oid"": ""6afa93c2baab16bed28e45d8""}",2,TKT-DUMMY-002,919876543210,Other,Quoted price does not match brochure,in_progress,2026-11-16 03:49:47,normal,cars,2026-11-16 04:11:47,,Wrong quote,c
+"{""$oid"": ""6afa93c2baab16bed28e45d9""}",3,TKT-DUMMY-003,918888777666,Other,Cannot upload RC for insurance,resolved,2026-11-16 03:49:47,low,cars,2026-11-16 04:11:47,,App issue,c
+"{""$oid"": ""6afa93c2baab16bed28e45da""}",4,TKT-DUMMY-004,917700998877,Other,Customer needs policy PDF on WhatsApp,open,2026-11-16 03:49:47,high,cars,2026-11-16 04:11:47,,Insurance soft copy,c
+"{""$oid"": ""6afa9465989e653631b7078b""}",5,CMP-E214EF0D,918888888888,Other,Urgency: urgent,open,2026-11-16 10:58:05.346000,urgent,,2026-11-16 10:58:05.346000,,WhatsApp complaint,c
+"{""$oid"": ""6afa94c2a7c9228d48654964""}",6,CMP-6230CED6,918888888888,Other,Urgency: urgent,open,2026-11-16 10:59:38.561000,urgent,,2026-11-16 10:59:38.561000,,WhatsApp complaint,c
+"{""$oid"": ""6afa951c411b693cb4fa9a3e""}",7,CMP-234E8E53,918888888888,Other,Urgency: urgent,open,2026-11-16 11:01:08.063000,urgent,,2026-11-16 11:01:08.063000,,WhatsApp complaint,c
+"{""$oid"": ""6afa9573134a8a20b14c9178""}",8,CMP-1AF1B62F,918888888888,Other,Urgency: urgent,open,2026-11-16 11:02:35.609000,urgent,,2026-11-16 11:02:35.609000,,WhatsApp complaint,c

@@ -214,7 +214,7 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
     """
     try:
         if not faq_index.is_built:
-            faq_index.build()
+            faq_index.build(block=False)
         if not faq_index.is_built:
             return ""
         results = faq_index.search(message, k=6, tenant_id=tenant_id) or []
@@ -905,8 +905,26 @@ class FAQIndex:
         self._lock = threading.Lock()
 
     # ── build ─────────────────────────────────
-    def build(self, force: bool = False):
-        with self._lock:
+    def build(self, force: bool = False, *, block: bool = True, wait_seconds: float | None = None):
+        """Build the hybrid FAQ index.
+
+        ``block=False`` never waits on another in-progress build (request /
+        chat paths). Background startup uses ``block=True`` with a timeout so
+        a stuck holder cannot freeze the process forever.
+        """
+        if self.is_built and not force:
+            return
+        if block:
+            timeout = 300.0 if wait_seconds is None else float(wait_seconds)
+            acquired = self._lock.acquire(timeout=max(0.1, timeout))
+        else:
+            acquired = self._lock.acquire(blocking=False)
+        if not acquired:
+            logger.warning(
+                "FAQ index build already in progress — not blocking caller"
+            )
+            return
+        try:
             if self.is_built and not force:
                 return
             try:
@@ -979,6 +997,8 @@ class FAQIndex:
             self.embeddings = emb_matrix
             self.is_built = True
             logger.info(f"FAQ index built: {len(chunks)} vectors (dense + sparse)")
+        finally:
+            self._lock.release()
 
     # ── helpers ───────────────────────────────
     @staticmethod
@@ -1550,7 +1570,8 @@ async def handle_faq_query(payload: dict) -> dict:
     if not faq_index.is_built:
         logger.warning("FAQ index not built on query — attempting on-demand build")
         try:
-            faq_index.build()
+            # Never stall a chat waiting for background startup indexing.
+            faq_index.build(block=False)
         except Exception as exc:
             logger.error(f"On-demand FAQ index build failed: {exc}")
 

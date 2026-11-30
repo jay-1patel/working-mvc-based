@@ -1,0 +1,13 @@
+[
+  {
+    "_id": {
+      "$oid": "6b06c419f92fe55331b3888f"
+    },
+    "tenant_id": "c",
+    "token_hash": "f362137ae73adf9182c1036fb0974d8aa8f7a3731d06b4e4c1c01e565b1fdf5f",
+    "label": "",
+    "created_by": "test_support_",
+    "created_at": "25-11-2026 16:48",
+    "id": 1
+  }
+]

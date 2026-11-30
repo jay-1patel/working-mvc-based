@@ -1,0 +1,2 @@
+﻿_id,tenant_id,provider,api_type,environment,is_active,credentials_json.secret_key,credentials.secret_key,webhook_secret,status,updated_at,created_at,last_error,id
+"{""$oid"": ""6b067c4f3a611145e85fe610""}",c,stripe,payment_api,sandbox,1,Et6sxbHtNroCFQSLaEGHiQbB5zfK7/AOHVy2S7dMiAc=,Et6sxbHtNroCFQSLaEGHiQbB5zfK7/AOHVy2S7dMiAc=,,configured,25-11-2026 11:42,25-11-2026 11:42,,1

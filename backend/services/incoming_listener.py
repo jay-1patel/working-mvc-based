@@ -181,18 +181,38 @@ def _is_duplicate_content(wa_id: str, text: str, business_number: str = "") -> b
 
 
 def _reply_text(outgoing: list) -> str:
-    """Concatenate the reply text for chat_history logging."""
+    """Concatenate the reply text for chat_history logging.
+
+    List/button menus store the full WhatsApp-visible copy (header + body +
+    numbered options), not just the body — so a greeting ``Hi`` matches what
+    the user saw.
+    """
+    try:
+        from routing.whatsapp import menu_as_stored_text
+    except ImportError:
+        try:
+            from backend.app.services.whatsapp.routing_sender import menu_as_stored_text
+        except ImportError:
+            menu_as_stored_text = None
+
     parts = []
     for msg in outgoing or []:
         # Include live-sent messages too: in live mode every captured message
         # carries sent_live=True, so skipping them left chat_history empty.
-        if msg.get("type") == "text" and msg.get("text"):
+        mtype = str(msg.get("type") or "").strip().lower()
+        if mtype == "text" and msg.get("text"):
             parts.append(msg["text"])
-        elif msg.get("type") == "list" and msg.get("body"):
+        elif mtype in ("list", "buttons", "button") and menu_as_stored_text:
+            stored = menu_as_stored_text(msg)
+            if stored:
+                parts.append(stored)
+            elif msg.get("body") or msg.get("text"):
+                parts.append(msg.get("body") or msg.get("text"))
+        elif mtype == "list" and msg.get("body"):
             parts.append(msg["body"])
-        elif msg.get("type") == "buttons" and msg.get("text"):
+        elif mtype == "buttons" and msg.get("text"):
             parts.append(msg["text"])
-    return "\n".join(p for p in parts if p.strip())[:2000]
+    return "\n".join(p for p in parts if p.strip())[:4000]
 
 
 def _record_chat(wa_id: str, sender_name: str, text: str, outgoing: list) -> None:

@@ -1,0 +1,1317 @@
+[
+  {
+    "_id": {
+      "$oid": "6afa9457989e653631b70743"
+    },
+    "tenant_id": "cap-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:51.268Z"
+    },
+    "id": 6,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945b989e653631b70745"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:59251",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:55.745Z"
+    },
+    "id": 7,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945c989e653631b70746"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:59252",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:56.492Z"
+    },
+    "id": 8,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945d989e653631b70747"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:59253",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:57.204Z"
+    },
+    "id": 9,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945e989e653631b7074e"
+    },
+    "tenant_id": "rule1",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:58.125Z"
+    },
+    "id": 10,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945e989e653631b70751"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:58.300Z"
+    },
+    "id": 11,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945e989e653631b70752"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:58.457Z"
+    },
+    "id": 12,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945e989e653631b70753"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:58.725Z"
+    },
+    "id": 13,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945f989e653631b70754"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:59.011Z"
+    },
+    "id": 14,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945f989e653631b70755"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:59.248Z"
+    },
+    "id": 15,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945f989e653631b70756"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:59.551Z"
+    },
+    "id": 16,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa945f989e653631b70757"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:27:59.805Z"
+    },
+    "id": 17,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9460989e653631b70758"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:28:00.060Z"
+    },
+    "id": 18,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9463989e653631b70766"
+    },
+    "tenant_id": "e2efix",
+    "source_url": "http://fixture.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:28:03.169Z"
+    },
+    "id": 19,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9471989e653631b707bc"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "http://127.0.0.1:59378",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:28:17.019Z"
+    },
+    "id": 20,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa947e989e653631b707be"
+    },
+    "tenant_id": "img-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:28:30.688Z"
+    },
+    "id": 21,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94b5a7c9228d4865492f"
+    },
+    "tenant_id": "cap-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:25.026Z"
+    },
+    "id": 22,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94b9a7c9228d48654930"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:59648",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:29.406Z"
+    },
+    "id": 23,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94baa7c9228d48654931"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:59650",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:30.082Z"
+    },
+    "id": 24,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94baa7c9228d48654932"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:58192",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:30.764Z"
+    },
+    "id": 25,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bba7c9228d48654936"
+    },
+    "tenant_id": "rule1",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:31.640Z"
+    },
+    "id": 26,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bba7c9228d48654937"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:31.863Z"
+    },
+    "id": 27,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bca7c9228d48654938"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:32.039Z"
+    },
+    "id": 28,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bca7c9228d48654939"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:32.199Z"
+    },
+    "id": 29,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bca7c9228d4865493a"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:32.473Z"
+    },
+    "id": 30,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bca7c9228d4865493b"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:32.711Z"
+    },
+    "id": 31,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bca7c9228d4865493c"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:32.951Z"
+    },
+    "id": 32,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bda7c9228d4865493d"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:33.191Z"
+    },
+    "id": 33,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94bda7c9228d4865493e"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:33.413Z"
+    },
+    "id": 34,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94c0a7c9228d48654944"
+    },
+    "tenant_id": "e2efix",
+    "source_url": "http://fixture.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:36.121Z"
+    },
+    "id": 35,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94cea7c9228d4865498e"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "http://127.0.0.1:58322",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:50.433Z"
+    },
+    "id": 36,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa94d3a7c9228d4865498f"
+    },
+    "tenant_id": "img-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:29:55.943Z"
+    },
+    "id": 37,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa950c411b693cb4fa9a09"
+    },
+    "tenant_id": "cap-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:30:52.721Z"
+    },
+    "id": 38,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9511411b693cb4fa9a0a"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:56856",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:30:57.601Z"
+    },
+    "id": 39,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9512411b693cb4fa9a0b"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:56857",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:30:58.374Z"
+    },
+    "id": 40,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9513411b693cb4fa9a0c"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:56858",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:30:59.146Z"
+    },
+    "id": 41,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9514411b693cb4fa9a10"
+    },
+    "tenant_id": "rule1",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:00.132Z"
+    },
+    "id": 42,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9514411b693cb4fa9a11"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:00.412Z"
+    },
+    "id": 43,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9514411b693cb4fa9a12"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:00.713Z"
+    },
+    "id": 44,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9515411b693cb4fa9a13"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:01.042Z"
+    },
+    "id": 45,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9515411b693cb4fa9a14"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:01.374Z"
+    },
+    "id": 46,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9515411b693cb4fa9a15"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:01.676Z"
+    },
+    "id": 47,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9515411b693cb4fa9a16"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:01.928Z"
+    },
+    "id": 48,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9516411b693cb4fa9a17"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:02.133Z"
+    },
+    "id": 49,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9516411b693cb4fa9a18"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:02.309Z"
+    },
+    "id": 50,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9519411b693cb4fa9a1e"
+    },
+    "tenant_id": "e2efix",
+    "source_url": "http://fixture.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:05.079Z"
+    },
+    "id": 51,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9528411b693cb4fa9a69"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "http://127.0.0.1:64155",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:20.301Z"
+    },
+    "id": 52,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa952e411b693cb4fa9a6a"
+    },
+    "tenant_id": "img-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:31:26.237Z"
+    },
+    "id": 53,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9565134a8a20b14c9143"
+    },
+    "tenant_id": "cap-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:21.520Z"
+    },
+    "id": 54,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956a134a8a20b14c9144"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:64416",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:26.003Z"
+    },
+    "id": 55,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956a134a8a20b14c9145"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:64417",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:26.715Z"
+    },
+    "id": 56,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956b134a8a20b14c9146"
+    },
+    "tenant_id": "deep-a",
+    "source_url": "http://127.0.0.1:64418",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:27.413Z"
+    },
+    "id": 57,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956c134a8a20b14c914a"
+    },
+    "tenant_id": "rule1",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:28.253Z"
+    },
+    "id": 58,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956c134a8a20b14c914b"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:28.507Z"
+    },
+    "id": 59,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956c134a8a20b14c914c"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:28.760Z"
+    },
+    "id": 60,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956c134a8a20b14c914d"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:28.982Z"
+    },
+    "id": 61,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956d134a8a20b14c914e"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:29.251Z"
+    },
+    "id": 62,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956d134a8a20b14c914f"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:29.489Z"
+    },
+    "id": 63,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956d134a8a20b14c9150"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:29.711Z"
+    },
+    "id": 64,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956d134a8a20b14c9151"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:29.964Z"
+    },
+    "id": 65,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa956e134a8a20b14c9152"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "https://shop.example/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "test",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:30.203Z"
+    },
+    "id": 66,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9570134a8a20b14c9158"
+    },
+    "tenant_id": "e2efix",
+    "source_url": "http://fixture.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:32.756Z"
+    },
+    "id": 67,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa957f134a8a20b14c91a2"
+    },
+    "tenant_id": "crawl-a",
+    "source_url": "http://127.0.0.1:64542",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:47.383Z"
+    },
+    "id": 68,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afa9585134a8a20b14c91a3"
+    },
+    "tenant_id": "img-tenant",
+    "source_url": "http://example.test",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": null,
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-16T05:32:53.480Z"
+    },
+    "id": 69,
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afc31bb37050592dfe44330"
+    },
+    "tenant_id": "c",
+    "source_url": "http://info.cern.ch/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "cars",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-17T10:51:39.145Z"
+    },
+    "id": 77,
+    "started_at": {
+      "$date": "2026-11-17T10:51:39Z"
+    },
+    "error": "10.100.100.28:27017: [WinError 10054] An existing connection was forcibly closed by the remote host (configured timeouts: socketTimeoutMS: 15000.0ms, connectTimeoutMS: 5000.0ms)",
+    "finished_at": {
+      "$date": "2026-11-17T11:05:01Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afc351637050592dfe444b2"
+    },
+    "tenant_id": "c",
+    "source_url": "http://info.cern.ch/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "cars",
+    "pages_found": 0,
+    "pages_scraped": 0,
+    "created_at": {
+      "$date": "2026-11-17T11:05:58.889Z"
+    },
+    "id": 78,
+    "started_at": {
+      "$date": "2026-11-17T11:05:59Z"
+    },
+    "error": "Marked failed: crawl worker died / stuck with 0 pages (manual recovery)",
+    "finished_at": {
+      "$date": "2026-11-18T04:54:00.197Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-18T04:54:00.197Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afd30ddaa1c2eea278580ef"
+    },
+    "tenant_id": "c",
+    "source_url": "https://www.zigwheels.com/",
+    "trigger": "manual",
+    "status": "failed",
+    "created_by": "cars",
+    "pages_found": 6058,
+    "pages_scraped": 143,
+    "created_at": {
+      "$date": "2026-11-18T05:00:13.122Z"
+    },
+    "id": 79,
+    "started_at": {
+      "$date": "2026-11-18T05:00:13Z"
+    },
+    "error": "Marked failed: crawl worker died / server stopped (auto recovery) after 143 page(s)",
+    "finished_at": "24-11-2026 11:22"
+  },
+  {
+    "_id": {
+      "$oid": "6afd9780ac04e3e3316708f5"
+    },
+    "tenant_id": "auto1",
+    "source_url": "http://leewaysoftech.com/",
+    "trigger": "manual",
+    "status": "done",
+    "created_by": "test_support_",
+    "pages_found": 95,
+    "pages_scraped": 77,
+    "created_at": {
+      "$date": "2026-11-18T12:18:08.498Z"
+    },
+    "id": 80,
+    "started_at": {
+      "$date": "2026-11-18T12:18:08Z"
+    },
+    "finished_at": {
+      "$date": "2026-11-18T12:20:18Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b053745849d39ad45421abe"
+    },
+    "tenant_id": "c",
+    "source_url": "https://atulauto.co.in/",
+    "trigger": "manual",
+    "status": "done",
+    "created_by": "test_support_",
+    "pages_found": 80,
+    "pages_scraped": 50,
+    "created_at": {
+      "$date": "2026-11-24T07:05:41.351Z"
+    },
+    "id": 81,
+    "started_at": {
+      "$date": "2026-11-24T07:05:41Z"
+    },
+    "error": "Marked failed: crawl worker died / stuck (auto recovery) after 50 page(s)",
+    "finished_at": {
+      "$date": "2026-11-24T07:09:44Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b0678313a611145e85fe5d7"
+    },
+    "tenant_id": "c",
+    "source_url": "https://example.com",
+    "trigger": "manual",
+    "status": "done",
+    "created_by": "test_support_",
+    "pages_found": 1,
+    "pages_scraped": 1,
+    "created_at": "25-11-2026 16:54",
+    "id": 82,
+    "started_at": "25-11-2026 11:24",
+    "finished_at": "25-11-2026 11:25"
+  },
+  {
+    "_id": {
+      "$oid": "6b07aead58a82aa01c957fef"
+    },
+    "tenant_id": "c",
+    "source_url": "https://example.com",
+    "trigger": "manual",
+    "status": "done",
+    "created_by": "test_support_",
+    "pages_found": 1,
+    "pages_scraped": 1,
+    "created_at": "26-11-2026 09:29",
+    "id": 83,
+    "started_at": "26-11-2026 09:29",
+    "finished_at": "26-11-2026 09:29"
+  },
+  {
+    "_id": {
+      "$oid": "6b0a723380d25705d9bf64df"
+    },
+    "tenant_id": "spiritual",
+    "source_url": "https://example.com",
+    "trigger": "manual",
+    "status": "done",
+    "created_by": "spiritual",
+    "pages_found": 1,
+    "pages_scraped": 1,
+    "created_at": "28-11-2026 11:48",
+    "id": 84,
+    "started_at": "28-11-2026 11:48",
+    "finished_at": "28-11-2026 11:48"
+  }
+]

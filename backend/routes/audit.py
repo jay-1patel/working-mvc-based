@@ -26,7 +26,6 @@ from routes.auth import get_current_admin
 
 router = APIRouter(tags=["audit-history"])
 
-
 class AuditListRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -43,7 +42,6 @@ class AuditListRequest(BaseModel):
     sort_by: Optional[str] = Field(default=None, max_length=50)
     sort_order: Optional[str] = Field(default="desc", max_length=4)
 
-
 class AuditStatsRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -55,7 +53,6 @@ class AuditStatsRequest(BaseModel):
     tenant_id: Optional[str] = Field(default=None, max_length=100)
     outcome: Optional[str] = Field(default=None, max_length=20)
     search: Optional[str] = Field(default=None, max_length=120)
-
 
 class AuditExportRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -74,7 +71,6 @@ class AuditExportRequest(BaseModel):
 
 # Tenant admins may inspect peer admin / sub-admin activity only.
 _ADMIN_VISIBLE_ACTOR_ROLES = ("admin", "sub_admin")
-
 
 def _scoped_tenant_id(current_admin: dict, requested_tenant_id: Optional[str]) -> Optional[str]:
     """Resolve which tenant's audit rows this caller may see.
@@ -98,7 +94,6 @@ def _scoped_tenant_id(current_admin: dict, requested_tenant_id: Optional[str]) -
         return own
     raise HTTPException(status_code=403, detail="Super admin access is required")
 
-
 def _append_actor_role_scope(where: list[str], params: list, current_admin: dict) -> None:
     """Restrict actor roles for tenant admins.
 
@@ -111,12 +106,10 @@ def _append_actor_role_scope(where: list[str], params: list, current_admin: dict
     where.append(f"LOWER(COALESCE(actor_role, '')) IN ({placeholders})")
     params.extend(_ADMIN_VISIBLE_ACTOR_ROLES)
 
-
 def _admin_may_view_actor_role(current_admin: dict, actor_role: Optional[str]) -> bool:
     if current_admin.get("role") == "super_admin":
         return True
     return str(actor_role or "").strip().lower() in _ADMIN_VISIBLE_ACTOR_ROLES
-
 
 CATEGORY_ACTIONS = {
     "authentication": (
@@ -171,7 +164,6 @@ CATEGORY_ACTIONS = {
     ),
 }
 
-
 def _append_audit_filters(
     where: list[str],
     params: list,
@@ -220,41 +212,6 @@ def _append_audit_filters(
         )
         params.extend([term] * 12)
 
-
-@router.get("/api/admin/audit-history")
-def list_audit_history(
-    start_date: Optional[date] = Query(default=None),
-    end_date: Optional[date] = Query(default=None),
-    actor: Optional[str] = Query(default=None, max_length=100),
-    action: Optional[str] = Query(default=None, max_length=80),
-    category: Optional[str] = Query(default=None, max_length=30),
-    tenant_id: Optional[str] = Query(default=None, max_length=100),
-    outcome: Optional[str] = Query(default=None, max_length=20),
-    search: Optional[str] = Query(default=None, max_length=120),
-    limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0, le=1_000_000),
-    sort_by: Optional[str] = Query(default=None, max_length=50),
-    sort_order: Optional[str] = Query(default="desc", max_length=4),
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST /api/admin/audit-history."""
-    return _list_audit_history_payload(
-        current_admin,
-        start_date=start_date,
-        end_date=end_date,
-        actor=actor,
-        action=action,
-        category=category,
-        tenant_id=tenant_id,
-        outcome=outcome,
-        search=search,
-        limit=limit,
-        offset=offset,
-        sort_by=sort_by,
-        sort_order=sort_order,
-    )
-
-
 @router.post("/api/admin/audit-history")
 def list_audit_history_post(
     body: Optional[AuditListRequest] = None,
@@ -276,7 +233,6 @@ def list_audit_history_post(
         sort_by=req.sort_by,
         sort_order=req.sort_order,
     )
-
 
 def _list_audit_history_payload(
     current_admin: dict,
@@ -354,33 +310,6 @@ def _list_audit_history_payload(
         sort_order=sort_direction,
     )
 
-
-@router.get("/api/admin/audit-statistics")
-def get_audit_statistics(
-    start_date: Optional[date] = Query(default=None),
-    end_date: Optional[date] = Query(default=None),
-    actor: Optional[str] = Query(default=None, max_length=100),
-    action: Optional[str] = Query(default=None, max_length=80),
-    category: Optional[str] = Query(default=None, max_length=30),
-    tenant_id: Optional[str] = Query(default=None, max_length=100),
-    outcome: Optional[str] = Query(default=None, max_length=20),
-    search: Optional[str] = Query(default=None, max_length=120),
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST /api/admin/audit-statistics."""
-    return _get_audit_statistics_payload(
-        current_admin,
-        start_date=start_date,
-        end_date=end_date,
-        actor=actor,
-        action=action,
-        category=category,
-        tenant_id=tenant_id,
-        outcome=outcome,
-        search=search,
-    )
-
-
 @router.post("/api/admin/audit-statistics")
 def get_audit_statistics_post(
     body: Optional[AuditStatsRequest] = None,
@@ -398,7 +327,6 @@ def get_audit_statistics_post(
         outcome=req.outcome,
         search=req.search,
     )
-
 
 def _get_audit_statistics_payload(
     current_admin: dict,
@@ -490,7 +418,6 @@ def _get_audit_statistics_payload(
         category_map=category_map,
     )
 
-
 def _render_audit_pdf(events: list, columns: list) -> bytes:
     """Render audit rows as a simple, titled PDF via PyMuPDF (fitz).
 
@@ -547,157 +474,6 @@ def _render_audit_pdf(events: list, columns: list) -> bytes:
     doc.close()
     return payload
 
-
-@router.get("/api/admin/audit-export")
-def export_audit_history(
-    start_date: Optional[date] = Query(default=None),
-    end_date: Optional[date] = Query(default=None),
-    actor: Optional[str] = Query(default=None, max_length=100),
-    action: Optional[str] = Query(default=None, max_length=80),
-    category: Optional[str] = Query(default=None, max_length=30),
-    tenant_id: Optional[str] = Query(default=None, max_length=100),
-    outcome: Optional[str] = Query(default=None, max_length=20),
-    search: Optional[str] = Query(default=None, max_length=120),
-    format: str = Query(default="csv", max_length=4),
-    columns: str = Query(default="", max_length=500),
-    limit: int = Query(default=10000, ge=1, le=50000),
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST /api/admin/audit-export."""
-    tenant_id = _scoped_tenant_id(current_admin, tenant_id)
-    
-    if format not in ("csv", "json", "pdf"):
-        raise HTTPException(status_code=422, detail="Format must be csv, json or pdf")
-    
-    where = ["datetime(created_at) >= datetime('now', '-365 days')"]
-    params: list = []
-    _append_audit_filters(
-        where,
-        params,
-        start_date=start_date,
-        end_date=end_date,
-        actor=actor,
-        action=action,
-        category=category,
-        tenant_id=tenant_id,
-        outcome=outcome,
-        search=search,
-    )
-    _append_actor_role_scope(where, params, current_admin)
-    
-    clause = f" WHERE {' AND '.join(where)}" if where else ""
-    
-    category_actions = CATEGORY_ACTIONS.get(category) if category else None
-    actor_roles = _ADMIN_VISIBLE_ACTOR_ROLES if current_admin.get("role") == "admin" else None
-    payload = list_admin_audit_events(
-        start_date=start_date,
-        end_date=end_date,
-        actor=actor,
-        action=action,
-        category_actions=category_actions,
-        tenant_id=tenant_id,
-        outcome=outcome,
-        search=search,
-        actor_roles=actor_roles,
-        limit=limit,
-        offset=0,
-    )
-    events = payload["events"]
-    
-    # Parse requested columns
-    requested_columns = columns.split(",") if columns else [
-        "id", "created_at", "action", "actor_id", "actor_username", "actor_role", "actor_kind", "actor_label", "target_username",
-        "outcome", "tenant_id", "tenant_name", "tenant_slug", "tenant_label", "resource_type", "resource_id",
-        "ip_address", "user_agent", "details"
-    ]
-    
-    if format == "pdf":
-        return Response(
-            content=_render_audit_pdf(events, requested_columns),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": "attachment; filename=audit-history.pdf",
-                "Content-Type": "application/pdf",
-            },
-        )
-    elif format == "csv":
-        # Generate CSV
-        output = io.StringIO()
-        writer = csv.writer(output)
-        
-        # Write headers
-        headers = []
-        column_mappings = {
-            "id": "ID",
-            "created_at": "Date/Time",
-            "action": "Action",
-            "actor_id": "Actor ID",
-            "actor_username": "Actor",
-            "actor_role": "Actor Role",
-            "actor_kind": "Actor Kind",
-            "actor_label": "Actor Label",
-            "target_username": "Target User",
-            "outcome": "Outcome",
-            "tenant_id": "Tenant ID",
-            "tenant_name": "Tenant Name",
-            "tenant_slug": "Tenant Slug",
-            "tenant_label": "Tenant",
-            "resource_type": "Resource Type",
-            "resource_id": "Resource ID",
-            "ip_address": "IP Address",
-            "user_agent": "User Agent",
-            "details": "Details"
-        }
-        
-        for col in requested_columns:
-            headers.append(column_mappings.get(col, col.replace("_", " ").title()))
-        
-        writer.writerow(headers)
-        
-        # Write rows
-        for event in events:
-            row_data = []
-            for col in requested_columns:
-                value = event.get(col)
-                if value is None:
-                    row_data.append("")
-                elif isinstance(value, dict):
-                    row_data.append(json.dumps(value))
-                else:
-                    row_data.append(str(value))
-            writer.writerow(row_data)
-        
-        return Response(
-            content=output.getvalue(),
-            media_type="text/csv",
-            headers={
-                "Content-Disposition": "attachment; filename=audit-history.csv",
-                "Content-Type": "text/csv"
-            }
-        )
-    else:
-        # Generate JSON
-        export_events = []
-        for event in events:
-            export_event = {}
-            for col in requested_columns:
-                value = event.get(col)
-                if isinstance(value, dict):
-                    export_event[col] = value
-                else:
-                    export_event[col] = value
-            export_events.append(export_event)
-        
-        return Response(
-            content=json.dumps(export_events, indent=2, default=str),
-            media_type="application/json",
-            headers={
-                "Content-Disposition": "attachment; filename=audit-history.json",
-                "Content-Type": "application/json"
-            }
-        )
-
-
 @router.post("/api/admin/audit-export")
 def export_audit_history_post(
     body: AuditExportRequest = Body(default_factory=AuditExportRequest),
@@ -719,7 +495,6 @@ def export_audit_history_post(
         current_admin=current_admin,
     )
 
-
 def _get_audit_event_payload(event_id: int, current_admin: dict) -> dict:
     """Get details for a specific audit event."""
     # Role gate first (sub admins refused); tenant scoping is enforced
@@ -740,16 +515,6 @@ def _get_audit_event_payload(event_id: int, current_admin: dict) -> dict:
                 detail="Admins can only view admin and sub-admin activity logs",
             )
     return row_dict
-
-
-@router.get("/api/admin/audit-history/{event_id}")
-def get_audit_event(
-    event_id: int,
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST /api/admin/audit-history/{event_id}."""
-    return _get_audit_event_payload(event_id, current_admin)
-
 
 @router.post("/api/admin/audit-history/{event_id}")
 def get_audit_event_post(

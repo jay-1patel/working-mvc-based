@@ -20,6 +20,33 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", cleaned)
 
 
+def _list_menu_stored_text(header: str, body: str, sections: list) -> str:
+    """Persist header + body + numbered rows — same menu the user saw."""
+    try:
+        from routing.whatsapp import format_list_menu_as_text
+    except ImportError:
+        try:
+            from app.services.whatsapp.routing_sender import format_list_menu_as_text
+        except ImportError:
+            format_list_menu_as_text = None
+    if format_list_menu_as_text:
+        numbered = format_list_menu_as_text(body, sections)
+        hdr = (header or "").strip()
+        if hdr and hdr.lower() not in numbered.lower():
+            return f"*{hdr}*\n\n{numbered}".strip()
+        return numbered
+    titles = []
+    for sec in sections or []:
+        for row in sec.get("rows") or []:
+            t = (row.get("title") or "").strip()
+            if t:
+                titles.append(t)
+    parts = [p for p in [(header or "").strip(), (body or "").strip()] if p]
+    if titles:
+        parts.append("\n".join(f"{i}. {t}" for i, t in enumerate(titles, 1)))
+    return "\n\n".join(parts).strip()
+
+
 # ── Events (main menu) ───────────────────────────────────────────────────────
 
 EVENTS: dict[str, dict[str, Any]] = {
@@ -342,7 +369,7 @@ async def _ask_share_whatsapp_location(
     tenant_id: str | None,
     event_slug: str,
     category: str,
-) -> None:
+) -> str:
     labels = {
         "medical": "nearest medical camp",
         "police": "nearest police / helpdesk",
@@ -361,19 +388,21 @@ async def _ask_share_whatsapp_location(
         },
         tenant_id=tenant_id,
     )
+    body = (
+        f"📍 *Share your WhatsApp location*\n\n"
+        f"To find the *{label}* for this event:\n"
+        "1. Tap 📎 (attach)\n"
+        "2. Choose *Location*\n"
+        "3. Send your current location\n\n"
+        "If this is life-threatening, call local emergency services first."
+    )
     await _sender().send_button_message(
         wa_id,
-        (
-            f"📍 *Share your WhatsApp location*\n\n"
-            f"To find the *{label}* for this event:\n"
-            "1. Tap 📎 (attach)\n"
-            "2. Choose *Location*\n"
-            "3. Send your current location\n\n"
-            "If this is life-threatening, call local emergency services first."
-        ),
+        body,
         [{"id": "main_menu", "title": "Main Menu"}],
         tenant_id=tenant_id,
     )
+    return body
 
 
 async def handle_shared_location(
@@ -405,14 +434,21 @@ async def handle_shared_location(
             event_slug, latitude, longitude, category=None, tenant_id=tenant_id,
         )
     if not found:
+        no_facility_text = (
+            "Could not find a help point for this event yet. Please contact the mela helpdesk."
+        )
         await _sender().send_button_message(
             wa_id,
-            "Could not find a help point for this event yet. Please contact the mela helpdesk.",
+            no_facility_text,
             [{"id": "main_menu", "title": "Main Menu"}],
             tenant_id=tenant_id,
         )
         _clear_pending(wa_id, tenant_id=tenant_id)
-        return {"handled": True, "action": "spiritual_location_no_facility"}
+        return {
+            "handled": True,
+            "action": "spiritual_location_no_facility",
+            "sent_text": no_facility_text,
+        }
 
     facility, km = found
     _clear_pending(wa_id, tenant_id=tenant_id)
@@ -423,6 +459,8 @@ async def handle_shared_location(
         + f".\nNearest: *{facility.get('name')}* (~{km:.1f} km).\n"
         "Pin is shared above."
     )
+    pin_msg = str(facility.get("message") or "Location pin")
+    pin_msg = f"{pin_msg}\n\n_Approx. {km:.1f} km from your shared location._"
     await _send_facility_pin(
         wa_id, facility, tenant_id=tenant_id, distance_km=km,
     )
@@ -438,6 +476,7 @@ async def handle_shared_location(
         "facility": facility.get("name"),
         "km": km,
         "category": facility.get("key"),
+        "sent_text": f"{pin_msg}\n\n{preface}",
     }
 
 
@@ -481,7 +520,7 @@ async def _send_event_topics(
     category_id: str,
     *,
     tenant_id: str | None,
-) -> bool:
+) -> tuple[bool, str]:
     meta = EVENTS[category_id]
     slug = str(meta["slug"])
     _set_active_event(wa_id, slug, tenant_id=tenant_id)
@@ -501,14 +540,18 @@ async def _send_event_topics(
         "title": "Main Menu",
         "description": "Back to all events",
     })
-    return await _sender().send_list_menu(
+    body = str(meta["body"])[:1024]
+    header = str(meta["header"])[:60]
+    sections = _list_sections(rows, "Services")
+    ok = await _sender().send_list_menu(
         wa_id,
-        str(meta["header"])[:60],
-        str(meta["body"])[:1024],
+        header,
+        body,
         "Services",
-        _list_sections(rows, "Services"),
+        sections,
         tenant_id=tenant_id,
     )
+    return ok, _list_menu_stored_text(header, body, sections)
 
 
 async def _send_emergency_menu(
@@ -516,7 +559,7 @@ async def _send_emergency_menu(
     event_slug: str,
     *,
     tenant_id: str | None,
-) -> bool:
+) -> tuple[bool, str]:
     meta = EVENTS.get(_EVENT_BY_SLUG.get(event_slug, ""), {}) or {}
     label = meta.get("event_label") or event_slug
     rows = []
@@ -536,15 +579,17 @@ async def _send_emergency_menu(
         "Local authorities & help pins. If life-threatening, "
         "call emergency services first.\n"
         "Choose an option:"
-    )
-    return await _sender().send_list_menu(
+    )[:1024]
+    sections = _list_sections(rows, "Emergency")
+    ok = await _sender().send_list_menu(
         wa_id,
         "Emergency Support",
-        body[:1024],
+        body,
         "Options",
-        _list_sections(rows, "Emergency"),
+        sections,
         tenant_id=tenant_id,
     )
+    return ok, _list_menu_stored_text("Emergency Support", body, sections)
 
 
 def _match_event(text: str) -> Optional[str]:
@@ -676,48 +721,71 @@ async def handle_spiritual_menu_action(
         and not _parse_sea(text)
         and text not in {"main_menu", "spiritual_main"}
     ):
+        reminder = (
+            "Please share your *WhatsApp location* (📎 → Location) "
+            "so I can send the nearest help pin.\n\n"
+            "If urgent, call local emergency services first."
+        )
         await _sender().send_button_message(
             wa_id,
-            (
-                "Please share your *WhatsApp location* (📎 → Location) "
-                "so I can send the nearest help pin.\n\n"
-                "If urgent, call local emergency services first."
-            ),
+            reminder,
             [{"id": "main_menu", "title": "Main Menu"}],
             tenant_id=tenant_id,
         )
-        return {"handled": True, "action": "spiritual_await_location_reminder"}
+        return {
+            "handled": True,
+            "action": "spiritual_await_location_reminder",
+            "sent_text": reminder,
+        }
 
     if text in {"spiritual_back_categories", "spiritual_main"} or _norm(text) in {
         "all categories", "main spiritual menu",
     }:
+        main_sent = ""
         try:
             from bots.customer_b2c.workflows import _send_main_menu
             await _send_main_menu(wa_id, tenant_id=tenant_id)
+            try:
+                from app.services.whatsapp.flows.customer_b2c.menus import get_main_menu
+                payload = get_main_menu(wa_id, tenant_id=tenant_id)
+                main_sent = (
+                    payload.get("body")
+                    or payload.get("text")
+                    or "Main menu"
+                )
+            except Exception:
+                main_sent = "Main menu"
         except Exception:
             from app.services.whatsapp.flows.customer_b2c.menus import get_main_menu
             payload = get_main_menu(wa_id, tenant_id=tenant_id)
             sender = _sender()
             if payload.get("type") == "buttons":
+                main_sent = payload.get("text", "Options")
                 await sender.send_button_message(
-                    wa_id, payload.get("text", "Options"), payload.get("buttons", []),
+                    wa_id, main_sent, payload.get("buttons", []),
                     tenant_id=tenant_id,
                 )
             else:
+                main_sent = payload.get("body", "Choose an option")
                 await sender.send_list_menu(
                     wa_id,
                     payload.get("header", ""),
-                    payload.get("body", "Choose an option"),
+                    main_sent,
                     payload.get("button_text", "Show Options"),
                     payload.get("sections", []),
                     tenant_id=tenant_id,
                 )
-        return {"handled": True, "action": "spiritual_main"}
+        return {"handled": True, "action": "spiritual_main", "sent_text": main_sent}
 
     event_id = _match_event(text)
     if event_id:
-        await _send_event_topics(wa_id, event_id, tenant_id=tenant_id)
-        return {"handled": True, "action": "spiritual_event_topics", "category": event_id}
+        _ok, body = await _send_event_topics(wa_id, event_id, tenant_id=tenant_id)
+        return {
+            "handled": True,
+            "action": "spiritual_event_topics",
+            "category": event_id,
+            "sent_text": body,
+        }
 
     parsed = _parse_event_topic(text)
     if not parsed:
@@ -729,18 +797,32 @@ async def handle_spiritual_menu_action(
         # Ignore old/stale Rath Yatra bathing menu IDs as well as omitting the
         # option from the current menu.
         if event_slug == "rath_yatra" and topic == "bathing":
-            await _send_event_topics(wa_id, "menu_rath_yatra", tenant_id=tenant_id)
-            return {"handled": True, "action": "spiritual_event_topics", "category": "menu_rath_yatra"}
+            _ok, body = await _send_event_topics(
+                wa_id, "menu_rath_yatra", tenant_id=tenant_id,
+            )
+            return {
+                "handled": True,
+                "action": "spiritual_event_topics",
+                "category": "menu_rath_yatra",
+                "sent_text": body,
+            }
         if topic == "emergency":
-            await _send_emergency_menu(wa_id, event_slug, tenant_id=tenant_id)
-            return {"handled": True, "action": "spiritual_emergency_menu"}
+            _ok, body = await _send_emergency_menu(
+                wa_id, event_slug, tenant_id=tenant_id,
+            )
+            return {
+                "handled": True,
+                "action": "spiritual_emergency_menu",
+                "sent_text": body,
+            }
         answer = await _topic_answer_from_knowledge(
             event_slug, topic, tenant_id=tenant_id,
         )
+        followup = "Choose what you'd like to do next:"
         await _sender().send_text_message(wa_id, answer, tenant_id=tenant_id)
         await _sender().send_button_message(
             wa_id,
-            "Choose what you'd like to do next:",
+            followup,
             _event_followup_buttons(event_slug, topic),
             tenant_id=tenant_id,
         )
@@ -749,6 +831,7 @@ async def handle_spiritual_menu_action(
             "action": "spiritual_event_topic",
             "event": event_slug,
             "topic": topic,
+            "sent_text": f"{answer}\n\n{followup}".strip(),
         }
 
     sea = _parse_sea(text)
@@ -763,12 +846,16 @@ async def handle_spiritual_menu_action(
         }
         category = category_map.get(action)
         if category:
-            await _ask_share_whatsapp_location(
+            body = await _ask_share_whatsapp_location(
                 wa_id,
                 tenant_id=tenant_id,
                 event_slug=event_slug,
                 category=category,
             )
-            return {"handled": True, "action": f"spiritual_ask_location_{action}"}
+            return {
+                "handled": True,
+                "action": f"spiritual_ask_location_{action}",
+                "sent_text": body,
+            }
 
     return None

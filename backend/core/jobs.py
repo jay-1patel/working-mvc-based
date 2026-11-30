@@ -92,35 +92,12 @@ async def lifespan(app: FastAPI):
         os.environ.get("HANDOFF_TIMEOUT_NOTIFY", "0"),
     )
 
-    from faq.service import faq_index
-    logger.info(f"[STARTUP] faq_index id={id(faq_index)}, is_built={faq_index.is_built}")
-
-    try:
-        faq_index.build()
-        logger.info(f"[STARTUP] build() returned, is_built={faq_index.is_built}, "
-                    f"ntotal={getattr(faq_index.index, 'ntotal', 'no-index')}")
-        if faq_index.is_built:
-            logger.info(f"FAQ index built: {faq_index.index.ntotal} vectors")
-        else:
-            logger.warning("FAQ index build returned but index not marked as built")
-    except Exception as exc:
-        logger.error(f"FAQ index init FAILED: {exc}", exc_info=True)
-
-    try:
-        from kb.services.rag import build_chunks_for_kb, rebuild_faiss_index, generate_missing_embeddings
-        build_chunks_for_kb()
-        generate_missing_embeddings()
-        rebuild_faiss_index()
-        logger.info("[STARTUP] KB index built")
-    except Exception as exc:
-        logger.warning(f"KB index init skipped: {exc}", exc_info=True)
-
-    try:
-        from kb.services.rag import rebuild_product_faiss_index
-        rebuild_product_faiss_index()
-        logger.info("[STARTUP] Product FAISS index built")
-    except Exception as exc:
-        logger.warning(f"Product index init skipped: {exc}", exc_info=True)
+    # Heavy FAQ/KB/product indexing must not block the API from accepting
+    # traffic. Build in a worker thread; on-demand paths rebuild if a query
+    # arrives before this finishes.
+    index_stop_event = asyncio.Event()
+    index_task = asyncio.create_task(_startup_index_build(index_stop_event))
+    logger.info("[STARTUP] FAQ/KB/product index build scheduled in background")
 
     # Start the handoff timeout monitor
     handoff_stop_event = asyncio.Event()
@@ -161,6 +138,15 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        index_stop_event.set()
+        index_task.cancel()
+        try:
+            # Never hang shutdown waiting on a stuck embedding/FAISS thread.
+            await asyncio.wait_for(index_task, timeout=2.0)
+        except asyncio.TimeoutError:
+            logger.warning("[SHUTDOWN] startup index build still running — continuing")
+        except asyncio.CancelledError:
+            logger.debug("SHUTDOWN_TASK_CANCELLED | task=startup_index_build")
         handoff_stop_event.set()
         handoff_task.cancel()
         try:
@@ -191,6 +177,102 @@ async def lifespan(app: FastAPI):
                 # deliberate: expected — the task was just cancelled above.
                 logger.debug("SHUTDOWN_TASK_CANCELLED | task=incoming_listener")
         logger.info("[SHUTDOWN] Server stopped")
+
+
+# Per-stage caps so a hung embedding / Mongo call cannot freeze background work.
+_STARTUP_FAQ_TIMEOUT_SEC = int(os.environ.get("STARTUP_FAQ_TIMEOUT_SEC", "180"))
+_STARTUP_KB_TIMEOUT_SEC = int(os.environ.get("STARTUP_KB_TIMEOUT_SEC", "180"))
+_STARTUP_PRODUCT_TIMEOUT_SEC = int(os.environ.get("STARTUP_PRODUCT_TIMEOUT_SEC", "120"))
+
+
+def _run_stage_with_timeout(label: str, fn, timeout_sec: int) -> bool:
+    """Run ``fn`` in a daemon thread; abandon waiting after ``timeout_sec``.
+
+    Returns True when the stage finished in time. A timed-out daemon may still
+    finish later, but callers / chat paths never wait on it.
+    """
+    import threading
+
+    box: dict = {"error": None, "done": False}
+
+    def _runner():
+        try:
+            fn()
+            box["done"] = True
+        except Exception as exc:  # noqa: BLE001 — surface to waiter
+            box["error"] = exc
+
+    thread = threading.Thread(
+        target=_runner, name=f"startup-index-{label}", daemon=True,
+    )
+    logger.info("[STARTUP_BG] %s starting (timeout=%ss)", label, timeout_sec)
+    thread.start()
+    thread.join(timeout=max(1, int(timeout_sec)))
+    if thread.is_alive():
+        logger.error(
+            "[STARTUP_BG] %s still running after %ss — abandoning wait "
+            "(daemon continues; API/chat stay unblocked)",
+            label, timeout_sec,
+        )
+        return False
+    if box["error"] is not None:
+        logger.error("[STARTUP_BG] %s failed: %s", label, box["error"], exc_info=True)
+        return False
+    logger.info("[STARTUP_BG] %s finished", label)
+    return bool(box["done"])
+
+
+def _build_startup_indexes_sync() -> None:
+    """FAQ + KB + product index build with per-stage timeouts (daemon threads)."""
+
+    def _faq():
+        from faq.service import faq_index
+        logger.info(
+            "[STARTUP_BG] faq_index id=%s is_built=%s",
+            id(faq_index), faq_index.is_built,
+        )
+        faq_index.build(block=True)
+        if faq_index.is_built:
+            logger.info(
+                "[STARTUP_BG] FAQ index built: %s vectors",
+                faq_index.index.ntotal,
+            )
+        else:
+            logger.warning("[STARTUP_BG] FAQ index build returned but not marked built")
+
+    def _kb():
+        from kb.services.rag import (
+            build_chunks_for_kb,
+            rebuild_faiss_index,
+            generate_missing_embeddings,
+        )
+        build_chunks_for_kb()
+        generate_missing_embeddings()
+        rebuild_faiss_index()
+        logger.info("[STARTUP_BG] KB index built")
+
+    def _product():
+        from kb.services.rag import rebuild_product_faiss_index
+        rebuild_product_faiss_index()
+        logger.info("[STARTUP_BG] Product FAISS index built")
+
+    _run_stage_with_timeout("faq", _faq, _STARTUP_FAQ_TIMEOUT_SEC)
+    _run_stage_with_timeout("kb", _kb, _STARTUP_KB_TIMEOUT_SEC)
+    _run_stage_with_timeout("product", _product, _STARTUP_PRODUCT_TIMEOUT_SEC)
+
+
+async def _startup_index_build(stop_event: asyncio.Event) -> None:
+    """Run heavy index builds off the event loop so /docs and APIs come up fast."""
+    if stop_event.is_set():
+        return
+    try:
+        await asyncio.to_thread(_build_startup_indexes_sync)
+        logger.info("[STARTUP_BG] all index stages attempted")
+    except asyncio.CancelledError:
+        logger.info("[STARTUP_BG] index build cancelled on shutdown")
+        raise
+    except Exception as exc:
+        logger.error("[STARTUP_BG] index build crashed: %s", exc, exc_info=True)
 
 
 async def cart_cleanup_monitor(stop_event: asyncio.Event = None) -> None:

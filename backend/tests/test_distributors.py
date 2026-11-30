@@ -105,8 +105,7 @@ class DistributorValidationTests(unittest.TestCase):
     def test_valid_distributor_round_trips_new_fields(self):
         res = self._create()
         self.assertEqual(res.status_code, 200, res.text)
-        found = self.client.get(
-            "/api/admin/tenants/acme/distributors/lookup/100012345678901",
+        found = self.client.post("/api/admin/tenants/acme/distributors/lookup/100012345678901",
             headers=self.headers,
         )
         self.assertEqual(found.status_code, 200, found.text)

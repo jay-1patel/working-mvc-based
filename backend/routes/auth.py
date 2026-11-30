@@ -1428,7 +1428,11 @@ def _onboarding_approved(admin: dict) -> bool:
 
 
 def _require_setup_chatbot_privilege(admin: dict) -> None:
-    """Block Set up chatbot until a super admin grants ``setup_chatbot``."""
+    """Block Set up chatbot unless this caller has the ``setup_chatbot`` grant.
+
+    New company admins receive that one grant at signup. Callers with no
+    grant — including sub admins and admins created another way — stay blocked.
+    """
     from db.privileges import effective_menu_privileges, is_superadmin_identity
 
     username = _public_username(admin.get("username"))

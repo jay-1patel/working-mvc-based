@@ -145,6 +145,106 @@ class SignupRouteTests(_ReviewApiCase):
         self.assertEqual(stored.get("username"), "owned-account")
         self.assertNotEqual(stored.get("username"), "attacker-account")
 
+    def _complete_setup(self, username: str, session_id: str, mobile: str = "+919812345678"):
+        return self.client.post(
+            "/api/auth/first-login/complete",
+            headers={"username": username, "session_id": session_id},
+            json={
+                "mobile_number": mobile,
+                "snapshot": {
+                    "display_name": "Fresh Signup Co",
+                    "vertical": "generic",
+                    "brand": {
+                        "name": "Fresh Signup Co",
+                        "support_email": "fresh-signup@example.com",
+                        "support_phone": mobile,
+                    },
+                },
+            },
+        )
+
+    def test_fresh_signup_can_complete_setup_and_only_gets_setup_chatbot(self):
+        from db.privileges import MENU_PRIVILEGE_KEYS, effective_menu_privileges
+
+        created = self._signup("fresh-setup", 89301)
+        body = created.json()
+        self.assertEqual(created.status_code, 200, body)
+        self.assertEqual(body.get("action"), "created")
+        privileges = effective_menu_privileges(
+            username=body["username"],
+            role="admin",
+            admin_id=body["id"],
+        )
+        self.assertTrue(privileges.get("setup_chatbot"))
+        for key in MENU_PRIVILEGE_KEYS:
+            if key == "setup_chatbot":
+                continue
+            self.assertFalse(privileges.get(key), key)
+
+        listed = self.client.post(
+            "/api/auth/onboarding-tenants",
+            headers={"username": body["username"], "session_id": body["session_id"]},
+        )
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertEqual(listed.json().get("count"), 1)
+
+        completed = self._complete_setup(body["username"], body["session_id"])
+        completed_body = completed.json()
+        self.assertEqual(completed.status_code, 200, completed_body)
+        self.assertTrue(completed_body.get("ok"), completed_body)
+        self.assertTrue(completed_body.get("onboarding_approved"))
+        self.assertEqual(completed_body.get("username"), "fresh-setup")
+
+    def test_repeat_signup_does_not_grant_setup_chatbot_to_existing_admin(self):
+        database.create_admin(
+            encode_send2_username("existing-admin"),
+            role="admin",
+            session_id="existing-session",
+            tenant_id="tenant-review",
+            admin_id=89302,
+        )
+        response = self._signup("existing-admin", 89302)
+        body = response.json()
+        self.assertEqual(response.status_code, 200, body)
+        self.assertEqual(body.get("action"), "updated")
+        blocked = self._complete_setup(body["username"], body["session_id"], mobile="+919812345679")
+        blocked_body = blocked.json()
+        self.assertEqual(blocked.status_code, 403, blocked_body)
+        self.assertIn("setup_chatbot", str(blocked_body.get("detail") or ""))
+
+    def test_sub_admin_without_grant_cannot_complete_setup(self):
+        database.create_admin(
+            encode_send2_username("plain-sub"),
+            role="sub_admin",
+            session_id="sub-session",
+            tenant_id="tenant-review",
+            admin_id=89303,
+        )
+        blocked = self._complete_setup("plain-sub", "sub-session", mobile="+919812345680")
+        body = blocked.json()
+        self.assertEqual(blocked.status_code, 403, body)
+        self.assertNotEqual(body.get("ok"), True)
+        with self.assertRaises(auth_routes.HTTPException) as ctx:
+            auth_routes._require_setup_chatbot_privilege(
+                {"username": "plain-sub", "role": "sub_admin", "id": 89303}
+            )
+        self.assertEqual(ctx.exception.status_code, 403)
+
+    def test_company_admin_with_no_grants_still_blocked(self):
+        database.create_admin(
+            encode_send2_username("ungranted-admin"),
+            role="admin",
+            session_id="ungranted-session",
+            tenant_id="tenant-review",
+            admin_id=89304,
+        )
+        blocked = self._complete_setup(
+            "ungranted-admin", "ungranted-session", mobile="+919812345681"
+        )
+        body = blocked.json()
+        self.assertEqual(blocked.status_code, 403, body)
+        self.assertIn("setup_chatbot", str(body.get("detail") or ""))
+
 
 class MenuPrivilegeCredentialTests(_ReviewApiCase):
     def test_save_rejects_mismatched_body_session(self):
@@ -420,6 +520,80 @@ class MenuPrivilegeMenusTests(_ReviewApiCase):
         self.assertEqual([item["key"] for item in body["items"]], ["chats"])
         self.assertEqual(body["count"], 1)
         self.assertTrue(body["items"][0]["active"])
+
+
+class MenuDeleteRouteTests(_ReviewApiCase):
+    def setUp(self):
+        super().setUp()
+        from routes import tenants as tenants_routes
+
+        app = FastAPI()
+        app.include_router(tenants_routes.router)
+        app.include_router(auth_routes.router)
+        app.middleware("http")(admin_session_auth_middleware)
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.tenants_routes = tenants_routes
+
+    def test_static_menu_routes_are_registered_before_tenant_paths(self):
+        paths = [getattr(route, "path", "") for route in self.tenants_routes.router.routes]
+        first_param = next(index for index, path in enumerate(paths) if "{" in path)
+        for suffix in ("/menu/list", "/menu/add", "/menu/update", "/menu/delete"):
+            path = "/api/admin/tenants" + suffix
+            self.assertIn(path, paths)
+            self.assertLess(paths.index(path), first_param)
+
+    def test_menu_delete_reaches_menu_delete_for_tenant_admin(self):
+        from shared.tenancy import store as tenancy_store
+
+        tenancy_store.ensure_tenant(
+            "menu-co",
+            slug="menu-co",
+            vertical="generic",
+            display_name="Menu Co",
+            mobile_number="919800011122",
+            status="active",
+        )
+        session = "menu-deleter-session"
+        database.create_admin(
+            encode_send2_username("menu-deleter"),
+            role="admin",
+            permissions={},
+            session_id=session,
+            tenant_id="menu-co",
+            admin_id=89401,
+        )
+        headers = {"username": "menu-deleter", "session_id": session}
+        added = self.client.post(
+            "/api/admin/tenants/menu/add",
+            headers=headers,
+            json={"title": "Store hours", "publish": False},
+        )
+        added_body = added.json()
+        self.assertEqual(added.status_code, 200, added_body)
+        button_id = next(
+            (
+                button.get("id")
+                for button in (added_body.get("menu") or {}).get("buttons") or []
+                if button.get("title") == "Store hours"
+            ),
+            None,
+        )
+        self.assertTrue(button_id, added_body)
+
+        deleted = self.client.post(
+            "/api/admin/tenants/menu/delete",
+            headers=headers,
+            json={"id": button_id, "publish": False},
+        )
+        deleted_body = deleted.json()
+        self.assertEqual(deleted.status_code, 200, deleted_body)
+        self.assertTrue(deleted_body.get("ok"), deleted_body)
+        self.assertNotIn("purged", deleted_body)
+        detail = str(deleted_body.get("detail") or "")
+        self.assertNotIn("permanently delete", detail.lower())
+        buttons = (deleted_body.get("menu") or {}).get("buttons") or []
+        self.assertNotIn(button_id, [button.get("id") for button in buttons])
+        self.assertNotIn("Store hours", [button.get("title") for button in buttons])
 
 
 if __name__ == "__main__":

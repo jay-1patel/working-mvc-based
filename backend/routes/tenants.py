@@ -595,62 +595,6 @@ def _delete_tenant_payload(tenant_id: str, principal: dict) -> dict:
     return {"ok": True, "tenant_id": tenant_id, "purged": purge}
 
 
-@router.delete("/{tenant_id}")
-def delete_tenant(
-    tenant_id: str,
-    principal: dict = Depends(require_tenant_access()),
-):
-    """Legacy DELETE; prefer POST /api/admin/tenants/{tenant_id}/delete."""
-    return _delete_tenant_payload(tenant_id, principal)
-
-
-@router.post("/{tenant_id}/delete")
-def delete_tenant_post(
-    tenant_id: str,
-    principal: dict = Depends(require_tenant_access()),
-):
-    """Permanently wipe a tenant (POST twin)."""
-    return _delete_tenant_payload(tenant_id, principal)
-
-
-# ── profile: read ─────────────────────────────────────────────────────────
-
-@router.post("/resolved")
-def resolved_profile(
-    body: ResolvedProfileRequest,
-    request: Request,
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-):
-    """The merged, validated profile the bot reads right now.
-
-    This is the 'profile-derived smoke test' surface: menus, intents, features
-    and flows here all come from data, not constants.
-    """
-    tenant_id = session_tenant_id(request=request)
-    principal = authorize_tenant_access(request, tenant_id, credentials)
-    profile = tenancy_loader.get_tenant_profile(tenant_id)
-    # Console no longer surfaces vocabulary / guardrails / brochure_url.
-    return _scrub_console_profile(
-        {
-            "tenant_id": profile.tenant_id,
-            "vertical": profile.vertical,
-            "version": profile.version,
-            "source": profile.source,
-            "features": profile.features.model_dump(),
-            "brand": profile.brand.model_dump(),
-            "business_hours": profile.business_hours.model_dump(),
-            "notifications": profile.notifications.model_dump(),
-            "menu": profile.menu.model_dump(),
-            "active_intents": [i.model_dump() for i in profile.active_intents()],
-            "inactive_intents": [
-                i.model_dump() for i in profile.intents
-                if i not in profile.active_intents()
-            ],
-            "flows": [f.model_dump() for f in profile.active_flows()],
-        }
-    )
-
-
 # ── WhatsApp menu CRUD (session tenant; from upload/AI + manual edits) ─────
 
 _MENU_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -971,6 +915,62 @@ def menu_delete(
         menu_meta=shell,
         publish=bool(body.publish),
         action="tenant_menu_delete",
+    )
+
+
+@router.delete("/{tenant_id}")
+def delete_tenant(
+    tenant_id: str,
+    principal: dict = Depends(require_tenant_access()),
+):
+    """Legacy DELETE; prefer POST /api/admin/tenants/{tenant_id}/delete."""
+    return _delete_tenant_payload(tenant_id, principal)
+
+
+@router.post("/{tenant_id}/delete")
+def delete_tenant_post(
+    tenant_id: str,
+    principal: dict = Depends(require_tenant_access()),
+):
+    """Permanently wipe a tenant (POST twin)."""
+    return _delete_tenant_payload(tenant_id, principal)
+
+
+# ── profile: read ─────────────────────────────────────────────────────────
+
+@router.post("/resolved")
+def resolved_profile(
+    body: ResolvedProfileRequest,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+):
+    """The merged, validated profile the bot reads right now.
+
+    This is the 'profile-derived smoke test' surface: menus, intents, features
+    and flows here all come from data, not constants.
+    """
+    tenant_id = session_tenant_id(request=request)
+    principal = authorize_tenant_access(request, tenant_id, credentials)
+    profile = tenancy_loader.get_tenant_profile(tenant_id)
+    # Console no longer surfaces vocabulary / guardrails / brochure_url.
+    return _scrub_console_profile(
+        {
+            "tenant_id": profile.tenant_id,
+            "vertical": profile.vertical,
+            "version": profile.version,
+            "source": profile.source,
+            "features": profile.features.model_dump(),
+            "brand": profile.brand.model_dump(),
+            "business_hours": profile.business_hours.model_dump(),
+            "notifications": profile.notifications.model_dump(),
+            "menu": profile.menu.model_dump(),
+            "active_intents": [i.model_dump() for i in profile.active_intents()],
+            "inactive_intents": [
+                i.model_dump() for i in profile.intents
+                if i not in profile.active_intents()
+            ],
+            "flows": [f.model_dump() for f in profile.active_flows()],
+        }
     )
 
 

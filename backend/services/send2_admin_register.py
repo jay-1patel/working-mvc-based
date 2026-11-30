@@ -319,8 +319,23 @@ def register_send2_admin(
         logger.exception("SIGNUP_VAULT_STORE_FAILED | admins.id=%s | tenant=%s", admin_id, tenant_id)
         raise Send2RegisterError("Failed to encrypt and store password") from exc
 
-    # No menu privileges on signup — including setup_chatbot / onboarding.
-    # Super admin must grant privileges before the admin can set up the chatbot.
+    # A brand-new company admin may open Set up chatbot. Every other menu
+    # stays off until a super admin grants it. Re-signup and sub_admins get
+    # nothing here — missing grants stay all-false for everyone else.
+    if action == "created" and str(result_role or "").strip() == "admin":
+        try:
+            from db.privileges import set_user_menu_privileges
+        except ImportError:
+            from backend.db.privileges import set_user_menu_privileges
+        try:
+            set_user_menu_privileges(int(admin_id), ["setup_chatbot"])
+        except Exception as exc:
+            logger.exception(
+                "SIGNUP_SETUP_CHATBOT_GRANT_FAILED | admins.id=%s", admin_id
+            )
+            raise Send2RegisterError(
+                "Failed to grant setup_chatbot privilege"
+            ) from exc
 
     # Never log password / hash material.
     logger.info(

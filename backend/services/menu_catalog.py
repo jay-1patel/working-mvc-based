@@ -312,12 +312,36 @@ def get_profile_for(wa_id: str = "", tenant_id: Optional[str] = None):
         return None
 
 
+def _iter_profile_menu_buttons(profile):
+    """Top-level menu.buttons plus every nested submenu row."""
+    menu = getattr(profile, "menu", None)
+    if menu is None:
+        return []
+    out = list(getattr(menu, "buttons", None) or [])
+    submenus = getattr(menu, "submenus", None) or {}
+    if isinstance(submenus, dict):
+        for rows in submenus.values():
+            out.extend(list(rows or []))
+    return out
+
+
 def profile_button_status(button_id: str, wa_id: str = "", tenant_id: Optional[str] = None):
-    """Return (exists, enabled) for a profile menu button and its feature gate."""
+    """Return (exists, enabled) for a profile menu button and its feature gate.
+
+    Nested spiritual rows (e.g. menu_kumbh, topic leaves) live in
+    ``menu.submenus``, not only ``menu.buttons``. Looking at top-level only
+    made every nested tap look "no longer available" in the webhook gate.
+    """
     profile = get_profile_for(wa_id, tenant_id)
     if profile is None:
-        return False, False
-    button = next((b for b in profile.menu.buttons if b.id == button_id), None)
+        # No tenant profile to validate against — do not block the tap
+        # (hard-coded / fallback menus would otherwise look "unavailable").
+        return True, True
+    raw_id = str(button_id or "").strip()
+    button = next(
+        (b for b in _iter_profile_menu_buttons(profile) if getattr(b, "id", None) == raw_id),
+        None,
+    )
     if button is None:
         return False, False
     enabled = button.enabled and (

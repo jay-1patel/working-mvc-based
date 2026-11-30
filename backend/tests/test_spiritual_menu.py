@@ -78,6 +78,26 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
 
 
 
+class SpiritualMenuCatalogStatusTests(unittest.TestCase):
+    def test_nested_submenu_ids_are_not_marked_missing(self):
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_catalog
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        menu_catalog.get_profile_for = lambda wa_id="", tenant_id=None: profile
+
+        for bid in ("menu_melas", "menu_kumbh", "menu_gangasagar"):
+            exists, available = menu_catalog.profile_button_status(
+                bid, wa_id="919999999999", tenant_id="spiritual",
+            )
+            self.assertTrue(exists, bid)
+            self.assertTrue(available, bid)
+
+
 class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_melas_tap_sends_kumbh_and_gangasagar(self):
         from shared.tenancy.defaults import get_vertical_defaults

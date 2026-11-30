@@ -1,0 +1,521 @@
+"""Conversation language preference + text translation.
+
+For tenants with ``language_menu``: the first WhatsApp menu is language-only
+(English / Hindi / Bengali). After the user picks one, content menus (Melas,
+Yatras, …) and answers stay in that language until they tap Change Language.
+Free-text questions never set the language.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any, Optional
+
+logger = logging.getLogger("services.conversation_language")
+
+SUPPORTED_LANGS = ("en", "hi", "bn")
+DEFAULT_LANG = "en"
+LANG_BUTTON_PREFIX = "lang_"
+CHANGE_LANGUAGE_ID = "menu_change_language"
+
+LANG_META: dict[str, dict[str, str]] = {
+    "en": {"code": "en", "title": "English", "name": "English"},
+    "hi": {"code": "hi", "title": "Hindi", "name": "Hindi"},
+    "bn": {"code": "bn", "title": "Bengali", "name": "Bengali"},
+}
+
+# Static UI copy for menus / confirmations (avoid LLM for short fixed labels).
+_UI: dict[str, dict[str, str]] = {
+    "select_language": {
+        "en": "Select your conversation language:",
+        "hi": "कृपया बातचीत की भाषा चुनें:",
+        "bn": "অনুগ্রহ করে কথোপকথনের ভাষা বেছে নিন:",
+    },
+    "language_set": {
+        "en": "Language set to *{name}*. Conversation will continue in {name}.",
+        "hi": "भाषा *{name}* पर सेट हो गई। आगे की बातचीत {name} में होगी।",
+        "bn": "ভাষা *{name}* এ সেট হয়েছে। এখন থেকে কথোপকথন {name} এ চলবে।",
+    },
+    "choose_path": {
+        "en": "Namaste. Choose a path:\nMelas · Yatras · Pilgrimages · Temples\n\nOr type your question directly.",
+        "hi": "नमस्ते। एक पथ चुनें:\nमेले · यात्राएँ · तीर्थ · मंदिर\n\nया अपना प्रश्न सीधे लिखें।",
+        "bn": "নমস্কার। একটি পথ বেছে নিন:\nমেলা · যাত্রা · তীর্থ · মন্দির\n\nঅথবা সরাসরি প্রশ্ন লিখুন।",
+    },
+    "choose_option": {
+        "en": "What would you like help with?",
+        "hi": "आप किस बारे में मदद चाहेंगे?",
+        "bn": "আপনি কী বিষয়ে সাহায্য চান?",
+    },
+    "change_language": {
+        "en": "Change Language",
+        "hi": "भाषा बदलें",
+        "bn": "ভাষা বদলান",
+    },
+}
+
+_MENU_TITLE_I18N: dict[str, dict[str, str]] = {
+    "menu_melas": {"en": "Melas", "hi": "मेले", "bn": "মেলা"},
+    "menu_yatras": {"en": "Yatras", "hi": "यात्राएँ", "bn": "যাত্রা"},
+    "menu_pilgrimages": {"en": "Pilgrimages", "hi": "तीर्थ यात्रा", "bn": "তীর্থযাত্রা"},
+    "menu_temples": {"en": "Temples", "hi": "मंदिर", "bn": "মন্দির"},
+    "menu_change_language": {
+        "en": "Change Language",
+        "hi": "भाषा बदलें",
+        "bn": "ভাষা বদলান",
+    },
+    "lang_en": {"en": "English", "hi": "English", "bn": "English"},
+    "lang_hi": {"en": "Hindi", "hi": "हिन्दी", "bn": "হিন্দি"},
+    "lang_bn": {"en": "Bengali", "hi": "Bengali", "bn": "বাংলা"},
+    "menu_kumbh": {"en": "Kumbh Mela", "hi": "कुंभ मेला", "bn": "কুম্ভ মেলা"},
+    "menu_gangasagar": {"en": "Gangasagar Mela", "hi": "गंगासागर मेला", "bn": "গঙ্গাসাগর মেলা"},
+    "menu_rath_yatra": {"en": "Jagannath Rath", "hi": "रथ यात्रा", "bn": "রথযাত্রা"},
+    "menu_char_dham": {"en": "Char Dham", "hi": "चार धाम", "bn": "চার ধাম"},
+    "menu_sapta_puri": {"en": "Sapta Puri", "hi": "सप्त पुरी", "bn": "সপ্ত পুরী"},
+    "menu_north_temples": {"en": "North Temples", "hi": "उत्तर मंदिर", "bn": "উত্তর মন্দির"},
+    "menu_south_temples": {"en": "South Temples", "hi": "दक्षिण मंदिर", "bn": "দক্ষিণ মন্দির"},
+    "menu_gujarat": {"en": "Best of Gujarat", "hi": "गुजरात मंदिर", "bn": "গুজরাট মন্দির"},
+    "menu_jyotirling": {"en": "12 Jyotirlingas", "hi": "१२ ज्योतिर्लिंग", "bn": "১২ জ্যোতির্লিঙ্গ"},
+}
+
+# Topic-row suffixes (menu_<place>_darshan → localized topic title).
+_TOPIC_SUFFIX_I18N: dict[str, dict[str, str]] = {
+    "_guide": {"en": "Spiritual Guide", "hi": "मार्गदर्शन", "bn": "নির্দেশনা"},
+    "_darshan": {"en": "Temple Darshan", "hi": "मंदिर दर्शन", "bn": "মন্দির দর্শন"},
+    "_arti": {"en": "Temple Arti", "hi": "मंदिर आरती", "bn": "মন্দির আরতি"},
+    "_stay": {"en": "Accommodation", "hi": "आवास", "bn": "বাসস্থান"},
+    "_travel": {"en": "Travel Assist", "hi": "यात्रा सहायता", "bn": "ভ্রমণ সহায়তা"},
+    "_bathing": {"en": "Holy Bathing", "hi": "पवित्र स्नान", "bn": "পবিত্র স্নান"},
+    "_calendar": {"en": "Calendar", "hi": "पंचांग", "bn": "ক্যালেন্ডার"},
+    "_emergency": {"en": "Emergency", "hi": "आपातकाल", "bn": "জরুরি"},
+}
+
+_CTX_KEY = "preferred_lang"
+
+
+def _norm(text: str) -> str:
+    cleaned = re.sub(r"[\W_]+", " ", str(text or "")).strip().lower()
+    return re.sub(r"\s+", " ", cleaned)
+
+
+def is_language_button_id(button_id: str | None) -> bool:
+    raw = str(button_id or "").strip().lower()
+    if raw == CHANGE_LANGUAGE_ID:
+        return True
+    if not raw.startswith(LANG_BUTTON_PREFIX):
+        return False
+    return raw[len(LANG_BUTTON_PREFIX) :] in SUPPORTED_LANGS
+
+
+def parse_language_choice(text: str | None) -> Optional[str]:
+    """Return ``en``/``hi``/``bn`` for a language menu tap or title, else None."""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    low = raw.lower()
+    if low == CHANGE_LANGUAGE_ID or _norm(raw) in {
+        "change language", "change lang", "भाषा बदलें", "ভাষা বদলান",
+    }:
+        return "change"
+    if low.startswith(LANG_BUTTON_PREFIX):
+        code = low[len(LANG_BUTTON_PREFIX) :]
+        return code if code in SUPPORTED_LANGS else None
+    key = _norm(raw)
+    aliases = {
+        "english": "en",
+        "en": "en",
+        "hindi": "hi",
+        "hi": "hi",
+        "हिन्दी": "hi",
+        "हिंदी": "hi",
+        "bengali": "bn",
+        "bangla": "bn",
+        "bn": "bn",
+        "বাংলা": "bn",
+    }
+    return aliases.get(key)
+
+
+def ui(key: str, lang: str, **kwargs: Any) -> str:
+    table = _UI.get(key) or {}
+    code = lang if lang in SUPPORTED_LANGS else "en"
+    text = table.get(code) or table.get("en") or key
+    try:
+        return text.format(**kwargs) if kwargs else text
+    except Exception:
+        return text
+
+
+def localized_menu_title(button_id: str, lang: str, fallback: str = "") -> str:
+    code = lang if lang in SUPPORTED_LANGS else "en"
+    bid = str(button_id or "").strip()
+    row = _MENU_TITLE_I18N.get(bid)
+    if not row:
+        for suffix, translations in _TOPIC_SUFFIX_I18N.items():
+            if bid.endswith(suffix):
+                row = translations
+                break
+    if row:
+        return (row.get(code) or row.get("en") or fallback or bid)[:20]
+    return (fallback or bid)[:20]
+
+
+def _state(wa_id: str, tenant_id: str | None) -> dict:
+    try:
+        from database import get_user_state
+        return get_user_state(wa_id, tenant_id=tenant_id) or {}
+    except Exception:
+        logger.debug("conversation_language state load failed", exc_info=True)
+        return {}
+
+
+def get_preferred_lang(wa_id: str, tenant_id: str | None = None) -> Optional[str]:
+    """Menu-selected language, or None when the user has not chosen yet (default English)."""
+    row = _state(wa_id, tenant_id)
+    ctx = row.get("context_json") if isinstance(row.get("context_json"), dict) else {}
+    if not isinstance(ctx, dict):
+        ctx = {}
+    preferred = str(ctx.get(_CTX_KEY) or "").strip().lower()
+    if preferred in SUPPORTED_LANGS:
+        return preferred
+    # Back-compat: explicit lang column only counts when preference was set.
+    if ctx.get("preferred_lang_set"):
+        lang = str(row.get("lang") or "").strip().lower()
+        if lang in SUPPORTED_LANGS:
+            return lang
+    return None
+
+
+def effective_reply_lang(wa_id: str, tenant_id: str | None = None) -> str:
+    """Language used for outbound replies: menu choice, else English."""
+    return get_preferred_lang(wa_id, tenant_id) or DEFAULT_LANG
+
+
+def set_preferred_lang(wa_id: str, lang: str, *, tenant_id: str | None = None) -> bool:
+    code = str(lang or "").strip().lower()
+    if code not in SUPPORTED_LANGS:
+        return False
+    try:
+        from database import get_user_state, set_user_state, update_user_context
+
+        update_user_context(
+            wa_id,
+            {_CTX_KEY: code, "preferred_lang_set": True},
+            tenant_id=tenant_id,
+        )
+        current = get_user_state(wa_id, tenant_id=tenant_id) or {}
+        return set_user_state(
+            wa_id,
+            current.get("state") or "MAIN_MENU",
+            current.get("context_json") or {},
+            lang=code,
+            tenant_id=tenant_id,
+        )
+    except Exception:
+        logger.exception("set_preferred_lang failed | wa=%s lang=%s", wa_id, code)
+        return False
+
+
+def clear_preferred_lang(wa_id: str, *, tenant_id: str | None = None) -> bool:
+    try:
+        from database import update_user_context
+
+        update_user_context(
+            wa_id,
+            {_CTX_KEY: "", "preferred_lang_set": False},
+            tenant_id=tenant_id,
+        )
+        return True
+    except Exception:
+        logger.debug("clear_preferred_lang failed", exc_info=True)
+        return False
+
+
+def tenant_has_language_menu(tenant_id: str | None) -> bool:
+    """True when the tenant has ``features.language_menu`` enabled.
+
+    Language rows are present on every profile but hidden unless this flag is on.
+    """
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        return False
+    try:
+        from shared.tenancy.loader import get_tenant_profile
+
+        profile = get_tenant_profile(tid)
+        if hasattr(profile, "feature_on"):
+            return bool(profile.feature_on("language_menu"))
+        return bool(getattr(getattr(profile, "features", None), "language_menu", False))
+    except Exception:
+        return False
+
+
+def split_menu_buttons(buttons: list) -> tuple[list, list]:
+    """Split profile menu buttons into (lang_* picker rows, content rows).
+
+    Before a language is chosen, the main menu shows ``lang_*`` only.
+    After a choice, it shows content rows (paths + Change Language).
+    """
+    lang_btns: list = []
+    content_btns: list = []
+    for b in buttons or []:
+        bid = str(getattr(b, "id", None) or (b.get("id") if isinstance(b, dict) else "") or "")
+        if bid.startswith(LANG_BUTTON_PREFIX):
+            lang_btns.append(b)
+        else:
+            content_btns.append(b)
+    return lang_btns, content_btns
+
+
+def apply_localized_titles(items: list, lang: str) -> list:
+    """Return MenuItem-like objects / dicts with titles localized when known."""
+    code = lang if lang in SUPPORTED_LANGS else "en"
+    out = []
+    for it in items or []:
+        if hasattr(it, "id"):
+            title = localized_menu_title(it.id, code, getattr(it, "title", "") or "")
+            # MenuItem is typically a simple object — copy via type if possible
+            try:
+                from services.menu_service import MenuItem
+
+                out.append(
+                    MenuItem(
+                        id=it.id,
+                        title=title[:20],
+                        description=(getattr(it, "description", None) or "")[:72],
+                        section=getattr(it, "section", "Options") or "Options",
+                        icon=getattr(it, "icon", "") or "",
+                    )
+                )
+                continue
+            except Exception:
+                pass
+        if isinstance(it, dict):
+            bid = str(it.get("id") or "")
+            row = dict(it)
+            row["title"] = localized_menu_title(bid, code, str(it.get("title") or ""))[:20]
+            out.append(row)
+            continue
+        out.append(it)
+    return out
+
+
+async def translate_text(text: str, lang: str) -> str:
+    """Translate WhatsApp text into ``lang``. English / empty → unchanged."""
+    raw = str(text or "").strip()
+    code = str(lang or "en").strip().lower()
+    if not raw or code == "en" or code not in SUPPORTED_LANGS:
+        return text
+    lang_name = LANG_META[code]["name"]
+    system = (
+        f"You are a precise translator for WhatsApp messages. "
+        f"Translate the user's message into {lang_name}. "
+        "Keep meaning, bullet points (•), and *bold* markers. "
+        "Do not add new facts. Output ONLY the translation."
+    )
+    try:
+        try:
+            from faq.service import _generate_direct_llm_answer
+        except ImportError:
+            from backend.faq.service import _generate_direct_llm_answer
+        translated = await _generate_direct_llm_answer(system, raw, "")
+        out = str(translated or "").strip()
+        return out if out else text
+    except Exception:
+        logger.exception("translate_text failed | lang=%s", code)
+        return text
+
+
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+_BENGALI_RE = re.compile(r"[\u0980-\u09FF]")
+
+
+def query_needs_english_search(text: str, wa_id: str | None = None, tenant_id: str | None = None) -> bool:
+    """True when search should run on an English translation (MiniLM-friendly).
+
+    Trigger on Hindi (Devanagari) or Bengali script in the query. Latin-script
+    English / Hinglish is left as-is to avoid an LLM round-trip on every turn.
+    ``wa_id`` / ``tenant_id`` are accepted for callers but not required.
+    """
+    raw = str(text or "")
+    if not raw.strip():
+        return False
+    return bool(_DEVANAGARI_RE.search(raw) or _BENGALI_RE.search(raw))
+
+
+async def translate_to_english(text: str) -> str:
+    """Translate text into English for embedding/search. Empty / failure → original."""
+    raw = str(text or "").strip()
+    if not raw:
+        return text
+    system = (
+        "You are a precise translator. Translate the user's message into clear English "
+        "for search/retrieval. Keep meaning, place names, and proper nouns. "
+        "Do not add facts. Output ONLY the English translation."
+    )
+    try:
+        try:
+            from faq.service import _generate_direct_llm_answer
+        except ImportError:
+            from backend.faq.service import _generate_direct_llm_answer
+        translated = await _generate_direct_llm_answer(system, raw, "")
+        out = str(translated or "").strip()
+        return out if out else text
+    except Exception:
+        logger.exception("translate_to_english failed")
+        return text
+
+
+async def translate_query_for_search(
+    text: str,
+    *,
+    wa_id: str | None = None,
+    tenant_id: str | None = None,
+) -> str:
+    """Translate HI/BN (or Indic-script) user text to English before FAQ/KB search.
+
+    Leaves English queries unchanged. Embedding model stays all-MiniLM-L6-v2.
+    """
+    raw = str(text or "").strip()
+    if not raw or not query_needs_english_search(raw, wa_id, tenant_id):
+        return text
+    out = await translate_to_english(raw)
+    if out and out.strip() and out.strip() != raw:
+        logger.info(
+            "SEARCH_QUERY_TRANSLATED | wa=%s tenant=%s | from=%r -> to=%r",
+            wa_id, tenant_id, raw[:80], out[:80],
+        )
+    return out
+
+
+async def localize_reply(
+    wa_id: str,
+    text: str,
+    *,
+    tenant_id: str | None = None,
+) -> str:
+    """Rewrite outbound reply into the effective conversation language (default English)."""
+    lang = effective_reply_lang(wa_id, tenant_id)
+    if lang == DEFAULT_LANG:
+        return text
+    return await translate_text(text, lang)
+
+
+def reply_language_instruction(wa_id: str, tenant_id: str | None = None) -> str:
+    """Snippet to append to LLM system prompts so answers stay in the selected language."""
+    lang = effective_reply_lang(wa_id, tenant_id)
+    if lang == DEFAULT_LANG:
+        return ""
+    name = LANG_META[lang]["name"]
+    return (
+        f" CRITICAL: Write the entire reply in {name} only. "
+        f"Do not use English except for proper nouns that have no common {name} form."
+    )
+
+
+async def prompt_language_if_needed(
+    wa_id: str,
+    *,
+    tenant_id: str | None = None,
+) -> Optional[dict[str, Any]]:
+    """If language_menu is on and no language chosen yet, send the language picker.
+
+    Blocks Melas / FAQ until the user picks English, Hindi, or Bengali.
+    """
+    if not tenant_has_language_menu(tenant_id):
+        return None
+    if get_preferred_lang(wa_id, tenant_id):
+        return None
+    try:
+        from bots.customer_b2c.workflows import _send_main_menu
+        await _send_main_menu(wa_id, tenant_id=tenant_id)
+    except Exception:
+        try:
+            from app.services.whatsapp.flows.customer_b2c.workflows import _send_main_menu
+            await _send_main_menu(wa_id, tenant_id=tenant_id)
+        except Exception:
+            try:
+                from services import whatsapp_sender as sender
+            except ImportError:
+                from backend.services import whatsapp_sender as sender
+            await _send_language_menu(wa_id, tenant_id=tenant_id, sender=sender)
+    return {"handled": True, "action": "language_required"}
+
+
+async def handle_language_action(
+    wa_id: str,
+    message: str,
+    *,
+    tenant_id: str | None = None,
+    pressed_id: str = "",
+) -> Optional[dict[str, Any]]:
+    """Handle Change Language + lang_* picker taps only (not free-text)."""
+    pressed = str(pressed_id or "").strip()
+    raw_message = str(message or "").strip()
+    feature_on = tenant_has_language_menu(tenant_id)
+    from_menu = is_language_button_id(pressed) or is_language_button_id(raw_message)
+
+    # Only explicit language / change-language button ids (list row id).
+    choice = None
+    if is_language_button_id(pressed):
+        choice = parse_language_choice(pressed)
+    elif is_language_button_id(raw_message):
+        choice = parse_language_choice(raw_message)
+
+    if choice is None:
+        return None
+    if not feature_on and not from_menu:
+        return None
+
+    try:
+        from services import whatsapp_sender as sender
+    except ImportError:
+        from backend.services import whatsapp_sender as sender
+
+    if choice == "change":
+        clear_preferred_lang(wa_id, tenant_id=tenant_id)
+        # Main menu is language-only when preference is cleared.
+        try:
+            from bots.customer_b2c.workflows import _send_main_menu
+            await _send_main_menu(wa_id, tenant_id=tenant_id)
+        except Exception:
+            try:
+                from app.services.whatsapp.flows.customer_b2c.workflows import _send_main_menu
+                await _send_main_menu(wa_id, tenant_id=tenant_id)
+            except Exception:
+                await _send_language_menu(wa_id, tenant_id=tenant_id, sender=sender)
+        return {"handled": True, "action": "language_change_prompt"}
+
+    set_preferred_lang(wa_id, choice, tenant_id=tenant_id)
+    name = LANG_META[choice]["name"]
+    confirm = ui("language_set", choice, name=name)
+    await sender.send_text_message(wa_id, confirm, tenant_id=tenant_id)
+
+    # Re-show main menu; get_main_menu will now emit content rows.
+    try:
+        from bots.customer_b2c.workflows import _send_main_menu
+        await _send_main_menu(wa_id, tenant_id=tenant_id)
+    except Exception:
+        try:
+            from app.services.whatsapp.flows.customer_b2c.workflows import _send_main_menu
+            await _send_main_menu(wa_id, tenant_id=tenant_id)
+        except Exception:
+            logger.debug("post-language main menu send failed", exc_info=True)
+
+    trigger = pressed or raw_message
+    return {"handled": True, "action": "language_set", "lang": choice, "trigger": trigger}
+
+
+async def _send_language_menu(wa_id: str, *, tenant_id: str | None, sender) -> None:
+    rows = [
+        {"id": f"lang_{code}", "title": LANG_META[code]["title"][:20], "description": ""}
+        for code in SUPPORTED_LANGS
+    ]
+    body = ui("select_language", "en")
+    await sender.send_list_menu(
+        wa_id,
+        "Language",
+        body,
+        "Languages",
+        [{"title": "Languages", "rows": rows}],
+        tenant_id=tenant_id,
+    )

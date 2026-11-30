@@ -1833,6 +1833,38 @@ def _is_unused_location_menu_button(button: Dict[str, Any]) -> bool:
     return bool(_LOCATION_MENU_TITLE_RE.search(title))
 
 
+# Spiritual WhatsApp main menu is language + pilgrimage paths only.
+# Older publishes mixed generic kit rows (FAQs / Callback / Complaint / Human).
+_SPIRITUAL_MAIN_MENU_IDS = frozenset({
+    "lang_en", "lang_hi", "lang_bn", "menu_change_language",
+    "menu_melas", "menu_yatras", "menu_pilgrimages", "menu_temples",
+})
+
+
+def scrub_spiritual_main_menu(layer: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep only language + Melas/Yatras/Pilgrimages/Temples on spiritual home."""
+    if not isinstance(layer, dict):
+        return layer
+    if str(layer.get("vertical") or "") != "spiritual":
+        return layer
+    menu = layer.get("menu")
+    if not isinstance(menu, dict) or not isinstance(menu.get("buttons"), list):
+        return layer
+    before = len(menu["buttons"])
+    kept = []
+    for b in menu["buttons"]:
+        if not isinstance(b, dict):
+            continue
+        bid = str(b.get("id") or "").strip()
+        if bid in _SPIRITUAL_MAIN_MENU_IDS or bid.startswith("lang_"):
+            kept.append(b)
+    menu["buttons"] = kept
+    removed = before - len(kept)
+    if removed:
+        logger.info("SCRUB_SPIRITUAL_MENU | removed=%d stray button(s)", removed)
+    return layer
+
+
 def scrub_foreign_vertical_artifacts(layer: Dict[str, Any], vertical: str | None = None) -> Dict[str, Any]:
     """Drop menu rows / intents that only exist on other vertical kits.
 

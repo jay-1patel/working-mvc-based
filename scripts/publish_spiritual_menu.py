@@ -1,8 +1,9 @@
 """Publish spiritual WhatsApp hierarchical menu from vertical defaults.
 
-Main: Melas · Yatras · Pilgrimages · Temples · Change Language
-Change Language → EN / HI / BN
+Menu 1 (language): English · Hindi · Bengali
+Menu 2 (after pick): Melas · Yatras · Pilgrimages · Temples · Change Language
 Melas → Kumbh / Gangasagar → guide, darshan, arti, stay, travel, …
+(Language-first UX is enforced in get_main_menu / conversation_language.)
 """
 from __future__ import annotations
 
@@ -78,12 +79,18 @@ def main() -> int:
     tenancy_cache.purge(TENANT_ID)
     profile = reload_profile(TENANT_ID)
     print("published version", version)
+    print("language_menu feature:", bool(profile.feature_on("language_menu")))
+    visible = list(profile.menu.visible_buttons(profile.features))
+    lang_ids = [b.id for b in visible if str(b.id).startswith("lang_")]
+    path_ids = [b.id for b in visible if str(b.id).startswith("menu_") and b.id != "menu_change_language"]
+    print("menu1 language rows:", lang_ids)
+    print("menu2 path rows:", path_ids)
     print("main visible:")
-    for b in profile.menu.visible_buttons(profile.features):
+    for b in visible:
         print(f"  {b.sort_order}. {b.id} | {b.title} | opens={b.opens_submenu}")
-    print("melas submenu:", [b.id for b in profile.menu.submenu_buttons("menu_melas", profile.features)])
+    print("menu3 melas:", [b.title for b in profile.menu.submenu_buttons("menu_melas", profile.features)])
     print(
-        "gangasagar topics:",
+        "menu4 gangasagar topics:",
         [b.title for b in profile.menu.submenu_buttons("menu_gangasagar", profile.features)],
     )
     return 0

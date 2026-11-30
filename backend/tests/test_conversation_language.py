@@ -102,5 +102,29 @@ class ConversationLanguageTests(unittest.TestCase):
         asyncio.run(_run())
 
 
+    def test_query_needs_english_search_script(self):
+        self.assertTrue(lang.query_needs_english_search("आरती का समय क्या है"))
+        self.assertTrue(lang.query_needs_english_search("আরতির সময় কখন"))
+        self.assertFalse(lang.query_needs_english_search("What are arti timings"))
+        self.assertFalse(lang.query_needs_english_search("Melas"))
+
+    def test_translate_query_for_search_skips_english(self):
+        async def _run():
+            out = await lang.translate_query_for_search("Temple Darshan timings")
+            self.assertEqual(out, "Temple Darshan timings")
+        import asyncio
+        asyncio.run(_run())
+
+    def test_translate_query_for_search_translates_hindi(self):
+        async def _run():
+            with patch.object(lang, "translate_to_english", return_value="What is the arti time") as tr:
+                out = await lang.translate_query_for_search("आरती का समय क्या है", wa_id="wa-1")
+                self.assertEqual(out, "What is the arti time")
+                tr.assert_awaited()
+        import asyncio
+        asyncio.run(_run())
+
+
+
 if __name__ == "__main__":
     unittest.main()

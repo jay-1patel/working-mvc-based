@@ -1671,6 +1671,7 @@ async def handle_faq_query(payload: dict) -> dict:
         search_query,
         tenant_id or "",
         k=5,
+        wa_id=wa_id,
     )
     if not retrieval_meta.get("evidence"):
         logger.info("No sufficiently relevant tenant evidence for query: %r", message)
@@ -1991,6 +1992,7 @@ async def synthesize_intent_answer(
         profile_answer=raw_content,
         intent_name=intent_name,
         k=8,
+        wa_id=wa_id,
     )
     if not retrieval_meta.get("evidence"):
         return _append_signature(UNKNOWN_ANSWER, resolved_tenant)

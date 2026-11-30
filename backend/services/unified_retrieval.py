@@ -242,9 +242,22 @@ async def build_grounded_context(
     profile_answer: str = "",
     intent_name: str = "",
     k: int = 5,
+    wa_id: str | None = None,
 ) -> Tuple[str, Dict]:
     """Retrieve relevant tenant profile, FAQ, and KB evidence for one answer."""
     import asyncio
+
+    # MiniLM search is English-biased: translate HI/BN queries first.
+    try:
+        try:
+            from services.conversation_language import translate_query_for_search
+        except ImportError:
+            from backend.services.conversation_language import translate_query_for_search
+        query = await translate_query_for_search(
+            query, wa_id=wa_id, tenant_id=tenant_id,
+        )
+    except Exception:
+        logger.debug("search query translation skipped", exc_info=True)
 
     tid = str(tenant_id or "").strip()
     if not tid:

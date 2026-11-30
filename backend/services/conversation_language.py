@@ -299,6 +299,68 @@ async def translate_text(text: str, lang: str) -> str:
         return text
 
 
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+_BENGALI_RE = re.compile(r"[\u0980-\u09FF]")
+
+
+def query_needs_english_search(text: str, wa_id: str | None = None, tenant_id: str | None = None) -> bool:
+    """True when search should run on an English translation (MiniLM-friendly).
+
+    Trigger on Hindi (Devanagari) or Bengali script in the query. Latin-script
+    English / Hinglish is left as-is to avoid an LLM round-trip on every turn.
+    ``wa_id`` / ``tenant_id`` are accepted for callers but not required.
+    """
+    raw = str(text or "")
+    if not raw.strip():
+        return False
+    return bool(_DEVANAGARI_RE.search(raw) or _BENGALI_RE.search(raw))
+
+
+async def translate_to_english(text: str) -> str:
+    """Translate text into English for embedding/search. Empty / failure → original."""
+    raw = str(text or "").strip()
+    if not raw:
+        return text
+    system = (
+        "You are a precise translator. Translate the user's message into clear English "
+        "for search/retrieval. Keep meaning, place names, and proper nouns. "
+        "Do not add facts. Output ONLY the English translation."
+    )
+    try:
+        try:
+            from faq.service import _generate_direct_llm_answer
+        except ImportError:
+            from backend.faq.service import _generate_direct_llm_answer
+        translated = await _generate_direct_llm_answer(system, raw, "")
+        out = str(translated or "").strip()
+        return out if out else text
+    except Exception:
+        logger.exception("translate_to_english failed")
+        return text
+
+
+async def translate_query_for_search(
+    text: str,
+    *,
+    wa_id: str | None = None,
+    tenant_id: str | None = None,
+) -> str:
+    """Translate HI/BN (or Indic-script) user text to English before FAQ/KB search.
+
+    Leaves English queries unchanged. Embedding model stays all-MiniLM-L6-v2.
+    """
+    raw = str(text or "").strip()
+    if not raw or not query_needs_english_search(raw, wa_id, tenant_id):
+        return text
+    out = await translate_to_english(raw)
+    if out and out.strip() and out.strip() != raw:
+        logger.info(
+            "SEARCH_QUERY_TRANSLATED | wa=%s tenant=%s | from=%r -> to=%r",
+            wa_id, tenant_id, raw[:80], out[:80],
+        )
+    return out
+
+
 async def localize_reply(
     wa_id: str,
     text: str,

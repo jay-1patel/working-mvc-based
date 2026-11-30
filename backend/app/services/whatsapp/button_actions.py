@@ -115,7 +115,11 @@ BUTTONS: dict[str, str] = {
     "menu_test_drive": "Test Drive",
     "menu_onroad_price": "On-Road Price",
     "menu_customer_care": "Customer Care",
-    # Spiritual / pilgrimage (PDF events + support; titles <= 20)
+    # Spiritual / pilgrimage (profile menu; titles <= 20)
+    "menu_melas": "Melas",
+    "menu_yatras": "Yatras",
+    "menu_pilgrimages": "Pilgrimages",
+    "menu_temples": "Temples",
     "menu_gangasagar": "Gangasagar Mela",
     "menu_kumbh": "Kumbh Mela",
     "menu_rath_yatra": "Jagannath Rath Yatra",
@@ -613,6 +617,10 @@ def registry_prompt_text(tenant_id: str | None = None) -> str:
 
 
 _SPIRITUAL_MENU_IDS = frozenset({
+    "menu_melas",
+    "menu_yatras",
+    "menu_pilgrimages",
+    "menu_temples",
     "menu_gangasagar",
     "menu_kumbh",
     "menu_rath_yatra",
@@ -681,20 +689,20 @@ def get_contextual_buttons(
 
     picked_ids: list[str] = []
 
-    # 0. Spiritual / pilgrimage (events → places → details)
+    # 0. Spiritual / pilgrimage — follow-ups from published profile menu
     if _is_spiritual_tenant(profile, tid):
-        if any(k in q for k in ("gangasagar", "menu_gangasagar", "kapil muni", "sagar")):
-            picked_ids = ["menu_kumbh", "menu_rath_yatra", "main_menu"]
-        elif any(k in q for k in ("kumbh", "menu_kumbh", "sangam", "prayagraj", "haridwar")):
-            picked_ids = ["menu_gangasagar", "menu_rath_yatra", "main_menu"]
-        elif any(k in q for k in ("rath yatra", "menu_rath_yatra", "jagannath", "puri", "gundicha")):
-            picked_ids = ["menu_gangasagar", "menu_kumbh", "main_menu"]
+        if any(k in q for k in ("mela", "kumbh", "gangasagar", "menu_melas")):
+            picked_ids = ["menu_yatras", "menu_temples", "main_menu"]
+        elif any(k in q for k in ("yatra", "rath", "jagannath", "menu_yatras")):
+            picked_ids = ["menu_melas", "menu_pilgrimages", "main_menu"]
+        elif any(k in q for k in ("pilgrim", "char dham", "sapta", "menu_pilgrimages")):
+            picked_ids = ["menu_temples", "menu_yatras", "main_menu"]
         elif any(k in q for k in (
-            "darshan", "history", "reach", "stay", "prasad", "parking", "contact",
+            "temple", "darshan", "arti", "jyotirling", "gujarat", "menu_temples",
         )):
-            picked_ids = ["menu_gangasagar", "menu_kumbh", "main_menu"]
+            picked_ids = ["menu_melas", "menu_pilgrimages", "main_menu"]
         else:
-            picked_ids = ["menu_gangasagar", "menu_kumbh", "menu_rath_yatra"]
+            picked_ids = ["menu_melas", "menu_yatras", "menu_temples"]
 
     # 1. Healthcare Vertical
     elif vertical == "healthcare":

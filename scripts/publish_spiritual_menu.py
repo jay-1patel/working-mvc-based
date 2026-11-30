@@ -1,9 +1,7 @@
-"""Publish spiritual WhatsApp main menu (3 events → 7 platform services).
+"""Publish spiritual WhatsApp main menu via the standard tenant profile path.
 
-Main: Kumbh Mela, Gangasagar Mela, Jagannath Rath Yatra
-Each event opens:
-  AI Spiritual Guide · Religious Knowledge · Religious Calendar ·
-  Holy Bathing Info · Travel Assistance · Accommodation · Emergency Support
+Same pattern as other tenants: profile ``menu.buttons`` + ``intents`` answers.
+Taps are handled by intent_answers / FAQ — no spiritual-only menu router.
 """
 from __future__ import annotations
 
@@ -31,6 +29,9 @@ from shared.tenancy.loader import reload_profile  # noqa: E402
 TENANT_ID = "spiritual"
 
 REMOVE_DEFAULTS = [
+    {"id": "menu_kumbh", "__remove__": True},
+    {"id": "menu_gangasagar", "__remove__": True},
+    {"id": "menu_rath_yatra", "__remove__": True},
     {"id": "menu_spiritual_guide", "__remove__": True},
     {"id": "menu_emergency", "__remove__": True},
     {"id": "menu_lost_found", "__remove__": True},
@@ -60,34 +61,44 @@ REMOVE_DEFAULTS = [
 
 SPIRITUAL_BUTTONS = [
     {
-        "id": "menu_kumbh",
-        "title": "Kumbh Mela",
-        "description": "Kumbh services & guidance",
-        "section": "Events",
+        "id": "menu_melas",
+        "title": "Melas",
+        "description": "Kumbh · Gangasagar",
+        "section": "Options",
         "icon": "",
         "sort_order": 0,
         "enabled": True,
-        "intent": "kumbh_mela",
+        "intent": "melas",
     },
     {
-        "id": "menu_gangasagar",
-        "title": "Gangasagar Mela",
-        "description": "Gangasagar services & guidance",
-        "section": "Events",
+        "id": "menu_yatras",
+        "title": "Yatras",
+        "description": "Jagannath Rath Yatra",
+        "section": "Options",
         "icon": "",
         "sort_order": 1,
         "enabled": True,
-        "intent": "gangasagar_mela",
+        "intent": "yatras",
     },
     {
-        "id": "menu_rath_yatra",
-        "title": "Jagannath Rath Yatra",
-        "description": "Rath Yatra services & guidance",
-        "section": "Events",
+        "id": "menu_pilgrimages",
+        "title": "Pilgrimages",
+        "description": "Char Dham · Sapta Puri",
+        "section": "Options",
         "icon": "",
         "sort_order": 2,
         "enabled": True,
-        "intent": "rath_yatra",
+        "intent": "pilgrimages",
+    },
+    {
+        "id": "menu_temples",
+        "title": "Temples",
+        "description": "North · South · Gujarat · Jyotirling",
+        "section": "Options",
+        "icon": "",
+        "sort_order": 3,
+        "enabled": True,
+        "intent": "temples",
     },
 ]
 
@@ -117,20 +128,78 @@ def main() -> int:
     )
 
     intent_defs = {
+        "melas": {
+            "examples": ["melas", "mela", "kumbh", "gangasagar"],
+            "keywords": ["mela", "kumbh", "gangasagar"],
+            "answer": (
+                "*Melas*\n\n"
+                "• *Kumbh Mela* — bathing, travel, stay, calendar, emergency\n"
+                "• *Gangasagar Mela* — darshan, arti, bathing, travel, stay\n\n"
+                "Type the mela name and what you need, e.g.\n"
+                "_Gangasagar temple darshan_ or _Kumbh how to reach_."
+            ),
+        },
+        "yatras": {
+            "examples": ["yatras", "yatra", "rath yatra", "jagannath"],
+            "keywords": ["yatra", "rath yatra", "jagannath"],
+            "answer": (
+                "*Yatras*\n\n"
+                "• *Jagannath Rath Yatra* — darshan, arti, travel, stay, calendar\n\n"
+                "Type what you need, e.g. _Rath Yatra temple arti_ or "
+                "_Jagannath travel assistance_."
+            ),
+        },
+        "pilgrimages": {
+            "examples": ["pilgrimages", "pilgrimage", "char dham", "sapta puri"],
+            "keywords": ["pilgrimage", "char dham", "sapta puri", "chardham"],
+            "answer": (
+                "*Pilgrimages*\n\n"
+                "• *Char Dham*\n"
+                "• *Sapta Puri*\n\n"
+                "Type the circuit and topic, e.g. _Char Dham travel_ or "
+                "_Sapta Puri temple darshan_."
+            ),
+        },
+        "temples": {
+            "examples": ["temples", "temple", "jyotirling", "gujarat temples"],
+            "keywords": ["temple", "jyotirling", "gujarat", "north", "south"],
+            "answer": (
+                "*Temples*\n\n"
+                "• North India Temples\n"
+                "• South India Temples\n"
+                "• Best of Gujarat\n"
+                "• 12 Jyotirlingas\n\n"
+                "Type the group and topic, e.g. _Jyotirling darshan_ or "
+                "_Gujarat temple arti timings_."
+            ),
+        },
+        # Keep legacy event intents for FAQ matching / old chats.
         "kumbh_mela": {
             "examples": ["kumbh", "kumbh mela"],
             "keywords": ["kumbh", "sangam"],
-            "answer": "Opening Kumbh Mela services…",
+            "answer": (
+                "*Kumbh Mela*\n\n"
+                "Ask about holy bathing, travel, stay, calendar, guidance, "
+                "or emergency support — e.g. _Kumbh how to reach_."
+            ),
         },
         "gangasagar_mela": {
             "examples": ["gangasagar", "gangasagar mela"],
             "keywords": ["gangasagar", "kapil muni"],
-            "answer": "Opening Gangasagar Mela services…",
+            "answer": (
+                "*Gangasagar Mela*\n\n"
+                "Ask about temple darshan, arti, bathing, travel, stay, "
+                "or emergency — e.g. _Gangasagar temple arti_."
+            ),
         },
         "rath_yatra": {
             "examples": ["rath yatra", "jagannath", "jagannath rath yatra"],
             "keywords": ["rath yatra", "jagannath", "puri"],
-            "answer": "Opening Jagannath Rath Yatra services…",
+            "answer": (
+                "*Jagannath Rath Yatra*\n\n"
+                "Ask about temple darshan, arti, travel, stay, or calendar — "
+                "e.g. _Rath Yatra darshan timings_."
+            ),
         },
     }
     intents = list(base.get("intents") or [])
@@ -162,8 +231,9 @@ def main() -> int:
             "key": "kb_main",
             "header": brand.get("bot_name") or "Aastha",
             "body": (
-                "Namaste. Choose a sacred event:\n"
-                "Kumbh Mela · Gangasagar Mela · Jagannath Rath Yatra"
+                "Namaste. Choose a path:\n"
+                "Melas · Yatras · Pilgrimages · Temples\n\n"
+                "Or type your question directly."
             ),
             "footer": "Or type your question directly",
             "button_text": "Show Options",

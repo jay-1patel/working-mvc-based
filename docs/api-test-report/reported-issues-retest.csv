@@ -1,0 +1,7 @@
+﻿"Issue","Test","Result"
+"Signup returned 502 / could take over another username on the same admins.id","First-time signup with a new username","PASS — HTTP 200, action=created. No 502. Retested on PR #2 commit d40db81."
+"Signup returned 502 / could take over another username on the same admins.id","Re-signup with the same id and the same username","PASS — HTTP 200, action=updated. No 502. Retested on PR #2 commit d40db81."
+"Signup returned 502 / could take over another username on the same admins.id","Re-signup with the same id but a different username","PASS — HTTP 200, body code 400; existing username left unchanged (takeover blocked on PR #2). Retested on PR #2 commit d40db81."
+"menu-privileges/save accepted a wrong password or session_id in the JSON body when headers were valid","POST /api/auth/menu-privileges/save with valid username + session_id headers and a mismatched session_id in the body","PASS — HTTP 200, body code 401 Invalid credentials (fixed on PR #2). Retested on PR #2 commit d40db81."
+"User list ignored flag=0 and still showed disabled users","POST /api/auth/menu-privileges/users as superadmin; compare flag=0 vs missing-flag users","PASS — flag=0 / '0' users are hidden; users with no flag field still appear (fixed on PR #2). Retested on PR #2 commit d40db81."
+"Privileges menu-list API was missing","GET /api/auth/menu-privileges/menus as a logged-in admin","PASS — catalog of 7 menus returned (PR #2 only; this endpoint is not on master). Retested on PR #2 commit d40db81."

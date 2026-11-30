@@ -59,14 +59,12 @@ from shared.tenancy.schemas import is_valid_phone_input
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/tenants", tags=["callbacks"])
 
-
 def _record_audit(**kwargs):
     if use_mongodb():
         record_admin_audit_event(None, **kwargs)
     else:
         with get_db_context() as conn:
             record_admin_audit_event(conn, **kwargs)
-
 
 # ── Pydantic Models ──────────────────────────────────────────────────
 
@@ -85,7 +83,6 @@ class CallbackCreateRequest(BaseModel):
     preferred_time: Optional[str] = Field(default=None, description="Preferred time (HH:MM or HH:MM-HH:MM)")
     additional_info: str = Field(default="", description="Additional information from customer")
     metadata: Optional[Dict[str, Any]] = Field(default=None, description="Additional metadata")
-
 
 class CallbackUpdateRequest(BaseModel):
     """Request model for updating a callback."""
@@ -106,7 +103,6 @@ class CallbackUpdateRequest(BaseModel):
     notes: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
 
-
 class ScheduleCallbackRequest(BaseModel):
     """Request model for scheduling a callback with Google Meet."""
     model_config = ConfigDict(extra="allow")
@@ -118,7 +114,6 @@ class ScheduleCallbackRequest(BaseModel):
     time_slot_id: Optional[str] = Field(default=None, description="Time slot ID")
     send_notifications: bool = Field(default=True, description="Send notifications to all parties")
 
-
 class CancelCallbackRequest(BaseModel):
     """Request model for cancelling a callback."""
     model_config = ConfigDict(extra="allow")
@@ -127,7 +122,6 @@ class CancelCallbackRequest(BaseModel):
     notify_customer: bool = Field(default=True, description="Notify customer about cancellation")
     notify_agent: bool = Field(default=True, description="Notify assigned agent")
     cancellation_notes: Optional[str] = None
-
 
 class CompleteCallbackRequest(BaseModel):
     """Request model for completing a callback."""
@@ -138,13 +132,11 @@ class CompleteCallbackRequest(BaseModel):
     follow_up_required: bool = Field(default=False, description="Follow-up required")
     follow_up_notes: Optional[str] = None
 
-
 class TimeSlotRequest(BaseModel):
     """Request model for getting available time slots."""
     date: str = Field(..., description="Date to get slots for (YYYY-MM-DD)")
     agent_id: Optional[str] = Field(default=None, description="Filter by agent ID")
     duration_minutes: Optional[int] = Field(default=None, description="Slot duration in minutes")
-
 
 class RescheduleCallbackRequest(BaseModel):
     """Request model for rescheduling a callback."""
@@ -155,7 +147,6 @@ class RescheduleCallbackRequest(BaseModel):
     new_date: Optional[str] = Field(default=None, description="New date (YYYY-MM-DD)")
     reason: str = Field(default="", description="Reason for rescheduling")
     notify_participants: bool = Field(default=True, description="Notify all participants")
-
 
 # ── Database Functions ────────────────────────────────────────────────
 
@@ -218,7 +209,6 @@ def _save_callback_to_db(conn, callback_request: CallbackRequest) -> bool:
         logger.error(f"Failed to save callback to DB: {e}")
         return False
 
-
 def _get_callback_from_db(conn, callback_id: str) -> Optional[CallbackRequest]:
     """Retrieve callback request from database."""
     if use_mongodb():
@@ -239,7 +229,6 @@ def _get_callback_from_db(conn, callback_id: str) -> Optional[CallbackRequest]:
     except Exception as e:
         logger.error(f"Failed to get callback from DB: {e}")
         return None
-
 
 def _list_callbacks_from_db(
     conn, 
@@ -284,7 +273,6 @@ def _list_callbacks_from_db(
     except Exception as e:
         logger.error(f"Failed to list callbacks from DB: {e}")
         return []
-
 
 def _init_callback_tables(conn):
     """Initialize callback-related database tables."""
@@ -353,7 +341,6 @@ def _init_callback_tables(conn):
         logger.error(f"Failed to initialize callback tables: {e}")
         return False
 
-
 # ── Background Tasks ──────────────────────────────────────────────────
 
 async def _send_callback_confirmation_background(
@@ -391,7 +378,6 @@ async def _send_callback_confirmation_background(
     except Exception as e:
         logger.error(f"Failed to send confirmation notifications: {e}")
 
-
 async def _send_cancellation_notifications_background(
     callback_request: CallbackRequest,
     reason: str,
@@ -419,7 +405,6 @@ async def _send_cancellation_notifications_background(
         logger.info(f"Cancellation notifications sent for callback {callback_request.id}")
     except Exception as e:
         logger.error(f"Failed to send cancellation notifications: {e}")
-
 
 async def _send_reminder_notifications_background(
     callback_request: CallbackRequest
@@ -452,7 +437,6 @@ async def _send_reminder_notifications_background(
         logger.info(f"Reminder notifications sent for callback {callback_request.id}")
     except Exception as e:
         logger.error(f"Failed to send reminder notifications: {e}")
-
 
 # ── Routes ───────────────────────────────────────────────────────────
 
@@ -572,7 +556,6 @@ async def create_callback(
         "message": "Callback request received successfully"
     }
 
-
 class CallbackListRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -583,46 +566,6 @@ class CallbackListRequest(BaseModel):
     date_to: Optional[str] = None
     limit: int = 100
     offset: int = 0
-
-
-@router.get("/{tenant_id}/callbacks")
-async def list_callbacks(
-    tenant_id: str,
-    status: Optional[str] = None,
-    wa_id: Optional[str] = None,
-    agent_id: Optional[str] = None,
-    date_from: Optional[str] = None,
-    date_to: Optional[str] = None,
-    limit: int = 100,
-    offset: int = 0,
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    """List all callback requests for a tenant with filters."""
-    if not use_mongodb():
-        with get_db_context() as conn:
-            ensure_callback_tables(conn)
-    callbacks = callback_service.list_callbacks(
-        tenant_id,
-        status=status,
-        wa_id=wa_id,
-        date_from=date_from,
-        date_to=date_to,
-        limit=limit,
-        offset=offset,
-    )
-    if agent_id:
-        callbacks = [cb for cb in callbacks if cb.assigned_agent_id == agent_id]
-    callbacks.sort(key=lambda cb: cb.created_at, reverse=True)
-    
-    return {
-        "ok": True,
-        "tenant_id": tenant_id,
-        "callbacks": [cb.to_dict() for cb in callbacks],
-        "total_count": len(callbacks),
-        "limit": limit,
-        "offset": offset
-    }
-
 
 @router.post("/{tenant_id}/callbacks/list")
 async def list_callbacks_post(
@@ -643,8 +586,7 @@ async def list_callbacks_post(
         current_admin=current_admin,
     )
 
-
-@router.get("/{tenant_id}/callbacks/{callback_id}")
+@router.post('/{tenant_id}/callbacks/{callback_id}')
 async def get_callback(
     tenant_id: str,
     callback_id: str,
@@ -668,8 +610,7 @@ async def get_callback(
         "callback": callback_request.to_dict()
     }
 
-
-@router.put("/{tenant_id}/callbacks/{callback_id}")
+@router.post('/{tenant_id}/callbacks/{callback_id}/update')
 async def update_callback(
     tenant_id: str,
     callback_id: str,
@@ -741,7 +682,6 @@ async def update_callback(
         "status": callback_request.status,
         "message": "Callback updated successfully"
     }
-
 
 @router.post("/{tenant_id}/callbacks/{callback_id}/schedule")
 async def schedule_callback(
@@ -861,7 +801,6 @@ async def schedule_callback(
         "message": "Callback scheduled successfully with Google Meet"
     }
 
-
 @router.post("/{tenant_id}/callbacks/{callback_id}/cancel")
 async def cancel_callback(
     tenant_id: str,
@@ -927,7 +866,6 @@ async def cancel_callback(
         "message": "Callback cancelled successfully"
     }
 
-
 @router.post("/{tenant_id}/callbacks/{callback_id}/complete")
 async def complete_callback(
     tenant_id: str,
@@ -992,8 +930,7 @@ async def complete_callback(
         }
     }
 
-
-@router.get("/{tenant_id}/callbacks/{callback_id}/summary")
+@router.post('/{tenant_id}/callbacks/{callback_id}/summary')
 async def get_callback_summary(
     tenant_id: str,
     callback_id: str,
@@ -1026,8 +963,7 @@ async def get_callback_summary(
         "summary": summary
     }
 
-
-@router.get("/{tenant_id}/callbacks/time-slots")
+@router.post('/{tenant_id}/callbacks/time-slots')
 async def get_time_slots(
     tenant_id: str,
     date: str,
@@ -1078,7 +1014,6 @@ async def get_time_slots(
         "time_slots": time_slots,
         "total_available": len(time_slots)
     }
-
 
 @router.post("/{tenant_id}/callbacks/{callback_id}/reschedule")
 async def reschedule_callback(
@@ -1183,8 +1118,7 @@ async def reschedule_callback(
         "message": "Callback rescheduled successfully"
     }
 
-
-@router.get("/{tenant_id}/callbacks/upcoming")
+@router.post('/{tenant_id}/callbacks/upcoming')
 async def list_upcoming_callbacks(
     tenant_id: str,
     days_ahead: int = 7,
@@ -1217,7 +1151,6 @@ async def list_upcoming_callbacks(
         "days_ahead": days_ahead
     }
 
-
 @router.post("/{tenant_id}/callbacks/meet-test")
 async def test_google_meet(
     tenant_id: str,
@@ -1246,7 +1179,6 @@ async def test_google_meet(
         "meet_link": test_event.get("meet_link"),
         "message": "Google Meet integration is working correctly"
     }
-
 
 # ── Agent Availability Management ──────────────────────────────────────
 
@@ -1305,34 +1237,9 @@ async def save_agent_availability(
         "message": "Agent availability saved successfully"
     }
 
-
-@router.get("/{tenant_id}/agents/{agent_id}/availability")
-async def get_agent_availability(
-    tenant_id: str,
-    agent_id: str,
-    date: str,
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    """Get agent availability for a specific date."""
-    try:
-        from dateutil.parser import parse
-        parse(date)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format")
-    
-    availability = list_agent_availability(tenant_id, agent_id, date)
-    
-    return {
-        "ok": True,
-        "agent_id": agent_id,
-        "date": date,
-        "availability": availability
-    }
-
-
 # ── Statistics and Analytics ────────────────────────────────────────────
 
-@router.get("/{tenant_id}/callbacks/stats")
+@router.post('/{tenant_id}/callbacks/stats')
 async def get_callback_stats(
     tenant_id: str,
     days: int = 30,

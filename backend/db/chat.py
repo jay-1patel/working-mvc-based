@@ -34,6 +34,43 @@ def _parse_history_ts(value):
         return None
 
 
+def _greeting_menu_response(wa_id: str, tenant_id: Optional[str] = None) -> str:
+    """Best-effort WhatsApp menu copy for greeting rows with an empty response."""
+    try:
+        from services.menu_service import get_greeting_menu
+    except ImportError:
+        try:
+            from backend.services.menu_service import get_greeting_menu
+        except ImportError:
+            return ""
+    try:
+        menu = get_greeting_menu(wa_id or "", tenant_id=tenant_id)
+    except Exception as exc:
+        logger.warning("greeting menu lookup failed for chat_history: %s", exc)
+        return ""
+    if not isinstance(menu, dict):
+        return ""
+    try:
+        from routing.message import _menu_as_stored_text
+        stored = _menu_as_stored_text(menu)
+        if stored:
+            return stored
+    except Exception:
+        pass
+    try:
+        from routing.whatsapp import menu_as_stored_text
+        stored = menu_as_stored_text(menu)
+        if stored:
+            return stored
+    except Exception:
+        pass
+    body = (menu.get("body") or menu.get("text") or "").strip()
+    header = (menu.get("header") or "").strip()
+    if header and body:
+        return f"*{header}*\n\n{body}"
+    return body or header
+
+
 def save_chat(wa_id, sender_name, message, response, route="faq", tenant_id=None):
     tid = tenant_id or _current_tenant.get() or _resolve_tenant()
     if use_mongodb():
@@ -42,6 +79,19 @@ def save_chat(wa_id, sender_name, message, response, route="faq", tenant_id=None
     else:
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     stored_message = f"[{route}] {message}"
+    # Never persist an empty greeting response — fill from the live menu the
+    # user was shown (hi / good morning / etc.).
+    if (
+        str(route or "").strip().lower() in ("greeting", "menu")
+        and not str(response or "").strip()
+    ):
+        filled = _greeting_menu_response(wa_id, tid)
+        if filled:
+            response = filled
+            logger.info(
+                "CHAT_HISTORY_GREETING_FILLED | wa=%s | tenant=%s | len=%s",
+                wa_id, tid, len(filled),
+            )
     if use_mongodb():
         from .mongo import Repository
         Repository("chat_history").insert({

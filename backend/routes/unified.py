@@ -117,7 +117,7 @@ async def process_chat_message(request: ChatMessage) -> ChatResponse:
 
 # ── Customer Context Endpoint ────────────────────────────────────────────────
 
-@router.get("/context/{wa_id}", response_model=CustomerContext)
+@router.post('/context/{wa_id}', response_model=CustomerContext)
 async def get_customer_context(
     wa_id: str,
     include_history: bool = Query(True, description="Include detailed chat history"),
@@ -155,7 +155,7 @@ async def get_customer_context(
 
 # ── Analytics Endpoints ───────────────────────────────────────────────────────
 
-@router.get("/analytics", response_model=AnalyticsResponse)
+@router.post('/analytics', response_model=AnalyticsResponse)
 async def get_analytics(
     time_range: int = Query(30, description="Time range in days", ge=1, le=365),
     wa_id: Optional[str] = Query(None, description="Filter by specific user")
@@ -187,7 +187,7 @@ async def get_analytics(
         logger.error(f"Error getting analytics: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/analytics/per-bot")
+@router.post('/analytics/per-bot')
 async def get_per_bot_analytics(
     time_range: int = Query(30, description="Time range in days", ge=1, le=365)
 ) -> Dict[str, Any]:
@@ -219,7 +219,7 @@ async def get_per_bot_analytics(
 
 # ── Bot Management Endpoints ─────────────────────────────────────────────────
 
-@router.get("/bots", response_model=List[BotCapability])
+@router.post('/bots', response_model=List[BotCapability])
 async def list_bots() -> List[BotCapability]:
     """
     Get list of all available bots and their capabilities
@@ -248,7 +248,7 @@ async def list_bots() -> List[BotCapability]:
         logger.error(f"Error listing bots: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/bots/{bot_type}")
+@router.post('/bots/{bot_type}')
 async def get_bot_info(bot_type: BotType) -> Dict[str, Any]:
     """Get detailed information about a specific bot"""
     try:
@@ -308,7 +308,7 @@ async def simulate_routing(request: ChatMessage) -> Dict[str, Any]:
 
 # ── Health Check Endpoint ─────────────────────────────────────────────────────
 
-@router.get("/health")
+@router.post('/health')
 async def health_check() -> Dict[str, Any]:
     """Health check for unified API and all bots"""
     try:
@@ -370,7 +370,7 @@ async def get_batch_context(wa_ids: List[str]) -> Dict[str, Any]:
 
 # ── Export Endpoints ─────────────────────────────────────────────────────────
 
-@router.get("/export/chat-history")
+@router.post('/export/chat-history')
 async def export_chat_history(
     wa_id: str,
     bot_type: Optional[BotType] = None,

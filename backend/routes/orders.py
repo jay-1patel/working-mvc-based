@@ -27,7 +27,6 @@ from shared.tenancy.gating import is_enabled
 logger = logging.getLogger("orders")
 router = APIRouter(prefix="/api/orders")
 
-
 def _require_orders(current_admin: dict):
     if current_admin.get("role") == "super_admin":
         return current_admin
@@ -51,7 +50,6 @@ ALLOWED_STATUSES = {
 }
 ALLOWED_PAYMENT_STATUSES = {"pending", "paid", "failed", "refunded", "cod"}
 
-
 class OrderUpdate(BaseModel):
     status: Optional[str] = None
     payment_status: Optional[str] = None
@@ -62,8 +60,7 @@ class OrderUpdate(BaseModel):
     total_amount: Optional[float] = None
     notes: Optional[str] = None
 
-
-@router.get("")
+@router.post('')
 def list_orders(
     status: Optional[str] = Query(None),
     order_type: Optional[str] = Query(None),
@@ -81,14 +78,12 @@ def list_orders(
         limit=limit,
     )
 
-
-@router.get("/stats")
+@router.post('/stats')
 def order_stats_route(current_admin: dict = Depends(require_permission("view_orders"))):
     _require_orders(current_admin)
     return order_stats()
 
-
-@router.get("/{order_id}")
+@router.post('/{order_id}')
 def get_order(
     order_id: str,
     current_admin: dict = Depends(require_permission("view_orders")),
@@ -99,8 +94,7 @@ def get_order(
         raise HTTPException(status_code=404, detail="Order not found")
     return {"order": row}
 
-
-@router.put("/{order_id}")
+@router.post('/{order_id}/update')
 def update_order(
     order_id: str,
     body: OrderUpdate,
@@ -141,8 +135,7 @@ def update_order(
     logger.info("ORDER_UPDATED | %s | %s | by %s", order_id, payload, current_admin.get("username"))
     return {"status": "ok", "order_id": order_id, "updated": payload}
 
-
-@router.delete("/{order_id}")
+@router.post('/{order_id}/delete')
 def delete_order(
     order_id: str,
     current_admin: dict = Depends(require_permission("manage_orders")),

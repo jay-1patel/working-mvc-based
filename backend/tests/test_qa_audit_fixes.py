@@ -121,32 +121,32 @@ class QaAuditFixTests(unittest.TestCase):
         return {"user_id": str(creds["user_id"]), "session_id": creds["session_id"]}
 
     def test_legacy_chat_history_is_tenant_scoped_and_requires_auth(self):
-        open_call = self.client.get("/api/chat/history/919111")
+        open_call = self.client.post("/api/chat/history/919111")
         self.assertEqual(open_call.status_code, 401)
 
-        beta = self.client.get("/api/chat/history/919111", headers=self._auth("admin-beta"))
+        beta = self.client.post("/api/chat/history/919111", headers=self._auth("admin-beta"))
         self.assertEqual(beta.status_code, 200)
         texts = [m["text"] for m in beta.json()["messages"]]
         self.assertIn("SECRET_BETA", texts)
         self.assertNotIn("SECRET_ACME", texts)
 
-        acme = self.client.get("/api/chat/history/919111", headers=self._auth("admin-acme"))
+        acme = self.client.post("/api/chat/history/919111", headers=self._auth("admin-acme"))
         texts = [m["text"] for m in acme.json()["messages"]]
         self.assertIn("SECRET_ACME", texts)
         self.assertNotIn("SECRET_BETA", texts)
 
-        admin_global = self.client.get("/api/admin/chat-history", headers=self._auth("admin-beta"))
+        admin_global = self.client.post("/api/admin/chat-history", headers=self._auth("admin-beta"))
         blob = str(admin_global.json())
         self.assertIn("SECRET_BETA", blob)
         self.assertNotIn("SECRET_ACME", blob)
 
-        legacy = self.client.get("/chat-history", headers=self._auth("admin-acme"))
+        legacy = self.client.post("/chat-history", headers=self._auth("admin-acme"))
         self.assertEqual(legacy.status_code, 200)
         self.assertNotIn("SECRET_BETA", str(legacy.json()))
-        self.assertEqual(self.client.get("/chat-history").status_code, 401)
+        self.assertEqual(self.client.post("/chat-history").status_code, 401)
 
     def test_tenant_directory_and_active_test_switch(self):
-        listed = self.client.get("/api/admin/tenants", headers=self._auth("admin-acme"))
+        listed = self.client.post("/api/admin/tenants", headers=self._auth("admin-acme"))
         self.assertEqual(listed.status_code, 200)
         ids = [row["id"] for row in listed.json()["tenants"]]
         self.assertEqual(ids, ["acme"])
@@ -168,8 +168,8 @@ class QaAuditFixTests(unittest.TestCase):
         self.assertEqual(allowed.json()["active_test_tenant"], "beta")
 
     def test_public_leaks_are_closed(self):
-        self.assertEqual(self.client.get("/api/admin/analytics/top-questions").status_code, 401)
-        self.assertEqual(self.client.get("/api/admin/logs").status_code, 401)
+        self.assertEqual(self.client.post("/api/admin/analytics/top-questions").status_code, 401)
+        self.assertEqual(self.client.post("/api/admin/logs").status_code, 401)
         self.assertEqual(self.client.get("/webhook/logs").status_code, 401)
         self.assertEqual(self.client.delete("/webhook/logs").status_code, 401)
         self.assertEqual(self.client.get("/webhook/health").status_code, 401)
@@ -177,7 +177,7 @@ class QaAuditFixTests(unittest.TestCase):
             self.client.post("/api/tenants/acme/google-connect/disconnect").status_code,
             401,
         )
-        campaigns = self.client.get("/api/admin/tenants/acme/campaigns")
+        campaigns = self.client.post("/api/admin/tenants/acme/campaigns")
         self.assertNotEqual(campaigns.status_code, 200)
         self.assertIn(campaigns.status_code, (401, 403))
         self.assertEqual(self.client.post("/faq/admin/rebuild").status_code, 404)
@@ -188,7 +188,7 @@ class QaAuditFixTests(unittest.TestCase):
         self.assertIn("current_admin", inspect.signature(rebuild).parameters)
 
     def test_analytics_do_not_cross_tenants(self):
-        beta = self.client.get("/api/admin/analytics/top-questions", headers=self._auth("admin-beta"))
+        beta = self.client.post("/api/admin/analytics/top-questions", headers=self._auth("admin-beta"))
         self.assertEqual(beta.status_code, 200)
         queries = [q["query"] for q in beta.json()["questions"]]
         self.assertIn("SECRET_BETA", queries)

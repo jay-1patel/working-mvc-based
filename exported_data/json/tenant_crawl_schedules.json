@@ -1,0 +1,38 @@
+[
+  {
+    "_id": {
+      "$oid": "6afa947e989e653631b707bf"
+    },
+    "tenant_id": "sched-t2",
+    "url": "https://example.com",
+    "interval_hours": 168,
+    "max_pages": null,
+    "auto_publish": 0,
+    "is_enabled": 0,
+    "updated_at": {
+      "$date": "2026-11-16T05:32:53Z"
+    },
+    "created_at": {
+      "$date": "2026-11-16T05:28:30.896Z"
+    },
+    "id": 1
+  },
+  {
+    "_id": {
+      "$oid": "6afa947f989e653631b707c0"
+    },
+    "tenant_id": "sched-t",
+    "url": "https://example.com",
+    "interval_hours": 168,
+    "max_pages": null,
+    "auto_publish": 0,
+    "is_enabled": 0,
+    "updated_at": {
+      "$date": "2026-11-16T05:32:53Z"
+    },
+    "created_at": {
+      "$date": "2026-11-16T05:28:31.180Z"
+    },
+    "id": 2
+  }
+]

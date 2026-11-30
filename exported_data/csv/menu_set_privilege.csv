@@ -1,0 +1,12 @@
+﻿_id,id,user_id,privileges_id,privileges_name,createdOn,updatedOn,flag
+"{""$oid"": ""6b07ff88aab0c0a20defdae8""}",5247641d-a0b6-46ea-b592-33c3c6d976ab,3042,1,graphic,26-11-2026 15:14,26-11-2026 15:55,1
+"{""$oid"": ""6b07ff88aab0c0a20defdae9""}",4d7b06c2-ecbf-4a5e-87ad-633307efe9ed,3042,2,chats,26-11-2026 15:14,26-11-2026 15:55,1
+"{""$oid"": ""6b07ff88aab0c0a20defdaea""}",d883f31a-bb77-40ea-80d8-b5d0acae637b,3042,3,profile,26-11-2026 15:14,26-11-2026 16:25,1
+"{""$oid"": ""6b07ff88aab0c0a20defdaeb""}",12494728-8680-4917-bc62-0153412fc884,3042,4,customer,26-11-2026 15:14,26-11-2026 15:55,1
+"{""$oid"": ""6b07ff88aab0c0a20defdaec""}",cab0e944-e35a-474c-93a8-5e294e602007,3042,5,website_crawler,26-11-2026 15:14,26-11-2026 15:55,1
+"{""$oid"": ""6b07ff88aab0c0a20defdaed""}",51b0e283-bcd0-4097-9e93-9788e6962ea9,3042,6,setup_chatbot,26-11-2026 15:14,26-11-2026 15:55,1
+"{""$oid"": ""6b07ff88aab0c0a20defdaee""}",cda662fb-ae87-45e5-8ba2-3b8352e6e936,3042,7,menu,26-11-2026 15:14,26-11-2026 15:55,1
+"{""$oid"": ""6b08039faab0c0a20defdaf1""}",68666ad1-e7ab-4152-b421-a6dd1fb78a87,3518,1,graphic,26-11-2026 15:32,28-11-2026 11:05,1
+"{""$oid"": ""6b08039faab0c0a20defdaf2""}",e22b2d62-280a-43a9-a3e0-2ddcd7f89d67,3518,2,chats,26-11-2026 15:32,28-11-2026 11:05,1
+"{""$oid"": ""6b08039faab0c0a20defdaf3""}",a0f9ff34-5594-4155-b16f-63daecbc3c56,3518,4,customer,26-11-2026 15:32,26-11-2026 16:39,0
+"{""$oid"": ""6b09710c999ad3abcf3bc0ff""}",54a4e5c5-3e63-4e5b-9223-824cdd0ffa4b,3518,6,setup_chatbot,27-11-2026 17:31,28-11-2026 09:55,0

@@ -17,35 +17,13 @@ from routes.auth import get_current_admin, scoped_tenant_id
 
 router = APIRouter()
 
-
-@router.get("/")
-async def root(
-    request: Request,
-    hub_mode: str = Query(None, alias="hub.mode"),
-    hub_verify_token: str = Query(None, alias="hub.verify_token"),
-    hub_challenge: str = Query(None, alias="hub.challenge"),
-):
-    # Meta / Hookdeck sometimes verify against the base URL instead of /webhook.
-    if hub_mode or hub_verify_token or hub_challenge:
-        from backend.app.services.whatsapp.webhook import verify_webhook
-        return await verify_webhook(
-            hub_mode=hub_mode,
-            hub_verify_token=hub_verify_token,
-            hub_challenge=hub_challenge,
-        )
-    return {
-        "status": "Unified Bot Service running",
-    }
-
-
 @router.post("/")
 async def root_webhook(request: Request, background_tasks: BackgroundTasks):
     """Alias for POST /webhook — Hookdeck destinations often point at the base URL."""
     from backend.app.services.whatsapp.webhook import receive_webhook
     return await receive_webhook(request, background_tasks)
 
-
-@router.get("/chat-history")
+@router.post('/chat-history')
 def legacy_chat_history(current_admin: dict = Depends(get_current_admin)):
     """Legacy compatibility route used by old admin panel."""
     from db.core import use_mongodb
@@ -76,13 +54,11 @@ def legacy_chat_history(current_admin: dict = Depends(get_current_admin)):
     finally:
         conn.close()
 
-
 @router.post("/classify")
 async def classify(request: Request):
     body = await request.json()
     text = body.get("message", "")
     return {"message": text, "type": classify_query(text)}
-
 
 @router.post("/forward")
 async def forward(request: Request, current_admin: dict = Depends(get_current_admin)):
@@ -102,7 +78,6 @@ async def forward(request: Request, current_admin: dict = Depends(get_current_ad
         qtype, text, wa_id=body.get("wa_id"), tenant_id=tenant_id,
     )
     return {"type": qtype, "answer": answer}
-
 
 def build_admin_router(admin_build_dir: str) -> APIRouter:
     """Router serving the built admin UI from ``admin_build_dir``."""

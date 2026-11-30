@@ -38,7 +38,8 @@ async def search_faq_index(query: str, k: int = 20, tenant_id: Optional[str] = N
     if not faq_index.is_built:
         logger.warning("FAQ index not built, attempting build")
         try:
-            faq_index.build()
+            # Do not block WhatsApp/API traffic on a long background rebuild.
+            faq_index.build(block=False)
         except Exception as e:
             logger.error(f"FAQ index build failed: {e}")
             return RetrievalResult(source="faq", chunks=[], best_score=0.0)

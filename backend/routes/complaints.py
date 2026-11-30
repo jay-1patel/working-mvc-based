@@ -24,19 +24,16 @@ router = APIRouter(prefix="/api/complaints")
 
 ALLOWED_STATUSES = {"open", "in_progress", "awaiting_info", "resolved", "closed"}
 
-
 class ComplaintUpdate(BaseModel):
     status: Optional[str] = None
     assigned_to: Optional[str] = None
     priority: Optional[str] = None
 
-
 class ComplaintReply(BaseModel):
     message: str
     status: Optional[str] = None
 
-
-@router.get("")
+@router.post('')
 def list_complaints(
     status: Optional[str] = Query(None),
     wa_id: Optional[str] = Query(None),
@@ -45,8 +42,7 @@ def list_complaints(
 ):
     return list_admin_complaints(status=status, wa_id=wa_id, limit=limit)
 
-
-@router.get("/{ticket_id}")
+@router.post('/{ticket_id}')
 def get_complaint_route(
     ticket_id: str,
     current_admin: dict = Depends(require_permission("view_complaints")),
@@ -56,8 +52,7 @@ def get_complaint_route(
         raise HTTPException(status_code=404, detail="Complaint not found")
     return {"complaint": row}
 
-
-@router.put("/{ticket_id}")
+@router.post('/{ticket_id}/update')
 def update_complaint(
     ticket_id: str,
     body: ComplaintUpdate,
@@ -102,7 +97,6 @@ def update_complaint(
 
     return {"status": "ok", "ticket_id": ticket_id, "updated": {k: v for k, v in body.dict().items() if v is not None}}
 
-
 @router.post("/{ticket_id}/resolve")
 def resolve_complaint(
     ticket_id: str,
@@ -130,7 +124,6 @@ def resolve_complaint(
         with get_db_context() as conn:
             record_admin_audit_event(conn, **audit)
     return {"status": "ok", "ticket_id": ticket_id, "resolved": True}
-
 
 @router.post("/{ticket_id}/reply")
 def reply_complaint(
@@ -161,7 +154,7 @@ def reply_complaint(
         raise HTTPException(status_code=502, detail="WhatsApp message could not be sent")
 
     try:
-        save_chat(wa_id, current_admin.get("username", "agent"), message, response="[sent via complaint]", route="complaint")
+        save_chat(wa_id, current_admin.get("username", "agent"), message, response=message, route="complaint")
     except Exception as e:
         logger.warning("reply_complaint: could not save chat history: %s", e)
 
@@ -181,8 +174,7 @@ def reply_complaint(
     )
     return {"status": "ok", "ticket_id": ticket_id, "wa_id": wa_id, "sent": sent, "new_status": body.status}
 
-
-@router.delete("/{ticket_id}")
+@router.post('/{ticket_id}/delete')
 def delete_complaint(
     ticket_id: str,
     current_admin: dict = Depends(require_permission("manage_complaints")),

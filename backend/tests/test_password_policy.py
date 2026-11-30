@@ -101,8 +101,7 @@ class SessionCredentialTests(unittest.TestCase):
             json={"username": "helper", "session_id": session_id},
         )
         self.assertEqual(login.status_code, 200, login.text)
-        me = self.client.get(
-            "/api/auth/me",
+        me = self.client.post("/api/auth/me",
             headers={"user_id": str(user_id), "session_id": session_id},
         )
         self.assertEqual(me.status_code, 200, me.text)

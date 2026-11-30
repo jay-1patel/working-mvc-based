@@ -1,0 +1,134 @@
+[
+  {
+    "_id": {
+      "$oid": "6b07ff88aab0c0a20defdae8"
+    },
+    "id": "5247641d-a0b6-46ea-b592-33c3c6d976ab",
+    "user_id": 3042,
+    "privileges_id": 1,
+    "privileges_name": "graphic",
+    "createdOn": "26-11-2026 15:14",
+    "updatedOn": "26-11-2026 15:55",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b07ff88aab0c0a20defdae9"
+    },
+    "id": "4d7b06c2-ecbf-4a5e-87ad-633307efe9ed",
+    "user_id": 3042,
+    "privileges_id": 2,
+    "privileges_name": "chats",
+    "createdOn": "26-11-2026 15:14",
+    "updatedOn": "26-11-2026 15:55",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b07ff88aab0c0a20defdaea"
+    },
+    "id": "d883f31a-bb77-40ea-80d8-b5d0acae637b",
+    "user_id": 3042,
+    "privileges_id": 3,
+    "privileges_name": "profile",
+    "createdOn": "26-11-2026 15:14",
+    "updatedOn": "26-11-2026 16:25",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b07ff88aab0c0a20defdaeb"
+    },
+    "id": "12494728-8680-4917-bc62-0153412fc884",
+    "user_id": 3042,
+    "privileges_id": 4,
+    "privileges_name": "customer",
+    "createdOn": "26-11-2026 15:14",
+    "updatedOn": "26-11-2026 15:55",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b07ff88aab0c0a20defdaec"
+    },
+    "id": "cab0e944-e35a-474c-93a8-5e294e602007",
+    "user_id": 3042,
+    "privileges_id": 5,
+    "privileges_name": "website_crawler",
+    "createdOn": "26-11-2026 15:14",
+    "updatedOn": "26-11-2026 15:55",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b07ff88aab0c0a20defdaed"
+    },
+    "id": "51b0e283-bcd0-4097-9e93-9788e6962ea9",
+    "user_id": 3042,
+    "privileges_id": 6,
+    "privileges_name": "setup_chatbot",
+    "createdOn": "26-11-2026 15:14",
+    "updatedOn": "26-11-2026 15:55",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b07ff88aab0c0a20defdaee"
+    },
+    "id": "cda662fb-ae87-45e5-8ba2-3b8352e6e936",
+    "user_id": 3042,
+    "privileges_id": 7,
+    "privileges_name": "menu",
+    "createdOn": "26-11-2026 15:14",
+    "updatedOn": "26-11-2026 15:55",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b08039faab0c0a20defdaf1"
+    },
+    "id": "68666ad1-e7ab-4152-b421-a6dd1fb78a87",
+    "user_id": 3518,
+    "privileges_id": 1,
+    "privileges_name": "graphic",
+    "createdOn": "26-11-2026 15:32",
+    "updatedOn": "28-11-2026 11:05",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b08039faab0c0a20defdaf2"
+    },
+    "id": "e22b2d62-280a-43a9-a3e0-2ddcd7f89d67",
+    "user_id": 3518,
+    "privileges_id": 2,
+    "privileges_name": "chats",
+    "createdOn": "26-11-2026 15:32",
+    "updatedOn": "28-11-2026 11:05",
+    "flag": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b08039faab0c0a20defdaf3"
+    },
+    "id": "a0f9ff34-5594-4155-b16f-63daecbc3c56",
+    "user_id": 3518,
+    "privileges_id": 4,
+    "privileges_name": "customer",
+    "createdOn": "26-11-2026 15:32",
+    "updatedOn": "26-11-2026 16:39",
+    "flag": 0
+  },
+  {
+    "_id": {
+      "$oid": "6b09710c999ad3abcf3bc0ff"
+    },
+    "id": "54a4e5c5-3e63-4e5b-9223-824cdd0ffa4b",
+    "user_id": 3518,
+    "privileges_id": 6,
+    "privileges_name": "setup_chatbot",
+    "createdOn": "27-11-2026 17:31",
+    "updatedOn": "28-11-2026 09:55",
+    "flag": 0
+  }
+]

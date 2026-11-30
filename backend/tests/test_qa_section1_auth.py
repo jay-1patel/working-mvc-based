@@ -81,14 +81,13 @@ class Section1AuthLive(unittest.TestCase):
         self.assertNotEqual(r2.status_code, 200)
 
     def test_tampered_jwt_rejected(self):
-        r = self.client.get(
-            "/api/auth/me",
+        r = self.client.post("/api/auth/me",
             headers={"Authorization": "Bearer stale-token"},
         )
         self.assertEqual(r.status_code, 401)
 
     def test_missing_auth_on_admin_route(self):
-        r = self.client.get("/api/auth/admins")
+        r = self.client.post("/api/auth/admins")
         self.assertEqual(r.status_code, 401)
 
     def test_rate_limit_rapid_login(self):

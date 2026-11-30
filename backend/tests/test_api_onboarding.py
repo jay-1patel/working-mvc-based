@@ -91,10 +91,10 @@ class ApiOnboardingTests(unittest.TestCase):
         self.assertEqual(created.json()["request"]["tenant_id"], "tenant-a")
         self.assertEqual(created.json()["request"]["status"], "pending")
 
-        mine = self.client.get("/api/integration-requests")
+        mine = self.client.post("/api/integration-requests")
         self.assertEqual(len(mine.json()["requests"]), 1)
         self.current_admin = self._admin("tenant-b")
-        self.assertEqual(self.client.get("/api/integration-requests").json()["requests"], [])
+        self.assertEqual(self.client.post("/api/integration-requests").json()["requests"], [])
 
         events = self._events()
         self.assertEqual(
@@ -130,14 +130,14 @@ class ApiOnboardingTests(unittest.TestCase):
     def test_only_superadmin_can_list_review_queue_and_decide(self):
         self.current_admin = self._admin()
         self.assertEqual(self._create().status_code, 201)
-        self.assertEqual(self.client.get("/api/admin/integration-requests").status_code, 403)
+        self.assertEqual(self.client.post("/api/admin/integration-requests").status_code, 403)
         self.assertEqual(
             self.client.post("/api/admin/integration-requests/1/decision", json={"decision": "approved"}).status_code,
             403,
         )
 
         self.current_admin = self._admin(None, role="super_admin")
-        self.assertEqual(len(self.client.get("/api/admin/integration-requests").json()["requests"]), 1)
+        self.assertEqual(len(self.client.post("/api/admin/integration-requests").json()["requests"]), 1)
         result = self.client.post(
             "/api/admin/integration-requests/1/decision",
             json={"decision": "rejected", "note": "Not supported yet"},
@@ -169,7 +169,7 @@ class ApiOnboardingTests(unittest.TestCase):
         response = self.client.post("/api/admin/integration-requests/1/decision", json={"decision": "approved"})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(response.json()["request"]["eligible"])
-        events = self.client.get("/api/admin/integration-requests/1/events").json()["events"]
+        events = self.client.post("/api/admin/integration-requests/1/events").json()["events"]
         self.assertEqual([event["event_type"] for event in events], ["submitted", "decision"])
 
     def test_invalid_fields_types_and_likely_secrets_are_rejected_without_echo(self):

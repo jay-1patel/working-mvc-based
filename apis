@@ -160,3 +160,57 @@ curl --location 'http://localhost:9000/api/auth/first-login/complete' \
     --header "session_id: YOUR_SESSION" ^
     --header "Content-Type: application/json" ^
     --data "{\"wa_id\":\"919512777899\"}"
+
+
+
+# 1. List runs
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/crawl-runs' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"limit":20}'
+  # 2. Start crawl
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/crawl' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"url":"https://example.com","max_pages":20,"max_depth":3}'
+  # 3. Staged review
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/crawl-runs/staged' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"run_id":1}'
+  # 4. Export
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/crawl-runs/export' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"run_id":1,"format":"json"}'
+
+  # 7. List files
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/files' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{}'
+  # 8. Upload
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/files/upload' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"filename":"note.pdf","content":"<REAL_BASE64>","module":"kb","media_type":"application/pdf"}'
+  # 9. Delete
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/files/delete' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"filename":"note.pdf"}'
+  # 10. Preview
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/files/preview' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"filename":"note.pdf"}'
+  # 11. Download
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/files/download' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"filename":"note.pdf"}'
+  # 12. Bifurcate existing
+  curl --location 'http://10.100.100.43:9000/api/admin/tenants/files/bifurcate-existing' \
+    --header 'Content-Type: application/json' \
+    --header 'username: japan' --header 'session_id: YOUR_SESSION' \
+    --data '{"filenames":["note.pdf"],"auto_publish":false}'  

@@ -9,7 +9,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from core.send2_auth import (
     admin_username_candidates,
     decode_stored_username,
@@ -119,7 +119,6 @@ SUPER_ADMIN_PERMISSIONS = {k: True for k in ALL_PERMISSIONS}
 CUSTOMER_CARE_USERNAME = "customer_care"
 CUSTOMER_CARE_ADMIN_ID = 3042
 
-
 # ---------- permission helpers ----------
 
 def _parse_permissions(raw, default_all: bool = False) -> dict:
@@ -134,7 +133,6 @@ def _parse_permissions(raw, default_all: bool = False) -> dict:
             if key in raw:
                 perms[key] = bool(raw[key])
     return perms
-
 
 def _effective_permissions(role: str, raw) -> dict:
     """Super admins always get everything; admins and sub admins get exactly
@@ -154,14 +152,12 @@ def _effective_permissions(role: str, raw) -> dict:
         return _parse_permissions(raw)
     return _parse_permissions(raw)
 
-
 def has_permission(admin: dict, perm: str) -> bool:
     if not admin:
         return False
     if admin.get("role") == "super_admin":
         return True
     return bool(admin.get("permissions", {}).get(perm))
-
 
 def require_permission(perm: str):
     def dependency(request: Request = None, current_admin: dict = Depends(get_current_admin)):
@@ -171,7 +167,6 @@ def require_permission(perm: str):
             ensure_super_admin_view_only(current_admin, request.method, request.url.path)
         return current_admin
     return dependency
-
 
 def require_tenant_admin_permission(perm: str):
     """Tenant-scoped guard. A super admin sees every tenant; anyone else must
@@ -190,7 +185,6 @@ def require_tenant_admin_permission(perm: str):
         return current_admin
     return dependency
 
-
 def require_super_admin_permission(perm: str):
     """Platform-wide guard for the legacy global endpoints: super admins only."""
     def dependency(current_admin: dict = Depends(get_current_admin)) -> dict:
@@ -198,7 +192,6 @@ def require_super_admin_permission(perm: str):
             raise HTTPException(status_code=403, detail="Super admin access required")
         return current_admin
     return dependency
-
 
 # ── Super-admin view-only guard (role-panels design, Phase 6 core) ─────────
 # Decided rule: a super admin has system powers only — tenants, people,
@@ -292,7 +285,6 @@ BODY_TENANT_POST_PATHS = frozenset({
     "/api/admin/tenants/send2-credentials/status",
 })
 
-
 # Path-param read POSTs that are not flat panel routes but must stay
 # view-only for super admins (profile page load).
 READ_ONLY_POST_PATH_PATTERNS = (
@@ -319,7 +311,6 @@ READ_ONLY_POST_PATH_PATTERNS = (
     re.compile(r"^/api/admin/menus/[^/]+$"),
     re.compile(r"^/api/admin/menus/[^/]+/settings$"),
 )
-
 
 def is_read_only_post(method: str, path: str) -> bool:
     if (method or "").upper() != "POST":
@@ -366,7 +357,6 @@ TENANT_DATA_WRITE_PREFIXES = (
     "/faq/admin",
 )
 
-
 def is_super_admin_allowed_write(method: str, path: str) -> bool:
     """System-power writes a super admin keeps, per the decided design."""
     method = (method or "").upper()
@@ -381,7 +371,6 @@ def is_super_admin_allowed_write(method: str, path: str) -> bool:
             return True
     return False
 
-
 def is_tenant_data_write(method: str, path: str) -> bool:
     """True when this request writes tenant data (vs a system power)."""
     method = (method or "").upper()
@@ -392,7 +381,6 @@ def is_tenant_data_write(method: str, path: str) -> bool:
     if is_super_admin_allowed_write(method, path):
         return False
     return any((path or "").startswith(prefix) for prefix in TENANT_DATA_WRITE_PREFIXES)
-
 
 def ensure_super_admin_view_only(admin: dict | None, method: str, path: str) -> None:
     """Refuse a tenant-data write attempted by a super-admin principal."""
@@ -407,7 +395,6 @@ def ensure_super_admin_view_only(admin: dict | None, method: str, path: str) -> 
             ),
         )
 
-
 # ---------- helpers ----------
 
 def _public_username(username: str | None) -> str:
@@ -417,7 +404,6 @@ def _public_username(username: str | None) -> str:
     name. Session auth uses ``username`` + ``session_id`` only.
     """
     return decode_stored_username(username)
-
 
 def _resolve_admin_row(username: str) -> dict | None:
     """Find an admin: plain input → Base64 → match ``admins.username``.
@@ -435,13 +421,11 @@ def _resolve_admin_row(username: str) -> dict | None:
             return row
     return None
 
-
 def _stored_username(row: dict | None, fallback: str = "") -> str:
     """Exact ``admins.username`` key for DB writes (may be Base64)."""
     if row and row.get("username") is not None:
         return str(row["username"])
     return str(fallback or "")
-
 
 def _principal_from_row(
     row: dict,
@@ -465,7 +449,6 @@ def _principal_from_row(
             trace_context["tenant_id"] = result.get("tenant_id")
     return result
 
-
 def _admin_from_username(username: str, session_id: str, request: Request | None = None) -> dict:
     """Authenticate with plain username + live session_id (only panel auth)."""
     supplied_username = str(username or "").strip()
@@ -479,7 +462,6 @@ def _admin_from_username(username: str, session_id: str, request: Request | None
             headers={"WWW-Authenticate": "Basic"},
         )
     return _principal_from_row(row, request=request, username_fallback=supplied_username)
-
 
 def authenticate_basic_header(request: Request) -> dict:
     """Authenticate with username + session_id only (no Authorization required).
@@ -509,10 +491,8 @@ def authenticate_basic_header(request: Request) -> dict:
         detail="Not authenticated — send username and session_id (header or JSON body)",
     )
 
-
 def _admin_count() -> int:
     return count_admins()
-
 
 def scoped_tenant_id(admin: dict) -> str | None:
     """Tenant a non-super caller is pinned to.
@@ -528,7 +508,6 @@ def scoped_tenant_id(admin: dict) -> str | None:
     if not own:
         raise HTTPException(status_code=403, detail="No tenant assigned")
     return own
-
 
 def session_tenant_id(admin: dict | None = None, request: Request | None = None) -> str:
     """Tenant bound to the authenticated username/session_id — never from the body.
@@ -551,7 +530,6 @@ def session_tenant_id(admin: dict | None = None, request: Request | None = None)
         request.state.error_tenant_id = tid
     return tid
 
-
 def get_current_admin(
     request: Request,
     credentials: HTTPBasicCredentials = Depends(security),
@@ -564,13 +542,11 @@ def get_current_admin(
     # Basic token must be username:session_id.
     return _admin_from_username(credentials.username, credentials.password, request)
 
-
 def require_super_admin(current_admin: dict = Depends(get_current_admin)) -> dict:
     """Platform operator only. Tenant admins are not a substitute."""
     if not current_admin or current_admin.get("role") != "super_admin":
         raise HTTPException(status_code=403, detail="Super admin access required")
     return current_admin
-
 
 def _is_customer_care(admin: dict | None) -> bool:
     """True for the dedicated customer-care operator (username or fixed id)."""
@@ -583,7 +559,6 @@ def _is_customer_care(admin: dict | None) -> bool:
     except (TypeError, ValueError):
         return False
 
-
 def require_customer_care(current_admin: dict = Depends(get_current_admin)) -> dict:
     """Only the customer_care super admin may impersonate tenant accounts."""
     if not current_admin or current_admin.get("role") != "super_admin":
@@ -595,7 +570,6 @@ def require_customer_care(current_admin: dict = Depends(get_current_admin)) -> d
         )
     return current_admin
 
-
 # ── Tenant-scoped tokens (Phase 0.5) ──────────────────────────────────────
 # A tenant token is an opaque secret stored only as a SHA-256 hash. It carries
 # exactly one capability: publish/read that tenant's profile. Cross-tenant
@@ -604,12 +578,10 @@ def require_customer_care(current_admin: dict = Depends(get_current_admin)) -> d
 def hash_tenant_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
-
 def _raw_bearer(request: Request, credentials=None) -> str | None:
     header = request.headers.get("authorization", "")
     scheme, _, value = header.partition(" ")
     return value if scheme.lower() == "bearer" and value else None
-
 
 def get_tenant_principal(
     request: Request,
@@ -738,7 +710,6 @@ def require_tenant_access():
 
     return dependency
 
-
 def authorize_tenant_access(
     request: Request,
     tenant_id: str,
@@ -756,16 +727,12 @@ def authorize_tenant_access(
         pass
     return require_tenant_access()(request, tenant_id, credentials)
 
-
-
-
 # ---------- request schemas ----------
 
 class LoginRequest(BaseModel):
     # Plain username + live session_id (same credentials as every other API).
     username: str
     session_id: str
-
 
 class SignupRequest(BaseModel):
     """Store Send2 panel credentials into ``admins`` (signup).
@@ -779,7 +746,6 @@ class SignupRequest(BaseModel):
     password: str
     tenant_id: Optional[str] = None
 
-
 class CreateAdminRequest(BaseModel):
     username: str
     # Omitted → forced by creator role (super_admin→admin, admin→sub_admin).
@@ -788,13 +754,11 @@ class CreateAdminRequest(BaseModel):
     email: Optional[str] = None
     tenant_id: Optional[str] = None
 
-
 class UpdateAdminRequest(BaseModel):
     role: Optional[str] = None
     permissions: Optional[dict] = None
     email: Optional[str] = None
     tenant_id: Optional[str] = None
-
 
 class FirstLoginUploadFile(BaseModel):
     """One predefined kit / brochure file (base64 content)."""
@@ -802,22 +766,99 @@ class FirstLoginUploadFile(BaseModel):
     filename: str
     content: str  # base64
 
+def _looks_like_meta_phone_id(digits: str) -> bool:
+    """True when digits are a Meta phone-number id, not a dialable mobile.
+
+    Meta phone-number ids are long numeric ids (typically 15+ digits) that are
+    not a country-code + 10-digit subscriber number.
+    """
+    d = re.sub(r"\D", "", str(digits or ""))
+    if len(d) >= 15:
+        return True
+    # 10–14 digit values that fail mobile rules are treated as Meta ids only
+    # when they clearly are not a valid dialable mobile.
+    try:
+        from shared.tenancy.schemas import is_valid_phone_input
+        if is_valid_phone_input(d, wanted=10) or is_valid_phone_input(f"+{d}", wanted=10):
+            return False
+    except Exception:
+        pass
+    return len(d) > 12
+
+
+def _validate_setup_mobile(raw: str, *, field: str = "mobile_number") -> str:
+    """Strict mobile validation for Set up chatbot.
+
+    Accepts bare 10-digit Indian mobiles, ``0``-prefixed, ``91`` / ``+91``
+    forms, and other country-code + 10-digit numbers. Returns digits-only
+    (country code + subscriber) suitable for ``tenants.mobile_number``.
+    Bare Indian 10-digit inputs are stored as ``91XXXXXXXXXX``.
+    """
+    value = str(raw or "").strip()
+    if not value:
+        raise ValueError(f"{field} is required")
+    if value.upper().startswith("UNSET-"):
+        raise ValueError(f"{field} placeholder is not a real number")
+
+    from shared.tenancy.schemas import is_valid_phone_input
+    from shared.tenancy import store as tenancy_store
+
+    try:
+        from services.shared_validators import validate_mobile
+    except ImportError:
+        from backend.services.shared_validators import validate_mobile
+
+    # Prefer Indian E.164 normalization when the number is clearly Indian —
+    # stores ``9198…`` instead of a bare 10-digit local number.
+    vm = validate_mobile(value)
+    if vm.get("valid"):
+        value = str(vm.get("normalized") or value)
+    elif not is_valid_phone_input(value, wanted=10):
+        raise ValueError(
+            vm.get("error")
+            or (
+                f"Invalid {field}. Enter a 10-digit mobile number "
+                "(or +91 followed by 10 digits)."
+            )
+        )
+
+    try:
+        return tenancy_store.normalize_mobile_number(value)
+    except ValueError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _validate_setup_email(raw: str, *, field: str = "support_email") -> str:
+    """Require a real email for Set up chatbot brand contact."""
+    value = str(raw or "").strip()
+    if not value:
+        raise ValueError(f"{field} is required")
+    from shared.tenancy.schemas import is_valid_email
+    if not is_valid_email(value):
+        raise ValueError(f"Invalid {field}. Enter a valid email address.")
+    return value
+
 
 class FirstLoginCompleteRequest(BaseModel):
-    """Set up chatbot: configure the tenant already assigned at signup.
+    """Set up chatbot: configure a signup tenant (admin or super_admin).
 
-    ``tenant_id`` is taken from the authenticated admin (username + session_id),
-    not from the body.
+    Company ``admin``: ``tenant_id`` is taken from the authenticated session
+    (body ``tenant_id`` is ignored).
+
+    ``super_admin``: pass ``tenant_id`` in the body to configure / update that
+    company tenant (including after initial setup).
 
     Body fields (auth via headers):
       - waba_phone_id / mobile_number — WhatsApp phone
       - snapshot — company/brand fields (display_name, vertical, brand, …)
+      - tenant_id — required for super_admin
 
     Upload kit/brochure files via ``POST /api/auth/first-login/upload`` after
     this call succeeds. Legacy ``files`` / ``lane`` / ``upload_draft`` on this
     body still work but are deprecated.
     """
     model_config = ConfigDict(extra="ignore")
+    tenant_id: Optional[str] = None
     waba_phone_id: str = ""
     mobile_number: str = ""
     snapshot: Optional[dict] = None
@@ -826,20 +867,40 @@ class FirstLoginCompleteRequest(BaseModel):
     lane: str = "kit"
     upload_draft: Optional[dict] = None
 
+    @field_validator("mobile_number")
+    @classmethod
+    def _check_mobile_number(cls, value: str) -> str:
+        v = (value or "").strip()
+        if not v:
+            return ""
+        return _validate_setup_mobile(v, field="mobile_number")
+
+    @field_validator("waba_phone_id")
+    @classmethod
+    def _check_waba_phone_id(cls, value: str) -> str:
+        v = (value or "").strip()
+        if not v:
+            return ""
+        # Accept Meta phone-number id OR the WhatsApp mobile itself.
+        digits = re.sub(r"\D", "", v)
+        if 10 <= len(digits) <= 16 and _looks_like_meta_phone_id(digits):
+            return digits
+        return _validate_setup_mobile(v, field="waba_phone_id")
 
 class FirstLoginUploadRequest(BaseModel):
-    """Upload onboarding kit / brochure data for the signup tenant.
+    """Upload onboarding kit / brochure data (admin or super_admin).
 
-    Call after ``POST /api/auth/first-login/complete``. ``tenant_id`` comes
-    from the authenticated admin (username + session_id), not the body.
+    Call after ``POST /api/auth/first-login/complete``. Company ``admin`` uses
+    the session tenant; ``super_admin`` must pass ``tenant_id`` to upload /
+    replace kit PDFs for that company.
 
     Provide either ``files`` (base64) and/or an already-staged ``upload_draft``.
     """
     model_config = ConfigDict(extra="ignore")
+    tenant_id: Optional[str] = None
     files: Optional[list[FirstLoginUploadFile]] = None
     lane: str = "kit"
     upload_draft: Optional[dict] = None
-
 
 # ---------- routes ----------
 
@@ -847,23 +908,18 @@ def _auth_status_payload() -> dict:
     """Public: returns whether any admin accounts exist."""
     return {"has_admins": _admin_count() > 0}
 
-
-@router.get("/status")
-def auth_status():
-    """Legacy GET; prefer POST /api/auth/status."""
-    return _auth_status_payload()
-
-
 @router.post("/status")
 def auth_status_post():
     """Public: whether any admin accounts exist (POST twin)."""
     return _auth_status_payload()
 
-
 @router.post("/signup")
 @limiter.limit("5/minute") if RATE_LIMIT_ENABLED else lambda f: f
 async def signup(request: Request, body: SignupRequest):
-    """Signup: accept username + id + password and upsert ``admins``.
+    """Signup: accept username + id + password and create ``admins`` (create-only).
+
+    Rejects with 400 if the username or ``admins.id`` already exists — signup
+    must not overwrite passwords or act as password reset.
 
     ``id`` is stored as ``admins.id`` (chatbot admin PK, e.g. 3042).
     Optional ``tenant_id`` links this admin to an existing tenant; omit it to
@@ -914,7 +970,6 @@ async def signup(request: Request, body: SignupRequest):
         with get_db_context() as conn:
             record_admin_audit_event(conn, **audit_kwargs)
     return result
-
 
 @router.post("/login")
 # SECURITY FIX: Rate limiting - 5 requests per minute for login attempts
@@ -986,7 +1041,6 @@ async def admin_login(request: Request, body: LoginRequest):
         "permissions": permissions,
         "tenant_id": admin_dict.get("tenant_id"),
     }
-
 
 @router.post("/create")
 def create_admin(body: CreateAdminRequest, current_admin: dict = Depends(get_current_admin)):
@@ -1110,7 +1164,6 @@ def create_admin(body: CreateAdminRequest, current_admin: dict = Depends(get_cur
         "created_by": current_admin["username"],
     }
 
-
 def _admin_target(username: str, current_admin: dict) -> dict | None:
     """Resolve an admin target without exposing other tenants' accounts.
 
@@ -1129,7 +1182,6 @@ def _admin_target(username: str, current_admin: dict) -> dict | None:
         return None
     return row
 
-
 def _admin_write_scope(current_admin: dict) -> tuple[str, list]:
     """SQL predicate and params that keep non-super-admin writes tenant-bound."""
     if current_admin.get("role") == "super_admin":
@@ -1138,7 +1190,6 @@ def _admin_write_scope(current_admin: dict) -> tuple[str, list]:
     if not tenant_id:
         raise HTTPException(status_code=403, detail="Your admin account is not assigned to a tenant")
     return " AND tenant_id = ?", [tenant_id]
-
 
 def _ensure_super_not_touching_tenant_account(current_admin: dict, target: dict) -> None:
     """Super admins are view-only inside tenants (decided rule) — that also
@@ -1156,7 +1207,6 @@ def _ensure_super_not_touching_tenant_account(current_admin: dict, target: dict)
             status_code=403,
             detail="Super admins are view-only inside tenants and cannot modify tenant accounts",
         )
-
 
 def _list_admins_payload(current_admin: dict) -> dict:
     """Build the admin roster payload (plain usernames)."""
@@ -1183,19 +1233,17 @@ def _list_admins_payload(current_admin: dict) -> dict:
         })
     return {"admins": result}
 
-
-@router.api_route("/admins", methods=["GET", "POST"])
+@router.post('/admins')
 def list_admins(current_admin: dict = Depends(require_permission("manage_admins"))):
     """List the caller's tenant admins; super admins retain the global roster.
 
     Super admins see every account. Tenant admins see only ``admin`` and
     ``sub_admin`` accounts in their tenant — never ``super_admin`` rows.
 
-    Panel clients should use ``POST /api/auth/admins`` with plain
-    ``username`` + ``session_id`` (same as login). GET remains for older tools.
+    Panel clients use ``POST /api/auth/admins`` with plain
+    ``username`` + ``session_id`` (same as login).
     """
     return _list_admins_payload(current_admin)
-
 
 def _update_admin_payload(
     username: str,
@@ -1306,18 +1354,10 @@ def _update_admin_payload(
     logger.info(f"Admin updated by {current_admin['username']}: {public_username} ({new_role})")
     return {"status": "ok", "username": public_username, "role": new_role, "permissions": permissions}
 
-
-@router.patch("/admins/{username}")
-def update_admin(username: str, body: UpdateAdminRequest, current_admin: dict = Depends(get_current_admin)):
-    """Legacy PATCH; prefer POST /api/auth/admins/{username}/update."""
-    return _update_admin_payload(username, body, current_admin)
-
-
 @router.post("/admins/{username}/update")
 def update_admin_post(username: str, body: UpdateAdminRequest, current_admin: dict = Depends(get_current_admin)):
     """Update an admin's permissions, email or tenant scope (POST twin)."""
     return _update_admin_payload(username, body, current_admin)
-
 
 def _delete_admin_payload(username: str, current_admin: dict) -> dict:
     """Delete an admin account. Requires the manage_admins permission."""
@@ -1357,18 +1397,10 @@ def _delete_admin_payload(username: str, current_admin: dict) -> dict:
     logger.info(f"Admin deleted by {current_admin['username']}: {public_username}")
     return {"status": "ok", "username": public_username}
 
-
-@router.delete("/admins/{username}")
-def delete_admin_endpoint(username: str, current_admin: dict = Depends(get_current_admin)):
-    """Legacy DELETE; prefer POST /api/auth/admins/{username}/delete."""
-    return _delete_admin_payload(username, current_admin)
-
-
 @router.post("/admins/{username}/delete")
 def delete_admin_post(username: str, current_admin: dict = Depends(get_current_admin)):
     """Delete an admin account (POST twin)."""
     return _delete_admin_payload(username, current_admin)
-
 
 @router.post("/admins/{username}/regenerate-session")
 def regenerate_admin_session(username: str, current_admin: dict = Depends(get_current_admin)):
@@ -1408,7 +1440,6 @@ def regenerate_admin_session(username: str, current_admin: dict = Depends(get_cu
     logger.info("Admin session ID regenerated for %s by %s", public_username, current_admin["username"])
     return {"status": "ok", "username": public_username, "session_id": session_id}
 
-
 def _onboarding_approved(admin: dict) -> bool:
     """Whether this company admin has cleared first-time onboarding.
 
@@ -1426,12 +1457,12 @@ def _onboarding_approved(admin: dict) -> bool:
 
     return int(tenancy_store.current_version(tid) or 0) >= 1
 
-
 def _require_setup_chatbot_privilege(admin: dict) -> None:
     """Block Set up chatbot unless this caller has the ``setup_chatbot`` grant.
 
     New company admins receive that one grant at signup. Callers with no
     grant — including sub admins and admins created another way — stay blocked.
+    Super admins always pass (platform identity).
     """
     from db.privileges import effective_menu_privileges, is_superadmin_identity
 
@@ -1454,6 +1485,43 @@ def _require_setup_chatbot_privilege(admin: dict) -> None:
             ),
         )
 
+def _require_first_login_actor(admin: dict) -> str:
+    """Allow company admin or super_admin; return normalized role."""
+    role = str(admin.get("role") or "").strip()
+    if role in ("admin", "super_admin"):
+        return role
+    raise HTTPException(
+        status_code=403,
+        detail="Only a company admin or super admin can use first-login setup",
+    )
+
+def _resolve_first_login_tenant_id(
+    current_admin: dict,
+    *,
+    requested_tenant_id: str | None,
+) -> str:
+    """Resolve the tenant for first-login complete / upload.
+
+    Company admin → always their session ``tenant_id``.
+    Super admin → body ``tenant_id`` (required).
+    """
+    role = _require_first_login_actor(current_admin)
+    if role == "super_admin":
+        tid = str(requested_tenant_id or "").strip()
+        if not tid:
+            raise HTTPException(
+                status_code=400,
+                detail="tenant_id is required when a super admin runs first-login setup",
+            )
+        return tid
+
+    tid = str(current_admin.get("tenant_id") or "").strip()
+    if not tid:
+        raise HTTPException(
+            status_code=400,
+            detail="No tenant assigned — signup must create tenant_id before Set up chatbot",
+        )
+    return tid
 
 def _admin_me_payload(current_admin: dict) -> dict:
     """Return the currently authenticated admin."""
@@ -1482,18 +1550,10 @@ def _admin_me_payload(current_admin: dict) -> dict:
         "menu_privileges": menu_privileges,
     }
 
-
-@router.get("/me")
-def admin_me(current_admin: dict = Depends(get_current_admin)):
-    """Legacy GET; prefer POST /api/auth/me."""
-    return _admin_me_payload(current_admin)
-
-
 @router.post("/me")
 def admin_me_post(current_admin: dict = Depends(get_current_admin)):
     """Return the currently authenticated admin (POST twin)."""
     return _admin_me_payload(current_admin)
-
 
 def _assigned_admin_tenant_ids() -> set[str]:
     """Tenant ids that already have at least one admin/sub_admin bound."""
@@ -1507,55 +1567,64 @@ def _assigned_admin_tenant_ids() -> set[str]:
             assigned.add(tid)
     return assigned
 
+class OnboardingTenantsRequest(BaseModel):
+    """Optional body for listing the setup tenant.
+
+    Company admin ignores body ``tenant_id`` (uses session). Super admin may
+    pass ``tenant_id`` to inspect that company before / after setup.
+    """
+    model_config = ConfigDict(extra="ignore")
+    tenant_id: Optional[str] = None
 
 @router.post("/onboarding-tenants")
-def list_onboarding_tenants(current_admin: dict = Depends(get_current_admin)):
+def list_onboarding_tenants(
+    body: OnboardingTenantsRequest = OnboardingTenantsRequest(),
+    current_admin: dict = Depends(get_current_admin),
+):
     """Return the signup-assigned tenant for Set up chatbot (read-only).
 
-    Auth: username + session_id headers. Company admin only. Tenant id was
-    created at signup; the wizard configures that same tenant.
+    Auth: username + session_id headers. Company admin or super admin.
+    Company admin configures their signup tenant; super admin may pass
+    ``tenant_id`` to inspect any company tenant.
     """
-    if current_admin.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Only a company admin can list onboarding tenants")
+    role = _require_first_login_actor(current_admin)
     _require_setup_chatbot_privilege(current_admin)
 
     from shared.tenancy import store as tenancy_store
 
-    tid = str(current_admin.get("tenant_id") or "").strip()
-    if not tid:
-        raise HTTPException(
-            status_code=400,
-            detail="No tenant assigned — signup must create tenant_id first",
-        )
-    if int(tenancy_store.current_version(tid) or 0) >= 1:
+    tid = _resolve_first_login_tenant_id(
+        current_admin, requested_tenant_id=body.tenant_id
+    )
+    # Company admin still cannot re-open the wizard after publish; super admin
+    # may inspect / update an already-published tenant.
+    if role == "admin" and int(tenancy_store.current_version(tid) or 0) >= 1:
         raise HTTPException(status_code=409, detail="Setup already completed")
 
     row = tenancy_store.get_tenant(tid) or {}
+    if not row and role == "super_admin":
+        raise HTTPException(status_code=404, detail=f"Tenant '{tid}' not found")
     tenants = [{
         "id": tid,
         "slug": row.get("slug") or tid,
         "display_name": row.get("display_name") or row.get("company_name") or tid,
         "vertical": row.get("vertical") or "generic",
         "waba_phone_id": row.get("waba_phone_id"),
+        "current_version": int(tenancy_store.current_version(tid) or 0),
     }]
     return {"tenants": tenants, "count": 1}
-
 
 @router.post("/first-login/complete")
 def first_login_complete(
     body: FirstLoginCompleteRequest,
     current_admin: dict = Depends(get_current_admin),
 ):
-    """Set up chatbot: WhatsApp + company/brand on the tenant created at signup.
+    """Set up chatbot: WhatsApp + company/brand on a signup tenant.
 
-    Signup already stores username/id/password and a unique ``tenant_id``.
-    This endpoint configures that same tenant and publishes profile v1.
+    Company ``admin`` configures their own signup ``tenant_id`` once.
+    ``super_admin`` may pass ``tenant_id`` to complete or update that
+    company's details (and can re-run after publish).
     """
-    if current_admin.get("role") != "admin":
-        raise HTTPException(
-            status_code=403,
-            detail="Only a company admin can complete first-login setup",
-        )
+    role = _require_first_login_actor(current_admin)
     _require_setup_chatbot_privilege(current_admin)
 
     from shared.tenancy import cache as tenancy_cache
@@ -1564,13 +1633,11 @@ def first_login_complete(
     from shared.tenancy import store as tenancy_store
     from shared.tenancy.schemas import require_known_vertical
 
-    tid = str(current_admin.get("tenant_id") or "").strip()
-    if not tid:
-        raise HTTPException(
-            status_code=400,
-            detail="No tenant assigned — signup must create tenant_id before Set up chatbot",
-        )
-    if int(tenancy_store.current_version(tid) or 0) >= 1:
+    tid = _resolve_first_login_tenant_id(
+        current_admin, requested_tenant_id=body.tenant_id
+    )
+    already_published = int(tenancy_store.current_version(tid) or 0) >= 1
+    if already_published and role != "super_admin":
         raise HTTPException(
             status_code=409,
             detail="Setup already completed — chatbot profile is already published",
@@ -1602,45 +1669,86 @@ def first_login_complete(
 
     # Merge brand defaults onto existing draft if present.
     brand_in = snapshot.get("brand") if isinstance(snapshot.get("brand"), dict) else {}
+    brand_name = str(brand_in.get("name") or display_name).strip() or display_name
+    if len(brand_name) < 2:
+        raise HTTPException(
+            status_code=422,
+            detail="brand.name / display_name must be at least 2 characters",
+        )
+
+    support_email_raw = str(brand_in.get("support_email") or "").strip()
+    try:
+        support_email = _validate_setup_email(support_email_raw, field="brand.support_email")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    support_phone_raw = str(brand_in.get("support_phone") or "").strip()
+    support_phone = ""
+    if support_phone_raw:
+        try:
+            support_phone = _validate_setup_mobile(
+                support_phone_raw, field="brand.support_phone",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     snapshot["brand"] = {
-        "name": str(brand_in.get("name") or display_name).strip() or display_name,
+        "name": brand_name,
         "bot_name": str(brand_in.get("bot_name") or "").strip(),
         "tagline": str(brand_in.get("tagline") or "").strip(),
-        "support_email": str(brand_in.get("support_email") or "").strip(),
-        "support_phone": str(brand_in.get("support_phone") or "").strip(),
+        "support_email": support_email,
+        "support_phone": support_phone_raw,  # display form; synced below after mobile resolve
+        "website": str(brand_in.get("website") or "").strip(),
     }
 
+    # Pydantic already ran strict mobile checks when fields were non-empty;
+    # re-normalize here for fallbacks (waba / support_phone → mobile_number).
     waba_raw = str(body.waba_phone_id or "").strip()
     mobile_raw = str(body.mobile_number or "").strip()
     waba_phone_id = ""
     mobile_number = ""
     if waba_raw:
-        try:
-            waba_phone_id = tenancy_store.normalize_waba_phone_id(waba_raw)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        digits = re.sub(r"\D", "", waba_raw)
+        if _looks_like_meta_phone_id(digits):
+            try:
+                waba_phone_id = tenancy_store.normalize_waba_phone_id(waba_raw)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+        else:
+            try:
+                waba_phone_id = _validate_setup_mobile(waba_raw, field="waba_phone_id")
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
     if mobile_raw:
         try:
-            mobile_number = tenancy_store.normalize_mobile_number(mobile_raw)
+            mobile_number = _validate_setup_mobile(mobile_raw, field="mobile_number")
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-    elif waba_raw:
+    elif waba_phone_id and not _looks_like_meta_phone_id(waba_phone_id):
         try:
-            mobile_number = tenancy_store.normalize_mobile_number(waba_raw)
+            mobile_number = _validate_setup_mobile(waba_phone_id, field="waba_phone_id")
         except ValueError:
-            support_phone = str(snapshot["brand"].get("support_phone") or "").strip()
-            if support_phone:
-                try:
-                    mobile_number = tenancy_store.normalize_mobile_number(support_phone)
-                except ValueError as exc:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"mobile_number required: {exc}",
-                    ) from exc
+            mobile_number = ""
+    if not mobile_number and support_phone:
+        mobile_number = support_phone
     if not mobile_number:
         raise HTTPException(
             status_code=422,
-            detail="A WhatsApp / business mobile number with country code is required",
+            detail=(
+                "A valid WhatsApp / business mobile number is required. "
+                "Enter a 10-digit number (or +91 followed by 10 digits)."
+            ),
+        )
+    # Keep brand.support_phone in sync with the validated business mobile.
+    if not support_phone:
+        support_phone = mobile_number
+        snapshot["brand"]["support_phone"] = (
+            f"+{mobile_number}" if not str(mobile_number).startswith("+") else mobile_number
+        )
+    else:
+        snapshot["brand"]["support_phone"] = (
+            f"+{support_phone}" if not str(support_phone_raw).startswith("+")
+            else support_phone_raw
         )
 
     clash = tenancy_store.find_tenant_by_mobile(mobile_number)
@@ -1700,19 +1808,23 @@ def first_login_complete(
     version = tenancy_store.publish_version(tid, snapshot, published_by=by)
     tenancy_cache.purge(tid)
 
-    if not update_admin_record(db_username, tenant_id=tid):
-        update_admin_record(by, tenant_id=tid)
-    scoped = get_admin_by_username(db_username) or get_admin_by_username(by)
-    if not scoped or str(scoped.get("tenant_id") or "").strip() != tid:
-        raise HTTPException(
-            status_code=500,
-            detail="Tenant was updated but the admin could not be scoped to it",
-        )
+    # Bind the company admin to the tenant. Never re-scope a super admin
+    # platform account onto a company tenant_id.
+    if role == "admin":
+        if not update_admin_record(db_username, tenant_id=tid):
+            update_admin_record(by, tenant_id=tid)
+        scoped = get_admin_by_username(db_username) or get_admin_by_username(by)
+        if not scoped or str(scoped.get("tenant_id") or "").strip() != tid:
+            raise HTTPException(
+                status_code=500,
+                detail="Tenant was updated but the admin could not be scoped to it",
+            )
 
     # Legacy inline upload (prefer POST /api/auth/first-login/upload).
     upload_summary, upload_error = _run_first_login_upload(
         tid=tid,
         by=by,
+        role=role,
         files=body.files,
         lane=body.lane,
         upload_draft=body.upload_draft,
@@ -1729,6 +1841,8 @@ def first_login_complete(
             "version": version,
             "display_name": display_name,
             "mode": "configure_signup_tenant",
+            "actor_role": role,
+            "updated_existing": already_published,
             "upload": bool(upload_summary),
             "upload_error": upload_error,
         },
@@ -1740,8 +1854,8 @@ def first_login_complete(
             record_admin_audit_event(conn, **audit_kwargs)
 
     logger.info(
-        "FIRST_LOGIN_COMPLETE | admin=%s | tenant=%s | vertical=%s | version=%s | mode=configure_signup_tenant | upload=%s",
-        by, tid, vertical, version, bool(upload_summary),
+        "FIRST_LOGIN_COMPLETE | admin=%s | role=%s | tenant=%s | vertical=%s | version=%s | mode=configure_signup_tenant | upload=%s",
+        by, role, tid, vertical, version, bool(upload_summary),
     )
     result = {
         "ok": True,
@@ -1750,6 +1864,7 @@ def first_login_complete(
         "vertical": vertical,
         "username": by,
         "onboarding_approved": True,
+        "updated_existing": already_published,
         "tenant": tenancy_store.get_tenant(tid),
     }
     if upload_summary is not None:
@@ -1758,7 +1873,6 @@ def first_login_complete(
         result["upload"] = {"status": "failed", "detail": upload_error}
     return result
 
-
 def _run_first_login_upload(
     *,
     tid: str,
@@ -1766,6 +1880,7 @@ def _run_first_login_upload(
     files: Optional[list[FirstLoginUploadFile]],
     lane: str | None,
     upload_draft: Optional[dict],
+    role: str = "admin",
 ) -> tuple[Optional[dict], Optional[str]]:
     """Stage + publish kit/brochure files for a first-login tenant.
 
@@ -1790,7 +1905,7 @@ def _run_first_login_upload(
 
         actor = {
             "username": by,
-            "role": "admin",
+            "role": role if role in ("admin", "super_admin") else "admin",
             "tenant_id": tid,
         }
         bifurcator = AutoBifurcator(tenant_id=tid, actor=actor)
@@ -1848,7 +1963,6 @@ def _run_first_login_upload(
         )
         return None, str(exc)
 
-
 @router.post("/first-login/upload")
 def first_login_upload(
     body: FirstLoginUploadRequest,
@@ -1856,27 +1970,21 @@ def first_login_upload(
 ):
     """Upload kit/brochure data after Set up chatbot (first-login/complete).
 
-    Auth: username + session_id headers. Company admin only. ``tenant_id`` is
-    taken from the session admin — do not send it in the body.
+    Auth: username + session_id headers. Company ``admin`` or ``super_admin``.
+    Company admin uses the session tenant; super admin must pass ``tenant_id``
+    to upload / replace kit PDFs for that company.
 
     Body: ``files`` (base64) and/or ``upload_draft``, plus optional ``lane``
     (``kit`` | ``any``).
     """
-    if current_admin.get("role") != "admin":
-        raise HTTPException(
-            status_code=403,
-            detail="Only a company admin can upload first-login data",
-        )
+    role = _require_first_login_actor(current_admin)
     _require_setup_chatbot_privilege(current_admin)
 
     from shared.tenancy import store as tenancy_store
 
-    tid = str(current_admin.get("tenant_id") or "").strip()
-    if not tid:
-        raise HTTPException(
-            status_code=400,
-            detail="No tenant assigned — signup must create tenant_id before upload",
-        )
+    tid = _resolve_first_login_tenant_id(
+        current_admin, requested_tenant_id=body.tenant_id
+    )
     if int(tenancy_store.current_version(tid) or 0) < 1:
         raise HTTPException(
             status_code=409,
@@ -1904,6 +2012,7 @@ def first_login_upload(
     upload_summary, upload_error = _run_first_login_upload(
         tid=tid,
         by=by,
+        role=role,
         files=body.files,
         lane=body.lane,
         upload_draft=body.upload_draft,
@@ -1921,6 +2030,7 @@ def first_login_upload(
             "lane": str(body.lane or "kit"),
             "file_count": len(files_in),
             "has_draft": bool(draft_in),
+            "actor_role": role,
         },
     )
     if use_mongodb():
@@ -1930,8 +2040,8 @@ def first_login_upload(
             record_admin_audit_event(conn, **audit_kwargs)
 
     logger.info(
-        "FIRST_LOGIN_UPLOAD | admin=%s | tenant=%s | ok=%s",
-        by, tid, bool(upload_summary) and not upload_error,
+        "FIRST_LOGIN_UPLOAD | admin=%s | role=%s | tenant=%s | ok=%s",
+        by, role, tid, bool(upload_summary) and not upload_error,
     )
 
     if upload_error:
@@ -1947,7 +2057,6 @@ def first_login_upload(
         "upload": {"status": "published", "summary": upload_summary},
     }
 
-
 def _decode_maybe_base64_contact(value: Any) -> str:
     """Return a printable contact string; decode Send2-style Base64 when needed."""
     import base64
@@ -1962,7 +2071,6 @@ def _decode_maybe_base64_contact(value: Any) -> str:
     except Exception:
         pass
     return text
-
 
 def _tenant_company_details(tenant_id: str) -> dict:
     """Company fields for the onboarded-users roster (tenant + published profile)."""
@@ -2018,7 +2126,6 @@ def _tenant_company_details(tenant_id: str) -> dict:
         ).strip(),
     }
 
-
 @router.post("/onboarding-users")
 def list_onboarding_users(current_admin: dict = Depends(require_customer_care)):
     """Tenant admins/sub-admins for customer_care login-as.
@@ -2067,7 +2174,6 @@ def list_onboarding_users(current_admin: dict = Depends(require_customer_care)):
         })
     users.sort(key=lambda u: (str(u.get("tenant_id") or ""), str(u.get("username") or "")))
     return {"users": users, "count": len(users)}
-
 
 def _impersonate_target(current_admin: dict, target: dict, *, via: str) -> dict:
     """Mint/reuse a live session for a tenant admin and return login payload."""
@@ -2158,7 +2264,6 @@ def _impersonate_target(current_admin: dict, target: dict, *, via: str) -> dict:
         "support_access": True,
     }
 
-
 @router.post("/impersonate/{username}")
 def impersonate_admin(
     username: str,
@@ -2183,7 +2288,6 @@ def impersonate_admin(
         raise HTTPException(status_code=404, detail="Admin not found")
     return _impersonate_target(current_admin, target, via="username")
 
-
 @router.post("/impersonate-tenant/{tenant_id}")
 def impersonate_tenant(
     tenant_id: str,
@@ -2205,11 +2309,10 @@ def impersonate_tenant(
         )
     return _impersonate_target(current_admin, target, via="tenant")
 
-
 # ── menu_privilege + menu_set_privilege ───────────────────────────────────────
 # Auth: username + session_id (headers, or a matching JSON body)
 #   POST /api/auth/menu-privileges/users  → dropdown (id + username)
-#   GET|POST /api/auth/menu-privileges/menus → catalog (flag=1) + caller active
+#   POST /api/auth/menu-privileges/menus → catalog (flag=1) + caller active
 #   POST /api/auth/menu-privileges/get    → body: id
 #   POST /api/auth/menu-privileges/save   → body: id + privileges (or select_all)
 #   get/save response: identity fields + items[{key, active, ...}] only
@@ -2221,7 +2324,6 @@ class MenuPrivilegeGetRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: Optional[int | str] = None
     user_id: Optional[int | str] = None  # alias of id
-
 
 class MenuPrivilegeSaveRequest(BaseModel):
     """Selected dropdown user + active/inactive map to save.
@@ -2238,13 +2340,11 @@ class MenuPrivilegeSaveRequest(BaseModel):
     # Frontend "Select all" / "Clear all" — when set, overrides privileges.
     select_all: Optional[bool] = None
 
-
 def _menu_privilege_catalog() -> list[dict]:
     from db.privileges import ensure_menu_privilege_catalog, menu_privilege_catalog
 
     ensure_menu_privilege_catalog()
     return menu_privilege_catalog()
-
 
 def _resolve_target_admin(*, user_id=None) -> dict:
     """Resolve selected dropdown admin by numeric id."""
@@ -2259,7 +2359,6 @@ def _resolve_target_admin(*, user_id=None) -> dict:
         raise HTTPException(status_code=404, detail="Admin not found")
     return target
 
-
 def _resolve_assign_menu_ids(body: MenuPrivilegeSaveRequest) -> list[str]:
     """Active menu keys from save body.
 
@@ -2272,7 +2371,6 @@ def _resolve_assign_menu_ids(body: MenuPrivilegeSaveRequest) -> list[str]:
     if body.privileges is not None:
         return normalize_menu_ids(body.privileges)
     return []
-
 
 def _items_with_active(active_keys: list[str] | set[str], *, all_active: bool = False) -> list[dict]:
     """Catalog rows with active true/false for checkbox UI."""
@@ -2291,7 +2389,6 @@ def _items_with_active(active_keys: list[str] | set[str], *, all_active: bool = 
         })
     return items
 
-
 def _admin_row_flag_on(row: dict) -> bool:
     """``admins.flag`` gate for user listings: 0 / "0" / False hides the user.
 
@@ -2304,7 +2401,6 @@ def _admin_row_flag_on(row: dict) -> bool:
         return int(row.get("flag")) == 1
     except (TypeError, ValueError):
         return bool(row.get("flag"))
-
 
 def _menu_privileges_users() -> dict:
     """Dropdown: admin + sub_admin with id and username."""
@@ -2334,7 +2430,6 @@ def _menu_privileges_users() -> dict:
         "users": users,
         "count": len(users),
     }
-
 
 def _menu_privileges_get(body: MenuPrivilegeGetRequest) -> dict:
     """After dropdown select: show that user's menus as active/inactive."""
@@ -2378,7 +2473,6 @@ def _menu_privileges_get(body: MenuPrivilegeGetRequest) -> dict:
         "editable": True,
         "items": items,
     }
-
 
 def _menu_privileges_save(body: MenuPrivilegeSaveRequest, current_admin: dict) -> dict:
     """Save active/inactive menus for selected admin."""
@@ -2438,7 +2532,6 @@ def _menu_privileges_save(body: MenuPrivilegeSaveRequest, current_admin: dict) -
         "items": items,
     }
 
-
 @router.post("/menu-privileges/users")
 def menu_privileges_users_api(
     current_admin: dict = Depends(require_super_admin),
@@ -2446,8 +2539,7 @@ def menu_privileges_users_api(
     """Dropdown of admin/sub_admin users (id + username). Auth via headers only."""
     return _menu_privileges_users()
 
-
-@router.api_route("/menu-privileges/menus", methods=["GET", "POST"])
+@router.post('/menu-privileges/menus')
 def menu_privileges_menus_api(
     current_admin: dict = Depends(get_current_admin),
 ):
@@ -2472,7 +2564,6 @@ def menu_privileges_menus_api(
         items.append({**row, "active": bool(mine.get(row.get("key")))})
     return {"ok": True, "items": items, "count": len(items)}
 
-
 @router.post("/menu-privileges/get")
 def menu_privileges_get_api(
     body: MenuPrivilegeGetRequest,
@@ -2481,7 +2572,6 @@ def menu_privileges_get_api(
     """Selected user's menus with active true/false. Body: ``id`` only."""
     return _menu_privileges_get(body)
 
-
 @router.post("/menu-privileges/save")
 def menu_privileges_save_api(
     body: MenuPrivilegeSaveRequest,
@@ -2489,7 +2579,6 @@ def menu_privileges_save_api(
 ):
     """Save active/inactive for selected user. Body: ``id`` + privileges."""
     return _menu_privileges_save(body, current_admin)
-
 
 # ── Unified Privileges API (POST /api/auth/privileges) ────────────────────────
 
@@ -2514,7 +2603,6 @@ _TENANT_WRITE_PERMISSIONS = frozenset({
     "manage_campaigns",
     "manage_distributors",
 })
-
 
 def _fetch_tenant_features(tenant_id: str | None) -> dict:
     """Safely fetch feature flags for a tenant. Never raises."""
@@ -2544,7 +2632,6 @@ def _fetch_tenant_features(tenant_id: str | None) -> dict:
     except Exception as exc:
         logger.warning("Failed to load tenant features for %s: %s", tenant_id, exc)
     return {}
-
 
 def _build_page_privileges(role: str, permissions: dict, features: dict) -> dict:
     """Build unified page-level, action-level, and feature-flag permissions."""
@@ -2679,11 +2766,9 @@ def _build_page_privileges(role: str, permissions: dict, features: dict) -> dict
         },
     }
 
-
 class PrivilegesAuthRequest(BaseModel):
     username: Optional[str] = None
     session_id: Optional[str] = None
-
 
 @router.post("/privileges")
 async def admin_privileges(

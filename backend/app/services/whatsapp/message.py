@@ -13,6 +13,71 @@ def _get_greeting_menu(wa_id: str, tenant_id: str = None):
     return get_greeting_menu(wa_id, tenant_id=tenant_id)
 
 
+def _menu_as_stored_text(menu: dict | None) -> str:
+    """Build the exact menu copy to persist in chat_history.response.
+
+    Pure local logic (no imports) so greeting saves cannot end up empty when
+    ``routing.whatsapp`` aliasing / circular imports break a lazy import.
+    """
+    if not isinstance(menu, dict):
+        return ""
+    body = (menu.get("body") or menu.get("text") or "").strip()
+    header = (menu.get("header") or "").strip()
+    footer = (menu.get("footer") or "").strip()
+    sections = list(menu.get("sections") or [])
+    buttons = menu.get("buttons") or []
+
+    if not sections and buttons:
+        rows = []
+        for b in buttons:
+            if isinstance(b, dict) and "reply" in b:
+                title = ((b.get("reply") or {}).get("title") or "").strip()
+                bid = ((b.get("reply") or {}).get("id") or "").strip()
+            else:
+                title = (b.get("title") or "").strip()
+                bid = (b.get("id") or "").strip()
+            if title:
+                rows.append({"id": bid, "title": title, "description": ""})
+        if rows:
+            sections = [{"title": "Options", "rows": rows}]
+
+    if sections:
+        parts = []
+        if body:
+            parts.append(body)
+            parts.append("")
+        count = 0
+        for sec in sections[:8]:
+            title = (sec.get("title") or "").strip()
+            if title:
+                parts.append(f"*{title}*")
+            for row in (sec.get("rows") or [])[:10]:
+                count += 1
+                row_title = (row.get("title") or "").strip() or f"Option {count}"
+                desc = (row.get("description") or "").strip()
+                line = f"{count}. {row_title}"
+                if desc:
+                    line += f" — {desc[:60]}"
+                parts.append(line)
+                if count >= 20:
+                    break
+            if count >= 20:
+                break
+        if count:
+            parts.append("")
+            parts.append(f"Reply with a number (*1*-*{count}*)")
+        if footer:
+            parts.append(f"_{footer}_")
+        numbered = "\n".join(parts).strip()
+        if header and header.lower() not in numbered.lower():
+            return f"*{header}*\n\n{numbered}".strip()
+        return numbered or body or header
+
+    if header and body:
+        return f"*{header}*\n\n{body}".strip()
+    return body or header
+
+
 BUTTON_INTENTS = [
     {
         "name": "moq",
@@ -652,10 +717,24 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
                     set_request_tenant(tenant_id)
                 except Exception:
                     logger.exception("SET_REQUEST_TENANT_FAILED | tenant=%s", tenant_id)
-        greeting_menu = _get_greeting_menu(wa_id, tenant_id=tenant_id)
-        if greeting_menu.get("type") == "text":
-            result["answer"] = greeting_menu.get("body", "")
-        else:
+        greeting_menu = _get_greeting_menu(wa_id, tenant_id=tenant_id) or {}
+        # Store the full WhatsApp menu (header + body + option titles) so a
+        # "hi"/"good morning" greeting is persisted exactly as the user saw it.
+        stored = _menu_as_stored_text(greeting_menu)
+        if not stored:
+            stored = (
+                (greeting_menu.get("body") or "").strip()
+                or (greeting_menu.get("text") or "").strip()
+                or (greeting_menu.get("header") or "").strip()
+            )
+        if not stored:
+            stored = "Please choose an option from the menu."
+            logger.warning(
+                "GREETING_MENU_EMPTY | wa=%s | tenant=%s | menu_keys=%s",
+                wa_id, tenant_id, list(greeting_menu.keys()),
+            )
+        result["answer"] = stored
+        if greeting_menu.get("type") != "text":
             result["interactive"] = greeting_menu
         result["tenant_id"] = tenant_id or greeting_menu.get("tenant_id")
         return result
@@ -744,7 +823,7 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
                 pressed_id=interactive_id or "",
             )
             if package_result and package_result.get("handled"):
-                result["answer"] = ""
+                result["answer"] = package_result.get("sent_text") or ""
                 result["query_type"] = "package"
                 result["whatsapp_sent"] = True
                 logger.info("PACKAGE_ACTION | wa_id=%s | action=%s", wa_id,

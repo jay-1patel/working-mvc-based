@@ -81,8 +81,43 @@ _BODY_USERNAME_IS_TARGET = (
 )
 
 
+def _admin_password_matches(admin: dict, supplied: str) -> bool:
+    """True when ``supplied`` matches the caller's recoverable stored password.
+
+    Signup rows use AES-GCM (CREDENTIAL_MASTER_KEY). Legacy Base64/plain rows
+    are also compared. One-way digests cannot be checked — those fail closed
+    when a password was explicitly sent.
+    """
+    import hmac
+
+    plain = str(supplied or "")
+    if not plain or not isinstance(admin, dict):
+        return False
+    try:
+        from services.send2_accounts import _recover_send2_password
+    except ImportError:
+        from backend.services.send2_accounts import _recover_send2_password
+
+    raw = admin.get("password")
+    if raw in (None, ""):
+        raw = admin.get("password_hash")
+    try:
+        admin_id = int(admin["id"]) if admin.get("id") is not None else None
+    except (TypeError, ValueError):
+        admin_id = None
+    recovered = _recover_send2_password(
+        raw,
+        tenant_id=admin.get("tenant_id"),
+        admin_id=admin_id,
+        salt=admin.get("salt"),
+    )
+    if not recovered:
+        return False
+    return hmac.compare_digest(str(recovered), plain)
+
+
 async def _load_body_credentials(request: Request) -> None:
-    """Pull username + session_id from JSON/form body into request.state."""
+    """Pull username + session_id (+ optional password) from JSON/form body."""
     content_type = (request.headers.get("content-type") or "").lower()
     try:
         body_bytes = await request.body()
@@ -96,11 +131,13 @@ async def _load_body_credentials(request: Request) -> None:
 
     username = ""
     session_id = ""
+    password = ""
 
     def _from_mapping(payload: dict) -> None:
-        nonlocal username, session_id
+        nonlocal username, session_id, password
         username = username or str(payload.get("username") or "").strip()
         session_id = session_id or str(payload.get("session_id") or "").strip()
+        password = password or str(payload.get("password") or "").strip()
 
     if body_bytes and "application/json" in content_type:
         try:
@@ -115,6 +152,7 @@ async def _load_body_credentials(request: Request) -> None:
         form = await request.form()
         username = str(form.get("username") or "").strip()
         session_id = str(form.get("session_id") or "").strip()
+        password = str(form.get("password") or "").strip()
         # Re-inject raw body so downstream can still parse multipart/form.
         async def receive_again():
             return {"type": "http.request", "body": body_bytes, "more_body": False}
@@ -133,6 +171,7 @@ async def _load_body_credentials(request: Request) -> None:
 
     request.state.body_auth_username = username
     request.state.body_auth_session_id = session_id
+    request.state.body_auth_password = password
     if username and not getattr(request.state, "auth_username", ""):
         request.state.auth_username = username
     if session_id and not getattr(request.state, "auth_session_id", ""):
@@ -142,8 +181,9 @@ async def _load_body_credentials(request: Request) -> None:
 async def admin_session_auth_middleware(request: Request, call_next):
     """Require a live admin session on every protected /api request.
 
-    Credentials: headers or JSON/form fields ``username`` + ``session_id`` only.
-    No Authorization header is required.
+    Credentials: headers or JSON/form ``username`` + ``session_id``.
+    If ``password`` is also sent (header or body), it must match the account.
+    A wrong username / session_id / password never succeeds.
     """
     path = request.url.path
     if request.method == "OPTIONS" or not path.startswith("/api/"):
@@ -157,42 +197,41 @@ async def admin_session_auth_middleware(request: Request, call_next):
         return await call_next(request)
     header_username = str(request.headers.get("username") or "").strip()
     header_session = str(request.headers.get("session_id") or "").strip()
+    header_password = str(request.headers.get("password") or "").strip()
     if header_username:
         request.state.auth_username = header_username
     if header_session:
         request.state.auth_session_id = header_session
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-        # Always read body credentials on writes. Headers win, but a body that
-        # carries a DIFFERENT username/session_id is refused instead of being
-        # silently ignored (a wrong session_id in the body used to "work").
-        await _load_body_credentials(request)
-        body_username = getattr(request.state, "body_auth_username", "")
-        body_session = getattr(request.state, "body_auth_session_id", "")
-        # Only treat the body as credentials when it carries a session_id.
-        # A body username with no session_id names a target account (create
-        # admin). Create also sends the caller's session_id next to that
-        # target username, so username is not compared on that route; a
-        # different session_id still fails.
-        if header_session and body_session:
-            session_mismatch = body_session != header_session
-            username_is_target = any(
-                pattern.fullmatch(path) for pattern in _BODY_USERNAME_IS_TARGET
-            )
-            username_mismatch = bool(
-                header_username
-                and body_username
-                and body_username != header_username
-                and not username_is_target
-            )
-            if session_mismatch or username_mismatch:
-                request.state.api_code = 401
-                return json_fail("Invalid credentials", 401)
+
+    # Read body credentials on every protected call. Headers win for auth
+    # identity, but a body that carries a DIFFERENT username/session_id/password
+    # is refused instead of being silently ignored.
+    await _load_body_credentials(request)
+    body_username = getattr(request.state, "body_auth_username", "") or ""
+    body_session = getattr(request.state, "body_auth_session_id", "") or ""
+    body_password = getattr(request.state, "body_auth_password", "") or ""
+    username_is_target = any(
+        pattern.fullmatch(path) for pattern in _BODY_USERNAME_IS_TARGET
+    )
+
+    if header_session and body_session and body_session != header_session:
+        request.state.api_code = 401
+        return json_fail("Invalid credentials", 401)
+    if (
+        header_username
+        and body_username
+        and body_username != header_username
+        and not username_is_target
+    ):
+        request.state.api_code = 401
+        return json_fail("Invalid credentials", 401)
+
     try:
         try:
             from routes.auth import authenticate_basic_header
         except ImportError:
             from backend.routes.auth import authenticate_basic_header
-        authenticate_basic_header(request)
+        admin = authenticate_basic_header(request)
     except StarletteHTTPException as exc:
         request.state.api_code = exc.status_code
         return json_fail(
@@ -200,6 +239,13 @@ async def admin_session_auth_middleware(request: Request, call_next):
             exc.status_code,
             headers=getattr(exc, "headers", None),
         )
+
+    # Optional password: when the client sends one, it must be correct.
+    # Wrong password used to be ignored because panel auth is session-based.
+    supplied_password = header_password or body_password
+    if supplied_password and not _admin_password_matches(admin, supplied_password):
+        request.state.api_code = 401
+        return json_fail("Invalid credentials", 401)
     return await call_next(request)
 
 

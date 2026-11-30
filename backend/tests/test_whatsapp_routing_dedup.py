@@ -260,7 +260,15 @@ class WhatsAppRoutingDedupTests(unittest.IsolatedAsyncioTestCase):
             "header": "Leeway",
             "body": "Welcome",
             "button_text": "Menu",
-            "sections": [{"title": "Options", "rows": [{"id": "a", "title": "A"}]}],
+            "sections": [
+                {
+                    "title": "Options",
+                    "rows": [
+                        {"id": "a", "title": "Our Services"},
+                        {"id": "b", "title": "Talk to Human"},
+                    ],
+                }
+            ],
         }
         with (
             patch.object(message_router, "_is_distributor", return_value=False),
@@ -276,6 +284,11 @@ class WhatsAppRoutingDedupTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result["interactive"], menu)
         self.assertEqual(result["query_type"], "greeting")
+        # chat_history must store the full WhatsApp menu, not an empty response.
+        answer = result.get("answer") or ""
+        self.assertIn("Welcome", answer)
+        self.assertIn("Our Services", answer)
+        self.assertIn("Talk to Human", answer)
         greet.assert_called_once_with("919512777899", tenant_id="leeway-softech")
         intent.assert_not_called()
         fallback.assert_not_awaited()

@@ -261,14 +261,12 @@ class RolePanelTests(unittest.TestCase):
 
     def test_audit_pdf_export_returns_pdf(self):
         self._record_event("tenant_created", "acme")
-        res = self.client.get(
-            "/api/admin/audit-export", params={"format": "pdf"}, headers=self.root
+        res = self.client.post("/api/admin/audit-export", params={"format": "pdf"}, headers=self.root
         )
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(res.headers["content-type"], "application/pdf")
         self.assertTrue(res.content.startswith(b"%PDF"), res.content[:20])
-        csv_res = self.client.get(
-            "/api/admin/audit-export", params={"format": "csv"}, headers=self.root
+        csv_res = self.client.post("/api/admin/audit-export", params={"format": "csv"}, headers=self.root
         )
         self.assertEqual(csv_res.status_code, 200, csv_res.text)
 
@@ -279,18 +277,17 @@ class RolePanelTests(unittest.TestCase):
         self._record_event(
             "tenant_created", "other", role="admin", username="other-admin"
         )
-        mine = self.client.get("/api/admin/audit-history", headers=self.acme_admin)
+        mine = self.client.post("/api/admin/audit-history", headers=self.acme_admin)
         self.assertEqual(mine.status_code, 200, mine.text)
         events = mine.json()["events"]
         self.assertTrue(events)
         self.assertTrue(all(e["tenant_id"] == "acme" for e in events))
-        other = self.client.get(
-            "/api/admin/audit-history",
+        other = self.client.post("/api/admin/audit-history",
             params={"tenant_id": "other"},
             headers=self.acme_admin,
         )
         self.assertEqual(other.status_code, 403, other.text)
-        everything = self.client.get("/api/admin/audit-history", headers=self.root)
+        everything = self.client.post("/api/admin/audit-history", headers=self.root)
         self.assertEqual(everything.status_code, 200, everything.text)
         tenants_seen = {e["tenant_id"] for e in everything.json()["events"]}
         self.assertIn("other", tenants_seen)
@@ -305,13 +302,13 @@ class RolePanelTests(unittest.TestCase):
         self._record_event(
             "menu_item_created", "acme", role="sub_admin", username="helper"
         )
-        mine = self.client.get("/api/admin/audit-history", headers=self.acme_admin)
+        mine = self.client.post("/api/admin/audit-history", headers=self.acme_admin)
         self.assertEqual(mine.status_code, 200, mine.text)
         roles = {e["actor_role"] for e in mine.json()["events"]}
         self.assertIn("admin", roles)
         self.assertIn("sub_admin", roles)
         self.assertNotIn("super_admin", roles)
-        everything = self.client.get("/api/admin/audit-history", headers=self.root)
+        everything = self.client.post("/api/admin/audit-history", headers=self.root)
         self.assertEqual(everything.status_code, 200, everything.text)
         root_roles = {e["actor_role"] for e in everything.json()["events"]}
         self.assertIn("super_admin", root_roles)
@@ -342,8 +339,7 @@ class RolePanelTests(unittest.TestCase):
         # super admin is view-only inside tenants and may not administer
         # tenant-bound accounts at all (see the next test).
         self._create_admin("helper", role="sub_admin", tenant_id="acme")
-        change = self.client.patch(
-            "/api/auth/admins/helper", json={"role": "admin"}, headers=self.acme_admin
+        change = self.client.post("/api/auth/admins/helper/update", json={"role": "admin"}, headers=self.acme_admin
         )
         self.assertEqual(change.status_code, 403, change.text)
         self.assertIn("fixed at account creation", change.json()["detail"])
@@ -352,8 +348,7 @@ class RolePanelTests(unittest.TestCase):
             "sub_admin",
         )
 
-        edit = self.client.patch(
-            "/api/auth/admins/helper",
+        edit = self.client.post("/api/auth/admins/helper/update",
             json={"permissions": {"view_customers": True}},
             headers=self.acme_admin,
         )
@@ -367,8 +362,7 @@ class RolePanelTests(unittest.TestCase):
         # D-05 (QA 2026-11-13): account administration by a super admin is
         # limited to platform-level accounts; a tenant-bound user is refused.
         self._create_admin("helper2", role="sub_admin", tenant_id="acme")
-        edit = self.client.patch(
-            "/api/auth/admins/helper2",
+        edit = self.client.post("/api/auth/admins/helper2/update",
             json={"permissions": {"view_customers": True}},
             headers=self.root,
         )

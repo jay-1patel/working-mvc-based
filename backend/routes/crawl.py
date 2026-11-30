@@ -33,34 +33,27 @@ from routes.auth import authorize_tenant_access, require_tenant_access, security
 logger = logging.getLogger("crawl")
 router = APIRouter(prefix="/api/admin/tenants", tags=["crawl"])
 
-
 class CrawlStartRequest(BaseModel):
     url: str = Field(..., min_length=1)
     # Optional caps; when omitted the pipeline defaults to 500 pages / depth 6.
     max_pages: Optional[int] = Field(default=None, ge=1)
     max_depth: Optional[int] = Field(default=None, ge=0, le=100)
 
-
 class CrawlRunsRequest(BaseModel):
     limit: int = 20
 
-
 class CrawlStagedRequest(BaseModel):
     run_id: int
-
 
 class CrawlExportRequest(BaseModel):
     run_id: int
     format: str = "json"
 
-
 class CrawlApproveRequest(BaseModel):
     run_id: int
 
-
 class CrawlRejectRequest(BaseModel):
     run_id: int
-
 
 def _bg_run_crawl(
     tenant_id: str,
@@ -83,7 +76,6 @@ def _bg_run_crawl(
         )
     except Exception as exc:
         logger.error("Background crawl failed run=%s: %s", run_id, exc, exc_info=True)
-
 
 @router.post("/crawl", status_code=202)
 def start_crawl(
@@ -169,7 +161,6 @@ def start_crawl(
         "run": run,
     }
 
-
 @router.post("/crawl-runs")
 def get_crawl_runs(
     body: CrawlRunsRequest,
@@ -201,8 +192,7 @@ def get_crawl_runs(
         "schedule": schedule,
     }
 
-
-@router.get("/{tenant_id}/crawl-runs/{run_id}")
+@router.post('/{tenant_id}/crawl-runs/{run_id}')
 def get_crawl_run_detail(
     tenant_id: str,
     run_id: int,
@@ -221,7 +211,6 @@ def get_crawl_run_detail(
         "images": images,
         "staged_status": staged["status"] if staged else None,
     }
-
 
 @router.post("/crawl-runs/staged")
 def get_crawl_run_staged(
@@ -280,7 +269,6 @@ def get_crawl_run_staged(
         },
         "payload": payload,
     }
-
 
 def _crawl_export_data(tenant_id: str, run_id: int, run: dict, staged: dict, images: list | None = None) -> dict:
     """Normalise a staged crawl payload into the downloadable knowledge doc.
@@ -398,7 +386,6 @@ def _crawl_export_data(tenant_id: str, run_id: int, run: dict, staged: dict, ima
         "yield": payload.get("yield"),
     }
 
-
 def _crawl_export_csv(data: dict) -> str:
     output = io.StringIO()
     writer = csv.writer(output)
@@ -428,7 +415,6 @@ def _crawl_export_csv(data: dict) -> str:
     for page in data["pages"]:
         writer.writerow(["page", page["title"], "", page["meta_description"], "", page["url"]])
     return output.getvalue()
-
 
 def _render_crawl_export_pdf(data: dict) -> bytes:
     """Render the crawl knowledge doc as a simple paginated PDF via PyMuPDF.
@@ -537,7 +523,6 @@ def _render_crawl_export_pdf(data: dict) -> bytes:
     doc.close()
     return payload
 
-
 @router.post("/crawl-runs/export")
 def export_crawl_run(
     body: CrawlExportRequest,
@@ -587,7 +572,6 @@ def export_crawl_run(
         headers=headers,
     )
 
-
 @router.post("/crawl-runs/approve")
 def approve_crawl(
     body: CrawlApproveRequest,
@@ -611,7 +595,6 @@ def approve_crawl(
         logger.error("Approve crawl failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Approve failed: {exc}")
     return {"ok": True, "result": result}
-
 
 @router.post("/crawl-runs/reject")
 def reject_crawl(

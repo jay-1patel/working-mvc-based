@@ -1,0 +1,6 @@
+﻿_id,tenant_id,wa_id,human_handover,updated_at,state,lang,version,collected,status,handover_resolved_at,context_json.spiritual_active_event,active_flow,current_step,context_json.spiritual_pending.kind,context_json.spiritual_pending.event_slug,context_json.spiritual_pending.place_slug,context_json.spiritual_pending.category
+"{""$oid"": ""6b07c75593ac031c71121c0d""}",,918888777666,0,26-11-2026 11:14,MAIN_MENU,en,0,{},bot,26-11-2026 11:14,,,,,,,
+"{""$oid"": ""6b07c81393ac031c71121c2e""}",,919876543210,1,26-11-2026 11:18,MAIN_MENU,en,0,{},bot,,,,,,,,
+"{""$oid"": ""6b07f8112e105529681b56ef""}",spiritual,919512777899,0,28-11-2026 12:46,MAIN_MENU,en,239,,bot,,gangasagar,,,,,,
+"{""$oid"": ""6b0804352e105529681b5823""}",spiritual,918690983030,0,26-11-2026 15:39,B2C_MAIN_MENU,en,13,,bot,,gangasagar,,,await_location,gangasagar,event,ambulance
+"{""$oid"": ""6b0a430cb2e2bfbac1f373a5""}",c,919999999999,0,28-11-2026 09:11,B2C_MAIN_MENU,en,20,,bot,,,,,,,,

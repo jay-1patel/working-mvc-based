@@ -1,0 +1,542 @@
+[
+  {
+    "_id": {
+      "$oid": "6b068446db015c5053f97c36"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "medical",
+    "name": "Gangasagar Medical Camp A",
+    "address": "Near Kapil Muni Temple",
+    "latitude": 21.6525,
+    "longitude": 88.0752,
+    "message": "🚨 *Nearest Medical Camp — Gangasagar*\n\nIf life-threatening, call emergency services first.\nPin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 1
+  },
+  {
+    "_id": {
+      "$oid": "6b068446db015c5053f97c37"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "medical",
+    "name": "Gangasagar Medical Camp B",
+    "address": "Near Snan Ghat approach",
+    "latitude": 21.6508,
+    "longitude": 88.0735,
+    "message": "🚨 *Nearest Medical Camp — Gangasagar*\n\nIf life-threatening, call emergency services first.\nPin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 2
+  },
+  {
+    "_id": {
+      "$oid": "6b068447db015c5053f97c38"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "police",
+    "name": "Gangasagar Police / Control",
+    "address": "Mela control room",
+    "latitude": 21.653,
+    "longitude": 88.076,
+    "message": "👮 *Police / Helpdesk — Gangasagar*\n\nControl booth pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 3
+  },
+  {
+    "_id": {
+      "$oid": "6b068447db015c5053f97c39"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "police",
+    "name": "Gangasagar Police Booth South",
+    "address": "South approach booth",
+    "latitude": 21.6495,
+    "longitude": 88.074,
+    "message": "👮 *Police / Helpdesk — Gangasagar*\n\nBooth pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 4
+  },
+  {
+    "_id": {
+      "$oid": "6b068447db015c5053f97c3a"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "ambulance",
+    "name": "Gangasagar Ambulance A",
+    "address": "Ambulance stand near temple",
+    "latitude": 21.6518,
+    "longitude": 88.0745,
+    "message": "🚑 *Ambulance Point — Gangasagar*\n\nAmbulance stand pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 5
+  },
+  {
+    "_id": {
+      "$oid": "6b068447db015c5053f97c3b"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "ambulance",
+    "name": "Gangasagar Ambulance B",
+    "address": "Jetty-side ambulance point",
+    "latitude": 21.6488,
+    "longitude": 88.0728,
+    "message": "🚑 *Ambulance Point — Gangasagar*\n\nAmbulance stand pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 6
+  },
+  {
+    "_id": {
+      "$oid": "6b068447db015c5053f97c3c"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "women",
+    "name": "Women & Child Helpdesk A",
+    "address": "Main helpdesk",
+    "latitude": 21.6522,
+    "longitude": 88.0758,
+    "message": "👩 *Women / Child Helpdesk — Gangasagar*\n\nHelpdesk pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 7
+  },
+  {
+    "_id": {
+      "$oid": "6b068448db015c5053f97c3d"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "women",
+    "name": "Women & Child Helpdesk B",
+    "address": "Ghat-side helpdesk",
+    "latitude": 21.651,
+    "longitude": 88.0748,
+    "message": "👩 *Women / Child Helpdesk — Gangasagar*\n\nHelpdesk pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 8
+  },
+  {
+    "_id": {
+      "$oid": "6b068448db015c5053f97c3e"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "reunion",
+    "name": "Lost & Found / Reunion Centre",
+    "address": "Family reunion centre",
+    "latitude": 21.6528,
+    "longitude": 88.0755,
+    "message": "🧭 *Reunion Centre — Gangasagar*\n\nOfficial reunion centre pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 9
+  },
+  {
+    "_id": {
+      "$oid": "6b068448db015c5053f97c3f"
+    },
+    "tenant_id": "spiritual",
+    "event": "gangasagar",
+    "type": "lost_counter",
+    "name": "Lost & Found Counter",
+    "address": "Lost-found counter",
+    "latitude": 21.6526,
+    "longitude": 88.0753,
+    "message": "🧳 *Lost & Found Counter — Gangasagar*\n\nCounter pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 10
+  },
+  {
+    "_id": {
+      "$oid": "6b068448db015c5053f97c40"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "medical",
+    "name": "Kumbh Medical Camp A",
+    "address": "Near Sangam",
+    "latitude": 25.4295,
+    "longitude": 81.8848,
+    "message": "🚨 *Nearest Medical Camp — Kumbh*\n\nIf life-threatening, call emergency services first.\nPin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 11
+  },
+  {
+    "_id": {
+      "$oid": "6b068448db015c5053f97c41"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "medical",
+    "name": "Kumbh Medical Camp B",
+    "address": "Sector medical camp",
+    "latitude": 25.4278,
+    "longitude": 81.8825,
+    "message": "🚨 *Nearest Medical Camp — Kumbh*\n\nIf life-threatening, call emergency services first.\nPin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 12
+  },
+  {
+    "_id": {
+      "$oid": "6b068448db015c5053f97c42"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "police",
+    "name": "Kumbh Police Control",
+    "address": "Mela police control room",
+    "latitude": 25.43,
+    "longitude": 81.8855,
+    "message": "👮 *Police / Helpdesk — Kumbh*\n\nControl room pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 13
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c43"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "police",
+    "name": "Kumbh Police Booth",
+    "address": "Ghat-side police booth",
+    "latitude": 25.4282,
+    "longitude": 81.8838,
+    "message": "👮 *Police / Helpdesk — Kumbh*\n\nBooth pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 14
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c44"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "ambulance",
+    "name": "Kumbh Ambulance A",
+    "address": "Sangam ambulance stand",
+    "latitude": 25.429,
+    "longitude": 81.884,
+    "message": "🚑 *Ambulance Point — Kumbh*\n\nAmbulance stand pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 15
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c45"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "ambulance",
+    "name": "Kumbh Ambulance B",
+    "address": "Sector ambulance point",
+    "latitude": 25.427,
+    "longitude": 81.882,
+    "message": "🚑 *Ambulance Point — Kumbh*\n\nAmbulance stand pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 16
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c46"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "women",
+    "name": "Women & Child Helpdesk A",
+    "address": "Main helpdesk",
+    "latitude": 25.4298,
+    "longitude": 81.8852,
+    "message": "👩 *Women / Child Helpdesk — Kumbh*\n\nHelpdesk pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 17
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c47"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "women",
+    "name": "Women & Child Helpdesk B",
+    "address": "Sector helpdesk",
+    "latitude": 25.4285,
+    "longitude": 81.8835,
+    "message": "👩 *Women / Child Helpdesk — Kumbh*\n\nHelpdesk pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 18
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c48"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "reunion",
+    "name": "Lost & Found / Reunion Centre",
+    "address": "Family reunion centre",
+    "latitude": 25.4302,
+    "longitude": 81.885,
+    "message": "🧭 *Reunion Centre — Kumbh*\n\nOfficial reunion centre pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 19
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c49"
+    },
+    "tenant_id": "spiritual",
+    "event": "kumbh",
+    "type": "lost_counter",
+    "name": "Lost & Found Counter",
+    "address": "Lost-found counter",
+    "latitude": 25.4301,
+    "longitude": 81.8849,
+    "message": "🧳 *Lost & Found Counter — Kumbh*\n\nCounter pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 20
+  },
+  {
+    "_id": {
+      "$oid": "6b068449db015c5053f97c4a"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "medical",
+    "name": "Puri Medical / First Aid A",
+    "address": "Near Jagannath Temple",
+    "latitude": 19.8047,
+    "longitude": 85.818,
+    "message": "🚨 *Nearest Medical Help — Rath Yatra*\n\nIf life-threatening, call emergency services first.\nPin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 21
+  },
+  {
+    "_id": {
+      "$oid": "6b06844adb015c5053f97c4b"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "medical",
+    "name": "Puri Medical / First Aid B",
+    "address": "Near Gundicha / Bada Danda north",
+    "latitude": 19.812,
+    "longitude": 85.831,
+    "message": "🚨 *Nearest Medical Help — Rath Yatra*\n\nIf life-threatening, call emergency services first.\nPin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 22
+  },
+  {
+    "_id": {
+      "$oid": "6b06844adb015c5053f97c4c"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "police",
+    "name": "Puri Police / Yatra Helpdesk A",
+    "address": "Near Bada Danda",
+    "latitude": 19.8052,
+    "longitude": 85.8185,
+    "message": "👮 *Police / Helpdesk — Rath Yatra*\n\nHelpdesk pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 23
+  },
+  {
+    "_id": {
+      "$oid": "6b06844adb015c5053f97c4d"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "police",
+    "name": "Puri Police Booth B",
+    "address": "Near railway approach",
+    "latitude": 19.8078,
+    "longitude": 85.8375,
+    "message": "👮 *Police / Helpdesk — Rath Yatra*\n\nBooth pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 24
+  },
+  {
+    "_id": {
+      "$oid": "6b06844bdb015c5053f97c4e"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "ambulance",
+    "name": "Puri Ambulance A",
+    "address": "Temple approach ambulance",
+    "latitude": 19.804,
+    "longitude": 85.8175,
+    "message": "🚑 *Ambulance Point — Rath Yatra*\n\nAmbulance point pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 25
+  },
+  {
+    "_id": {
+      "$oid": "6b06844bdb015c5053f97c4f"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "ambulance",
+    "name": "Puri Ambulance B",
+    "address": "Beach-road ambulance point",
+    "latitude": 19.7985,
+    "longitude": 85.8255,
+    "message": "🚑 *Ambulance Point — Rath Yatra*\n\nAmbulance point pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 26
+  },
+  {
+    "_id": {
+      "$oid": "6b06844bdb015c5053f97c50"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "women",
+    "name": "Women & Child Helpdesk A",
+    "address": "Temple-side helpdesk",
+    "latitude": 19.8049,
+    "longitude": 85.8182,
+    "message": "👩 *Women / Child Helpdesk — Rath Yatra*\n\nHelpdesk pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 27
+  },
+  {
+    "_id": {
+      "$oid": "6b06844bdb015c5053f97c51"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "women",
+    "name": "Women & Child Helpdesk B",
+    "address": "Bada Danda helpdesk",
+    "latitude": 19.8085,
+    "longitude": 85.824,
+    "message": "👩 *Women / Child Helpdesk — Rath Yatra*\n\nHelpdesk pin shared above.",
+    "is_active": 1,
+    "sort_order": 1,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 28
+  },
+  {
+    "_id": {
+      "$oid": "6b06844bdb015c5053f97c52"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "reunion",
+    "name": "Lost & Found / Reunion Centre",
+    "address": "Family reunion centre, Puri",
+    "latitude": 19.8055,
+    "longitude": 85.819,
+    "message": "🧭 *Reunion Centre — Rath Yatra*\n\nOfficial reunion centre pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 29
+  },
+  {
+    "_id": {
+      "$oid": "6b06844cdb015c5053f97c53"
+    },
+    "tenant_id": "spiritual",
+    "event": "rath_yatra",
+    "type": "lost_counter",
+    "name": "Lost & Found Counter",
+    "address": "Lost-found counter, Puri",
+    "latitude": 19.8054,
+    "longitude": 85.8188,
+    "message": "🧳 *Lost & Found Counter — Rath Yatra*\n\nCounter pin shared above.",
+    "is_active": 1,
+    "sort_order": 0,
+    "created_at": "25-11-2026 12:16",
+    "updated_at": "25-11-2026 12:16",
+    "id": 30
+  }
+]

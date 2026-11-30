@@ -1,0 +1,21 @@
+[
+  {
+    "_id": {
+      "$oid": "6b07f5d466aeda8397549a47"
+    },
+    "username": "customer_care",
+    "tenant_id": null,
+    "privileges": {
+      "graphic": true,
+      "chats": true,
+      "profit": true,
+      "customer": true,
+      "website_crawler": true,
+      "setup_chatbot": true,
+      "menu": true
+    },
+    "updated_at": "26-11-2026 14:33",
+    "created_at": "26-11-2026 14:33",
+    "id": 1
+  }
+]

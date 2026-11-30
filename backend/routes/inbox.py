@@ -18,36 +18,29 @@ from routes.auth import get_current_admin
 logger = logging.getLogger("inbox")
 router = APIRouter(prefix="/api/inbox")
 
-
 class AssignRequest(BaseModel):
     wa_id: str
     agent_id: str
 
-
 class HandoverRequest(BaseModel):
     mode: str  # "bot" or "human"
-
 
 class AgentStatusRequest(BaseModel):
     agent_id: str
     status: str  # "online", "away", "dnd"
 
-
-@router.get("/queue")
+@router.post('/queue')
 def get_queue(current_admin: dict = Depends(get_current_admin)):
     return {"queue": get_inbox_queue()}
 
-
-@router.get("/agents")
+@router.post('/agents')
 def get_agents(current_admin: dict = Depends(get_current_admin)):
     return {"agents": list_inbox_agents()}
 
-
-@router.put("/agents/status")
+@router.post('/agents/status/update')
 def set_agent_status(body: AgentStatusRequest, current_admin: dict = Depends(get_current_admin)):
     set_inbox_agent_status(body.agent_id, body.status)
     return {"status": "ok"}
-
 
 @router.post("/assign")
 def assign_conversation(body: AssignRequest, current_admin: dict = Depends(get_current_admin)):
@@ -55,8 +48,7 @@ def assign_conversation(body: AssignRequest, current_admin: dict = Depends(get_c
     assign_inbox_conversation(tid, body.wa_id, body.agent_id)
     return {"status": "ok", "wa_id": body.wa_id, "agent_id": body.agent_id}
 
-
-@router.put("/handover/{wa_id}")
+@router.post('/handover/{wa_id}/update')
 def toggle_handover(wa_id: str, body: HandoverRequest, current_admin: dict = Depends(get_current_admin)):
     mode = body.mode
     if mode not in ("bot", "human"):
@@ -64,12 +56,10 @@ def toggle_handover(wa_id: str, body: HandoverRequest, current_admin: dict = Dep
     set_human_handover(wa_id, active=(mode == "human"))
     return {"status": "ok", "wa_id": wa_id, "mode": mode}
 
-
 RESOLVED_MESSAGE = (
     "Thank you for your patience! Your query has been resolved. "
     "The chatbot is now available if you need anything else. 🙏"
 )
-
 
 @router.post("/resolve/{wa_id}")
 def resolve_handoff(wa_id: str, current_admin: dict = Depends(get_current_admin)):
@@ -83,14 +73,12 @@ def resolve_handoff(wa_id: str, current_admin: dict = Depends(get_current_admin)
     logger.info("RESOLVED | %s | handoff cleared by admin", wa_id)
     return {"status": "ok", "wa_id": wa_id, "message": RESOLVED_MESSAGE}
 
-
 @router.post("/reset-bot-state/{wa_id}")
 def reset_bot_state_route(wa_id: str, current_admin: dict = Depends(get_current_admin)):
     reset_bot_state(wa_id)
     return {"status": "ok", "wa_id": wa_id}
 
-
-@router.delete("/conversation/{wa_id}")
+@router.post('/conversation/{wa_id}/delete')
 def delete_conversation(wa_id: str, current_admin: dict = Depends(get_current_admin)):
     delete_conversation_data(wa_id)
     return {"status": "ok", "wa_id": wa_id}

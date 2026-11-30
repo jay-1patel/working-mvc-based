@@ -17,11 +17,9 @@ router = APIRouter(prefix="/catalog", tags=["catalog"])
 ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 MAX_FILE_SIZE = 20 * 1024 * 1024
 
-
 def _slugify(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     return slug
-
 
 def _parse_json_list(value: str | None, default: list = None) -> list:
     if not value:
@@ -31,7 +29,6 @@ def _parse_json_list(value: str | None, default: list = None) -> list:
         return data if isinstance(data, list) else [data]
     except Exception:
         return default if default is not None else []
-
 
 def _upload_image_to_imghippo(contents: bytes, filename: str = "image") -> str:
     """Backward-compatible name: store a product image on this backend."""
@@ -44,9 +41,7 @@ def _upload_image_to_imghippo(contents: bytes, filename: str = "image") -> str:
         raise HTTPException(status_code=503, detail="Local image hosting is not configured")
     return url
 
-
 # ── PRODUCTS ─────────────────────────────────────────────────────────────
-
 
 @router.post("/products/add")
 async def add_product(
@@ -122,8 +117,7 @@ async def add_product(
 
     return {"status": "created", "id": product_id, "slug": product_slug}
 
-
-@router.get("/products/list")
+@router.post('/products/list')
 async def list_all_products(
     category: str = Query(None),
     limit: int = Query(100, ge=1, le=500),
@@ -132,24 +126,21 @@ async def list_all_products(
     items = list_products(category=category, limit=limit)
     return {"count": len(items), "items": items}
 
-
-@router.get("/products/get/{product_id}")
+@router.post('/products/get/{product_id}')
 async def get_product_endpoint(product_id: int, current_admin: dict = Depends(require_permission("view_products"))):
     item = get_product(product_id)
     if not item:
         raise HTTPException(status_code=404, detail="Product not found")
     return item
 
-
-@router.get("/products/by-slug/{slug}")
+@router.post('/products/by-slug/{slug}')
 async def get_product_by_slug_endpoint(slug: str):
     item = get_product_by_slug(slug)
     if not item:
         raise HTTPException(status_code=404, detail="Product not found")
     return item
 
-
-@router.get("/products/search")
+@router.post('/products/search')
 async def search_products_endpoint(
     q: str = Query(..., description="Search query"),
     limit: int = Query(20, ge=1, le=100),
@@ -158,8 +149,7 @@ async def search_products_endpoint(
     items = search_products(q, limit=limit)
     return {"count": len(items), "items": items}
 
-
-@router.get("/products/by-category/{category}")
+@router.post('/products/by-category/{category}')
 async def get_by_category(
     category: str,
     limit: int = Query(50, ge=1, le=200),
@@ -168,8 +158,7 @@ async def get_by_category(
     items = get_products_by_category(category, limit=limit)
     return {"category": category, "count": len(items), "items": items}
 
-
-@router.put("/products/update/{product_id}")
+@router.post('/products/update/{product_id}/update')
 async def update_product_endpoint(
     product_id: int,
     name: str = Form(None),
@@ -248,8 +237,7 @@ async def update_product_endpoint(
     update_product(product_id, **updates, actor=current_admin)
     return {"status": "updated", "id": product_id}
 
-
-@router.delete("/products/delete/{product_id}")
+@router.post('/products/delete/{product_id}/delete')
 async def delete_product_endpoint(
     product_id: int,
     hard: bool = Query(False),
@@ -261,8 +249,7 @@ async def delete_product_endpoint(
     delete_product(product_id, hard=hard, actor=current_admin)
     return {"status": "deleted" if hard else "deactivated", "id": product_id}
 
-
-@router.get("/products/catalog")
+@router.post('/products/catalog')
 async def get_catalog(
     category: str = Query(None),
     limit: int = Query(50, ge=1, le=200),
@@ -287,17 +274,13 @@ async def get_catalog(
         ],
     }
 
-
 # ── CATEGORIES ───────────────────────────────────────────────────────────
 
-
-@router.get("/categories")
+@router.post('/categories')
 async def list_categories(current_admin: dict = Depends(require_permission("view_products"))):
     return {"categories": list_product_categories(active_only=True)}
 
-
 # ── NEW ARRIVALS (stored in products with category='new_arrival') ────────
-
 
 @router.post("/new-arrivals/add")
 async def add_new_arrival(
@@ -367,8 +350,7 @@ async def add_new_arrival(
     )
     return {"status": "created", "id": product_id, "slug": product_slug}
 
-
-@router.get("/new-arrivals/list")
+@router.post('/new-arrivals/list')
 async def list_new_arrivals(
     limit: int = Query(50, ge=1, le=200),
     current_admin: dict = Depends(require_permission("catalogue_new_arrival")),
@@ -376,8 +358,7 @@ async def list_new_arrivals(
     items = list_products(category="new_arrival", limit=limit)
     return {"count": len(items), "items": items}
 
-
-@router.delete("/new-arrivals/delete/{product_id}")
+@router.post('/new-arrivals/delete/{product_id}/delete')
 async def delete_new_arrival(
     product_id: int,
     hard: bool = Query(True),

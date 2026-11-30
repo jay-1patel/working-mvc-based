@@ -1,9 +1,10 @@
 """Signup: store Send2 username + id + password into ``admins``.
 
-1. Optionally POST credentials to Send2 (SEND2_LOGIN_API_URL).
-2. Create a unique ``tenant_id`` (or reuse the admin's existing one).
-3. Upsert ``admins`` with ``id`` as ``admins.id`` (chatbot PK).
-4. Encrypt password with CREDENTIAL_MASTER_KEY (AES-GCM) into ``admins.password_hash``
+1. Reject if username or ``admins.id`` already exists (create-only; not password reset).
+2. Optionally POST credentials to Send2 (SEND2_LOGIN_API_URL).
+3. Create a unique ``tenant_id`` (or link to an existing one when requested).
+4. Create ``admins`` with ``id`` as ``admins.id`` (chatbot PK).
+5. Encrypt password with CREDENTIAL_MASTER_KEY (AES-GCM) into ``admins.password_hash``
    and into the Send2 vault.
 """
 
@@ -21,7 +22,6 @@ from database import (
     create_admin as db_create_admin,
     get_admin_by_id,
     get_admin_by_username,
-    update_admin as db_update_admin,
 )
 
 # Signup stores username in plain form (e.g. "japan"). Legacy Base64 rows
@@ -208,7 +208,11 @@ def register_send2_admin(
     role: str = "admin",
     tenant_id: str | None = None,
 ) -> dict[str, Any]:
-    """Validate with Send2 (when configured), create/link tenant, upsert admin, encrypt password.
+    """Validate with Send2 (when configured), create/link tenant, create admin, encrypt password.
+
+    Create-only: if the username or ``admins.id`` already exists, raise
+    ``Send2RegisterError`` with an "already exists" message. Signup must not
+    overwrite passwords or act as a password-reset endpoint.
 
     ``customer_id`` is the request field ``id`` — the chatbot admin primary key
     (e.g. 3042), not ``krt_unique_id``.
@@ -226,33 +230,30 @@ def register_send2_admin(
     if not plain_password:
         raise Send2RegisterError("password is required")
 
-    send2_result = call_send2_login_api(plain_username, str(admin_id), plain_password)
-
     # Store username exactly as provided (plain), not Base64.
     stored_username = plain_username
     legacy_username = encode_send2_username(plain_username)
-    session_id = secrets.token_urlsafe(32)
 
+    # Fail before Send2 / encryption so repeat signup cannot reset passwords.
     existing = get_admin_by_id(admin_id)
     by_username = (
         get_admin_by_username(stored_username)
         or get_admin_by_username(legacy_username)
     )
-    if by_username and int(by_username.get("id") or 0) != admin_id:
+    if by_username:
         raise Send2RegisterError(
-            f"username '{plain_username}' is already used by admins.id={by_username.get('id')}"
+            f"username '{plain_username}' already exists"
+        )
+    if existing:
+        raise Send2RegisterError(
+            f"User already exists (admins.id={admin_id})"
         )
 
-    if existing:
-        existing_plain = str(existing.get("username") or "").strip()
-        if existing_plain and existing_plain not in (stored_username, legacy_username):
-            # Re-signup must not rename / take over another admin's row by id.
-            raise Send2RegisterError(
-                f"admins.id={admin_id} is already registered to a different username"
-            )
+    send2_result = call_send2_login_api(plain_username, str(admin_id), plain_password)
+    session_id = secrets.token_urlsafe(32)
 
     tenant_id = _resolve_signup_tenant_id(
-        existing_admin=existing,
+        existing_admin=None,
         requested_tenant_id=tenant_id,
     )
     _ensure_signup_tenant(tenant_id, username=plain_username)
@@ -269,44 +270,28 @@ def register_send2_admin(
         )
         raise Send2RegisterError("Failed to encrypt password") from exc
 
-    if existing:
-        target_username = str(existing.get("username") or stored_username)
-        updated = db_update_admin(
-            target_username,
-            admin_id=admin_id,
-            username=stored_username,
+    try:
+        created_id = db_create_admin(
+            stored_username,
             password_hash=password_hash,
             salt="",
+            role=role,
+            permissions={},
             session_id=session_id,
             tenant_id=tenant_id,
+            admin_id=admin_id,
         )
-        if not updated:
-            raise Send2RegisterError("Failed to update admin record")
-        action = "updated"
-        result_role = existing.get("role") or role
-    else:
-        try:
-            created_id = db_create_admin(
-                stored_username,
-                password_hash=password_hash,
-                salt="",
-                role=role,
-                permissions={},
-                session_id=session_id,
-                tenant_id=tenant_id,
-                admin_id=admin_id,
-            )
-        except Exception as exc:
-            # Duplicate id / username unique index, or other store error.
-            raise Send2RegisterError(
-                f"Failed to create admin with id={admin_id}: {exc}"
-            ) from exc
-        if int(created_id) != admin_id:
-            raise Send2RegisterError(
-                f"Created admin id mismatch: expected {admin_id}, got {created_id}"
-            )
-        action = "created"
-        result_role = role
+    except Exception as exc:
+        # Duplicate id / username unique index, or other store error.
+        raise Send2RegisterError(
+            f"Failed to create admin with id={admin_id}: {exc}"
+        ) from exc
+    if int(created_id) != admin_id:
+        raise Send2RegisterError(
+            f"Created admin id mismatch: expected {admin_id}, got {created_id}"
+        )
+    action = "created"
+    result_role = role
 
     try:
         _store_encrypted_password(
@@ -320,9 +305,8 @@ def register_send2_admin(
         raise Send2RegisterError("Failed to encrypt and store password") from exc
 
     # A brand-new company admin may open Set up chatbot. Every other menu
-    # stays off until a super admin grants it. Re-signup and sub_admins get
-    # nothing here — missing grants stay all-false for everyone else.
-    if action == "created" and str(result_role or "").strip() == "admin":
+    # stays off until a super admin grants it. Sub_admins get nothing here.
+    if str(result_role or "").strip() == "admin":
         try:
             from db.privileges import set_user_menu_privileges
         except ImportError:

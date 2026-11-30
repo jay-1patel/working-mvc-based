@@ -39,7 +39,6 @@ from routes.chat_admin import _strip_conn_id, make_chat_id
 logger = logging.getLogger("tenant_chat")
 router = APIRouter(prefix="/api/admin/tenants/{tenant_id}", tags=["tenant-chat"])
 
-
 class TenantChatManager:
     """WebSocket rooms partitioned by tenant.
 
@@ -125,9 +124,7 @@ class TenantChatManager:
         await self.broadcast(tenant_id, message)
         return message
 
-
 manager = TenantChatManager()
-
 
 def _require(perm: str):
     def dependency(
@@ -147,12 +144,10 @@ def _require(perm: str):
 
     return dependency
 
-
 def _current_admin_username(request: Request, credentials: HTTPAuthorizationCredentials) -> str:
     return get_current_admin(request, credentials).get("username", "")
 
-
-@router.get("/chat/users")
+@router.post('/chat/users')
 def list_tenant_chat_users(
     tenant_id: str,
     request: Request,
@@ -196,7 +191,6 @@ def list_tenant_chat_users(
         })
     return {"users": result}
 
-
 @router.post("/chat/send")
 async def send_tenant_chat_message(
     tenant_id: str,
@@ -221,7 +215,6 @@ async def send_tenant_chat_message(
     message = await manager.send_message(tenant_id, chat_id, username, text, attachment=attachment)
     return {"status": "ok", "message": message}
 
-
 @router.post("/chat/attach")
 async def attach_tenant_chat_file(
     tenant_id: str,
@@ -237,8 +230,7 @@ async def attach_tenant_chat_file(
     filename, content, media_type = await read_attachment_upload(request)
     return await store_chat_attachment(filename, content, media_type)
 
-
-@router.delete("/chat/message/{msg_id}")
+@router.post('/chat/message/{msg_id}/delete')
 def delete_tenant_chat_message(
     tenant_id: str,
     msg_id: int,
@@ -249,7 +241,6 @@ def delete_tenant_chat_message(
         raise HTTPException(status_code=404, detail="Message not found for this tenant")
     soft_delete_message_for_everyone(msg_id)
     return {"status": "ok"}
-
 
 @router.websocket("/chat/ws/{username}")
 async def tenant_chat_websocket(

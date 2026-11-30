@@ -32,14 +32,12 @@ GOOGLE_CALENDAR_SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
 ]
 
-
 def _get_google_credentials() -> tuple[Optional[str], Optional[str]]:
     client_id = os.getenv("GOOGLE_CLIENT_ID")
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET")
     return client_id, client_secret
 
-
-@router.get("/api/tenants/{tenant_id}/google-connect/status")
+@router.post('/api/tenants/{tenant_id}/google-connect/status')
 def get_google_connect_status(
     tenant_id: str,
     principal: dict = Depends(require_tenant_access()),
@@ -67,8 +65,7 @@ def get_google_connect_status(
         "expires_at": expires_at,
     }
 
-
-@router.get("/api/tenants/{tenant_id}/google-connect/oauth-url")
+@router.post('/api/tenants/{tenant_id}/google-connect/oauth-url')
 def get_google_oauth_url(
     tenant_id: str,
     request: Request,
@@ -105,7 +102,6 @@ def get_google_oauth_url(
 
     oauth_url = f"{GOOGLE_OAUTH_AUTH_URL}?{urllib.parse.urlencode(params)}"
     return {"oauth_url": oauth_url, "redirect_uri": redirect_uri}
-
 
 @router.get("/api/tenants/google-connect/callback")
 @router.get("/api/tenants/{tenant_id}/google-connect/callback")
@@ -219,7 +215,6 @@ async def google_oauth_callback(
     </html>
     """
     return HTMLResponse(content=html_success)
-
 
 @router.post("/api/tenants/{tenant_id}/google-connect/disconnect")
 def disconnect_google_account(

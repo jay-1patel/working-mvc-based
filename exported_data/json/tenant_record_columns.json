@@ -1,0 +1,2338 @@
+[
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60cd"
+    },
+    "id": 76,
+    "tenant_id": "c",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60ce"
+    },
+    "id": 77,
+    "tenant_id": "c",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60cf"
+    },
+    "id": 78,
+    "tenant_id": "c",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60d0"
+    },
+    "id": 79,
+    "tenant_id": "c",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60d1"
+    },
+    "id": 80,
+    "tenant_id": "c",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60d2"
+    },
+    "id": 81,
+    "tenant_id": "c",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60d3"
+    },
+    "id": 82,
+    "tenant_id": "c",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60d4"
+    },
+    "id": 83,
+    "tenant_id": "c",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9409baab16bed28e60d5"
+    },
+    "id": 84,
+    "tenant_id": "c",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-15T07:14:07Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afadef28004cc8930075098"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-16T10:46:10.807Z"
+    },
+    "id": 85
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc8930075099"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-16T10:46:10.974Z"
+    },
+    "id": 86
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc893007509a"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.195Z"
+    },
+    "id": 87
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc893007509b"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.320Z"
+    },
+    "id": 88
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc893007509c"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.474Z"
+    },
+    "id": 89
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc893007509d"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.574Z"
+    },
+    "id": 90
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc893007509e"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.672Z"
+    },
+    "id": 91
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc893007509f"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.780Z"
+    },
+    "id": 92
+  },
+  {
+    "_id": {
+      "$oid": "6afadef38004cc89300750a0"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.878Z"
+    },
+    "id": 93
+  },
+  {
+    "_id": {
+      "$oid": "6afadef48004cc89300750a1"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "sku",
+    "label": "SKU",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Stock keeping unit, e.g. TG-1042.",
+    "sort_order": 9,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:11.994Z"
+    },
+    "id": 94
+  },
+  {
+    "_id": {
+      "$oid": "6afadef48004cc89300750a2"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "size",
+    "label": "Size",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "S / M / L, or 500 g / 1 kg.",
+    "sort_order": 10,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:12.105Z"
+    },
+    "id": 95
+  },
+  {
+    "_id": {
+      "$oid": "6afadef48004cc89300750a3"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "in_stock",
+    "label": "In stock",
+    "type": "integer",
+    "required": 0,
+    "options_json": [],
+    "help": "Units on hand right now.",
+    "sort_order": 11,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:12.204Z"
+    },
+    "id": 96
+  },
+  {
+    "_id": {
+      "$oid": "6afadef48004cc89300750a4"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "mrp",
+    "label": "MRP",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Struck-through price, if you show one.",
+    "sort_order": 12,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:12.337Z"
+    },
+    "id": 97
+  },
+  {
+    "_id": {
+      "$oid": "6afadef48004cc89300750a6"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "warranty",
+    "label": "Warranty",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "e.g. 12 months.",
+    "sort_order": 13,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:12.489Z"
+    },
+    "id": 98
+  },
+  {
+    "_id": {
+      "$oid": "6afadef48004cc89300750a8"
+    },
+    "tenant_id": "qa-tenant",
+    "key": "returnable",
+    "label": "Returnable",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "",
+    "sort_order": 14,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-16T10:46:12.762Z"
+    },
+    "id": 99
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb75f9"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.050Z"
+    },
+    "id": 100
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb75fb"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.140Z"
+    },
+    "id": 101
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb75fd"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.230Z"
+    },
+    "id": 102
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb75fe"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.336Z"
+    },
+    "id": 103
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb7600"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.448Z"
+    },
+    "id": 104
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb7601"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.544Z"
+    },
+    "id": 105
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb7602"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.630Z"
+    },
+    "id": 106
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb7604"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.718Z"
+    },
+    "id": 107
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb7606"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.808Z"
+    },
+    "id": 108
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c11dc2fc5680fb7607"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "sku",
+    "label": "SKU",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Stock keeping unit, e.g. TG-1042.",
+    "sort_order": 9,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:17.922Z"
+    },
+    "id": 109
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c21dc2fc5680fb7608"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "size",
+    "label": "Size",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "S / M / L, or 500 g / 1 kg.",
+    "sort_order": 10,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:18.021Z"
+    },
+    "id": 110
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c21dc2fc5680fb760a"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "in_stock",
+    "label": "In stock",
+    "type": "integer",
+    "required": 0,
+    "options_json": [],
+    "help": "Units on hand right now.",
+    "sort_order": 11,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:18.121Z"
+    },
+    "id": 111
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c21dc2fc5680fb760b"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "mrp",
+    "label": "MRP",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Struck-through price, if you show one.",
+    "sort_order": 12,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:18.215Z"
+    },
+    "id": 112
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c21dc2fc5680fb760c"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "warranty",
+    "label": "Warranty",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "e.g. 12 months.",
+    "sort_order": 13,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:18.297Z"
+    },
+    "id": 113
+  },
+  {
+    "_id": {
+      "$oid": "6afbd9c21dc2fc5680fb760d"
+    },
+    "tenant_id": "replica-test-tenant",
+    "key": "returnable",
+    "label": "Returnable",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "",
+    "sort_order": 14,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-17T04:36:18.384Z"
+    },
+    "id": 114
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d16f6b8da06ebdabdeb"
+    },
+    "tenant_id": "auto2",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:52:22.628Z"
+    },
+    "id": 115
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabdec"
+    },
+    "tenant_id": "auto2",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.028Z"
+    },
+    "id": 116
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabded"
+    },
+    "tenant_id": "auto2",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.108Z"
+    },
+    "id": 117
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabdee"
+    },
+    "tenant_id": "auto2",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.197Z"
+    },
+    "id": 118
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabdef"
+    },
+    "tenant_id": "auto2",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.266Z"
+    },
+    "id": 119
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabdf0"
+    },
+    "tenant_id": "auto2",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.366Z"
+    },
+    "id": 120
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabdf1"
+    },
+    "tenant_id": "auto2",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.456Z"
+    },
+    "id": 121
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabdf2"
+    },
+    "tenant_id": "auto2",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.537Z"
+    },
+    "id": 122
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d17f6b8da06ebdabdf3"
+    },
+    "tenant_id": "auto2",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-18T05:52:23.857Z"
+    },
+    "id": 123
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdf6"
+    },
+    "tenant_id": "auto1",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.317Z"
+    },
+    "id": 124
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdf7"
+    },
+    "tenant_id": "auto1",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.396Z"
+    },
+    "id": 125
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdf8"
+    },
+    "tenant_id": "auto1",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.479Z"
+    },
+    "id": 126
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdf9"
+    },
+    "tenant_id": "auto1",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.569Z"
+    },
+    "id": 127
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdfa"
+    },
+    "tenant_id": "auto1",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.657Z"
+    },
+    "id": 128
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdfb"
+    },
+    "tenant_id": "auto1",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.730Z"
+    },
+    "id": 129
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdfc"
+    },
+    "tenant_id": "auto1",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.808Z"
+    },
+    "id": 130
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d4ff6b8da06ebdabdfd"
+    },
+    "tenant_id": "auto1",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.896Z"
+    },
+    "id": 131
+  },
+  {
+    "_id": {
+      "$oid": "6afd3d50f6b8da06ebdabdfe"
+    },
+    "tenant_id": "auto1",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-18T05:53:19.987Z"
+    },
+    "id": 132
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad4701706d"
+    },
+    "tenant_id": "auto3",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.052Z"
+    },
+    "id": 133
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad4701706f"
+    },
+    "tenant_id": "auto3",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.116Z"
+    },
+    "id": 135
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad47017071"
+    },
+    "tenant_id": "auto3",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.170Z"
+    },
+    "id": 136
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad47017072"
+    },
+    "tenant_id": "auto3",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.250Z"
+    },
+    "id": 137
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad47017073"
+    },
+    "tenant_id": "auto3",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.314Z"
+    },
+    "id": 138
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad47017074"
+    },
+    "tenant_id": "auto3",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.380Z"
+    },
+    "id": 139
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad47017075"
+    },
+    "tenant_id": "auto3",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.447Z"
+    },
+    "id": 140
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad47017076"
+    },
+    "tenant_id": "auto3",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.505Z"
+    },
+    "id": 141
+  },
+  {
+    "_id": {
+      "$oid": "6afec6aa224bdfad47017077"
+    },
+    "tenant_id": "auto3",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T09:51:38.572Z"
+    },
+    "id": 142
+  },
+  {
+    "_id": {
+      "$oid": "6afee135ff8c6f603b9196a9"
+    },
+    "tenant_id": "c\n",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:44:53.602Z"
+    },
+    "id": 143
+  },
+  {
+    "_id": {
+      "$oid": "6afee135ff8c6f603b9196ab"
+    },
+    "tenant_id": "c\n",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:44:53.672Z"
+    },
+    "id": 145
+  },
+  {
+    "_id": {
+      "$oid": "6afee135ff8c6f603b9196ad"
+    },
+    "tenant_id": "c\n",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:44:53.732Z"
+    },
+    "id": 146
+  },
+  {
+    "_id": {
+      "$oid": "6afee135ff8c6f603b9196ae"
+    },
+    "tenant_id": "c\n",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:44:53.794Z"
+    },
+    "id": 147
+  },
+  {
+    "_id": {
+      "$oid": "6afee135ff8c6f603b9196af"
+    },
+    "tenant_id": "c\n",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:44:53.851Z"
+    },
+    "id": 148
+  },
+  {
+    "_id": {
+      "$oid": "6afee135ff8c6f603b9196b0"
+    },
+    "tenant_id": "c\n",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:44:53.921Z"
+    },
+    "id": 149
+  },
+  {
+    "_id": {
+      "$oid": "6afee136ff8c6f603b9196b1"
+    },
+    "tenant_id": "c\n",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:44:53.986Z"
+    },
+    "id": 150
+  },
+  {
+    "_id": {
+      "$oid": "6afee136ff8c6f603b9196b2"
+    },
+    "tenant_id": "c\n",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:44:54.046Z"
+    },
+    "id": 151
+  },
+  {
+    "_id": {
+      "$oid": "6afee136ff8c6f603b9196b3"
+    },
+    "tenant_id": "c\n",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:44:54.116Z"
+    },
+    "id": 152
+  },
+  {
+    "_id": {
+      "$oid": "6afee136ff8c6f603b9196b4"
+    },
+    "tenant_id": "c\n",
+    "key": "availability",
+    "label": "Availability",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "In stock / On request.",
+    "sort_order": 9,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:44:54.181Z"
+    },
+    "id": 153
+  },
+  {
+    "_id": {
+      "$oid": "6afee136ff8c6f603b9196b5"
+    },
+    "tenant_id": "c\n",
+    "key": "lead_time",
+    "label": "Lead time",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "",
+    "sort_order": 10,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:44:54.245Z"
+    },
+    "id": 154
+  },
+  {
+    "_id": {
+      "$oid": "6afee286ff8c6f603b9196be"
+    },
+    "tenant_id": "c21",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:50:30.960Z"
+    },
+    "id": 155
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c0"
+    },
+    "tenant_id": "c21",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.025Z"
+    },
+    "id": 157
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c2"
+    },
+    "tenant_id": "c21",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.101Z"
+    },
+    "id": 158
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c3"
+    },
+    "tenant_id": "c21",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.180Z"
+    },
+    "id": 159
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c4"
+    },
+    "tenant_id": "c21",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.238Z"
+    },
+    "id": 160
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c5"
+    },
+    "tenant_id": "c21",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.315Z"
+    },
+    "id": 161
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c6"
+    },
+    "tenant_id": "c21",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.384Z"
+    },
+    "id": 162
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c7"
+    },
+    "tenant_id": "c21",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.447Z"
+    },
+    "id": 163
+  },
+  {
+    "_id": {
+      "$oid": "6afee287ff8c6f603b9196c8"
+    },
+    "tenant_id": "c21",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-19T11:50:31.512Z"
+    },
+    "id": 164
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db34a"
+    },
+    "tenant_id": "c888",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.354Z"
+    },
+    "id": 165
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db34b"
+    },
+    "tenant_id": "c888",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.437Z"
+    },
+    "id": 166
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db34c"
+    },
+    "tenant_id": "c888",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.525Z"
+    },
+    "id": 167
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db34d"
+    },
+    "tenant_id": "c888",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.610Z"
+    },
+    "id": 168
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db34e"
+    },
+    "tenant_id": "c888",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.689Z"
+    },
+    "id": 169
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db34f"
+    },
+    "tenant_id": "c888",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.755Z"
+    },
+    "id": 170
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db350"
+    },
+    "tenant_id": "c888",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.841Z"
+    },
+    "id": 171
+  },
+  {
+    "_id": {
+      "$oid": "6b01071c2b25795a971db351"
+    },
+    "tenant_id": "c888",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-21T02:51:08.938Z"
+    },
+    "id": 172
+  },
+  {
+    "_id": {
+      "$oid": "6b01071d2b25795a971db352"
+    },
+    "tenant_id": "c888",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-21T02:51:09.049Z"
+    },
+    "id": 173
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad61"
+    },
+    "tenant_id": "c1",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.374Z"
+    },
+    "id": 174
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad62"
+    },
+    "tenant_id": "c1",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.446Z"
+    },
+    "id": 175
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad63"
+    },
+    "tenant_id": "c1",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.518Z"
+    },
+    "id": 176
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad64"
+    },
+    "tenant_id": "c1",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.603Z"
+    },
+    "id": 177
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad65"
+    },
+    "tenant_id": "c1",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.670Z"
+    },
+    "id": 178
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad66"
+    },
+    "tenant_id": "c1",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.750Z"
+    },
+    "id": 179
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad67"
+    },
+    "tenant_id": "c1",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.820Z"
+    },
+    "id": 180
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff35099c5cbbf629ad68"
+    },
+    "tenant_id": "c1",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.895Z"
+    },
+    "id": 181
+  },
+  {
+    "_id": {
+      "$oid": "6b03ff36099c5cbbf629ad69"
+    },
+    "tenant_id": "c1",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": {
+      "$date": "2026-11-23T08:54:13.963Z"
+    },
+    "id": 182
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e71"
+    },
+    "tenant_id": "c88",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": "24-11-2026 17:47",
+    "id": 183
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e72"
+    },
+    "tenant_id": "c88",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": "24-11-2026 17:47",
+    "id": 184
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e73"
+    },
+    "tenant_id": "c88",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": "24-11-2026 17:47",
+    "id": 185
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e74"
+    },
+    "tenant_id": "c88",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": "24-11-2026 17:47",
+    "id": 186
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e75"
+    },
+    "tenant_id": "c88",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": "24-11-2026 17:47",
+    "id": 187
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e76"
+    },
+    "tenant_id": "c88",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": "24-11-2026 17:47",
+    "id": 188
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e77"
+    },
+    "tenant_id": "c88",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": "24-11-2026 17:47",
+    "id": 189
+  },
+  {
+    "_id": {
+      "$oid": "6b0533036b55567669296e78"
+    },
+    "tenant_id": "c88",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": "24-11-2026 17:47",
+    "id": 190
+  },
+  {
+    "_id": {
+      "$oid": "6b0533046b55567669296e79"
+    },
+    "tenant_id": "c88",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": "24-11-2026 17:47",
+    "id": 191
+  },
+  {
+    "_id": {
+      "$oid": "6b055e94292d153c537e458b"
+    },
+    "tenant_id": "spiritual",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": "24-11-2026 20:53",
+    "id": 192
+  },
+  {
+    "_id": {
+      "$oid": "6b055e94292d153c537e458c"
+    },
+    "tenant_id": "spiritual",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": "24-11-2026 20:53",
+    "id": 193
+  },
+  {
+    "_id": {
+      "$oid": "6b055e94292d153c537e458d"
+    },
+    "tenant_id": "spiritual",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": "24-11-2026 20:53",
+    "id": 194
+  },
+  {
+    "_id": {
+      "$oid": "6b055e94292d153c537e458e"
+    },
+    "tenant_id": "spiritual",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": "24-11-2026 20:53",
+    "id": 195
+  },
+  {
+    "_id": {
+      "$oid": "6b055e95292d153c537e458f"
+    },
+    "tenant_id": "spiritual",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": "24-11-2026 20:53",
+    "id": 196
+  },
+  {
+    "_id": {
+      "$oid": "6b055e95292d153c537e4590"
+    },
+    "tenant_id": "spiritual",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": "24-11-2026 20:53",
+    "id": 197
+  },
+  {
+    "_id": {
+      "$oid": "6b055e95292d153c537e4591"
+    },
+    "tenant_id": "spiritual",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": "24-11-2026 20:53",
+    "id": 198
+  },
+  {
+    "_id": {
+      "$oid": "6b055e95292d153c537e4592"
+    },
+    "tenant_id": "spiritual",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": "24-11-2026 20:53",
+    "id": 199
+  },
+  {
+    "_id": {
+      "$oid": "6b055e95292d153c537e4593"
+    },
+    "tenant_id": "spiritual",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": "24-11-2026 20:53",
+    "id": 200
+  },
+  {
+    "_id": {
+      "$oid": "6b055e95292d153c537e4594"
+    },
+    "tenant_id": "spiritual",
+    "key": "availability",
+    "label": "Availability",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "In stock / On request.",
+    "sort_order": 9,
+    "is_system": 0,
+    "created_at": "24-11-2026 20:53",
+    "id": 201
+  },
+  {
+    "_id": {
+      "$oid": "6b055e95292d153c537e4595"
+    },
+    "tenant_id": "spiritual",
+    "key": "lead_time",
+    "label": "Lead time",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "",
+    "sort_order": 10,
+    "is_system": 0,
+    "created_at": "24-11-2026 20:53",
+    "id": 202
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde43"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "name",
+    "label": "Name",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "What the bot calls this record.",
+    "sort_order": 0,
+    "is_system": 1,
+    "created_at": "25-11-2026 14:45",
+    "id": 203
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde44"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "category",
+    "label": "Category",
+    "type": "text",
+    "required": 1,
+    "options_json": [],
+    "help": "Groups records in the table and in the bot's menu.",
+    "sort_order": 1,
+    "is_system": 1,
+    "created_at": "25-11-2026 14:45",
+    "id": 204
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde45"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "short_label",
+    "label": "Tag",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "A small highlight, e.g. “Best seller”.",
+    "sort_order": 2,
+    "is_system": 1,
+    "created_at": "25-11-2026 14:45",
+    "id": 205
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde46"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "short_description",
+    "label": "Short description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The one line the bot replies with.",
+    "sort_order": 3,
+    "is_system": 1,
+    "created_at": "25-11-2026 14:45",
+    "id": 206
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde47"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "description",
+    "label": "Full description",
+    "type": "long_text",
+    "required": 0,
+    "options_json": [],
+    "help": "The detail read out when a customer asks for more.",
+    "sort_order": 4,
+    "is_system": 1,
+    "created_at": "25-11-2026 14:45",
+    "id": 207
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde48"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "is_active",
+    "label": "Visible to the bot",
+    "type": "boolean",
+    "required": 0,
+    "options_json": [],
+    "help": "Off keeps the record but hides it from the bot.",
+    "sort_order": 5,
+    "is_system": 1,
+    "created_at": "25-11-2026 14:45",
+    "id": 208
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde49"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "price",
+    "label": "Price",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Free text so a currency symbol is preserved. Blank when there is no price.",
+    "sort_order": 6,
+    "is_system": 0,
+    "created_at": "25-11-2026 14:45",
+    "id": 209
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d29f6188a9e1cbde4a"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "detail_url",
+    "label": "Link",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Where the customer can see it.",
+    "sort_order": 7,
+    "is_system": 0,
+    "created_at": "25-11-2026 14:45",
+    "id": 210
+  },
+  {
+    "_id": {
+      "$oid": "6b0659d39f6188a9e1cbde4b"
+    },
+    "tenant_id": "apex-horizon-motors-pune",
+    "key": "media_url",
+    "label": "Image URL",
+    "type": "text",
+    "required": 0,
+    "options_json": [],
+    "help": "Upload an image to host it and save its public URL.",
+    "sort_order": 8,
+    "is_system": 0,
+    "created_at": "25-11-2026 14:45",
+    "id": 211
+  }
+]

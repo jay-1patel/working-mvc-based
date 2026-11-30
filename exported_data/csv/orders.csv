@@ -1,0 +1,5 @@
+﻿_id,id,order_number,wa_id,items,total_amount,status,payment_status,created_at,source,tier,discount_applied,delivery_date,customer_name,customer_mobile,order_type,tenant_id,idempotency_key
+"{""$oid"": ""6afa93c5baab16bed28e461a""}",1,ORD-DUMMY-1001,919512777899,"[{""name"": ""Dummy accessory / service"", ""qty"": 1, ""price"": 125000.0}]",125000.0,placed,pending,2026-11-16 03:34:47,dummy,Bronze,0.0,,Riya Shah,919512777899,product,c,
+"{""$oid"": ""6afa93c5baab16bed28e461b""}",2,ORD-DUMMY-1002,919876543210,"[{""name"": ""Dummy accessory / service"", ""qty"": 1, ""price"": 89999.0}]",89999.0,confirmed,paid,2026-11-16 03:34:47,dummy,Bronze,0.0,,Amit Patel,919876543210,product,c,
+"{""$oid"": ""6afa93c5baab16bed28e461c""}",3,ORD-DUMMY-1003,918888777666,"[{""name"": ""Dummy accessory / service"", ""qty"": 1, ""price"": 4500.0}]",4500.0,delivered,paid,2026-11-16 03:34:47,dummy,Bronze,0.0,,Neha Joshi,918888777666,product,c,
+"{""$oid"": ""6afa93c5baab16bed28e461d""}",4,ORD-DUMMY-1004,917700998877,"[{""name"": ""Dummy accessory / service"", ""qty"": 1, ""price"": 22000.0}]",22000.0,processing,paid,2026-11-16 03:34:47,dummy,Bronze,0.0,,Kabir Mehta,917700998877,product,c,

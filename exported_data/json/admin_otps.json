@@ -1,0 +1,58 @@
+[
+  {
+    "_id": {
+      "$oid": "6afa946a989e653631b707b7"
+    },
+    "username": "root",
+    "otp_code": "$2b$12$0rgAckDhdvRBFuh4u/49ueRK.QyaH0fdS43xfTHZxmO9e./25VhQa",
+    "expires_at": {
+      "$date": "2026-11-16T05:38:10.643Z"
+    },
+    "created_at": {
+      "$date": "2026-11-16T05:28:10.643Z"
+    },
+    "id": 1
+  },
+  {
+    "_id": {
+      "$oid": "6afa94c8a7c9228d4865498a"
+    },
+    "username": "root",
+    "otp_code": "$2b$12$09u1fqp9sndGqCvrPnoCLOQ2cbUB8YNSGvbSoU7AYosc4/NJ7RIKq",
+    "expires_at": {
+      "$date": "2026-11-16T05:39:44.619Z"
+    },
+    "created_at": {
+      "$date": "2026-11-16T05:29:44.619Z"
+    },
+    "id": 2
+  },
+  {
+    "_id": {
+      "$oid": "6afa9522411b693cb4fa9a65"
+    },
+    "username": "root",
+    "otp_code": "$2b$12$3BC/m6RUNcJLtR14XLVh4uke/PV3NcxlAF46BqLtBoBNQ5mLMxmQ2",
+    "expires_at": {
+      "$date": "2026-11-16T05:41:14.015Z"
+    },
+    "created_at": {
+      "$date": "2026-11-16T05:31:14.015Z"
+    },
+    "id": 3
+  },
+  {
+    "_id": {
+      "$oid": "6afa9578134a8a20b14c919e"
+    },
+    "username": "root",
+    "otp_code": "$2b$12$q8vTNhYucn9uVglfHwWr0OiBt5lDKrKLS/sCTkRnOM8LkblhpbVw6",
+    "expires_at": {
+      "$date": "2026-11-16T05:42:40.911Z"
+    },
+    "created_at": {
+      "$date": "2026-11-16T05:32:40.911Z"
+    },
+    "id": 4
+  }
+]

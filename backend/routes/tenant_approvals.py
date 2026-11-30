@@ -36,7 +36,6 @@ router = APIRouter(tags=["tenant-approvals"])
 RequestType = Literal["create_tenant", "publish_profile"]
 RequestStatus = Literal["pending", "approved", "rejected"]
 
-
 class TenantChangeCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
@@ -51,20 +50,17 @@ class TenantChangeCreate(BaseModel):
     def strip_text(cls, value: str) -> str:
         return value.strip()
 
-
 class DecisionBody(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     decision: Literal["approved", "rejected"]
     note: str = Field(default="", max_length=2000)
 
-
 def _require_super_admin(admin: dict) -> None:
     # Do not use require_permission here: super admins bypass permissions while
     # tenant admins may be granted arbitrary permission switches.
     if admin.get("role") != "super_admin":
         raise HTTPException(status_code=403, detail="Super admin access is required")
-
 
 def _require_submitter(admin: dict) -> dict:
     """Only non-super admins with the manage_operations grant may queue changes."""
@@ -77,7 +73,6 @@ def _require_submitter(admin: dict) -> dict:
         raise HTTPException(status_code=403, detail="The manage_operations permission is required")
     return admin
 
-
 def _request_dict(row) -> dict:
     out = dict(row)
     raw = out.pop("payload_json", "{}")
@@ -89,7 +84,6 @@ def _request_dict(row) -> dict:
         except (ValueError, TypeError):
             out["payload"] = {}
     return out
-
 
 def _enrich_with_tenant(rows) -> list:
     """Attach the tenant registry record (display name, vertical, bound phone)
@@ -115,9 +109,7 @@ def _enrich_with_tenant(rows) -> list:
         out.append(request)
     return out
 
-
 _AUTH_BODY_KEYS = frozenset({"username", "session_id"})
-
 
 async def _parse_body(request: Request, model):
     """Validate JSON after dropping panel auth fields the frontend always sends.
@@ -141,7 +133,6 @@ async def _parse_body(request: Request, model):
             for error in exc.errors()
         ]
         raise HTTPException(status_code=422, detail=errors) from exc
-
 
 def _add_event(
     conn,
@@ -185,7 +176,6 @@ def _add_event(
         ),
     )
 
-
 # ── submission ────────────────────────────────────────────────────────────
 
 @router.post("/api/tenant-change-requests", status_code=201)
@@ -195,7 +185,6 @@ async def create_change_request(
 ):
     body = await _parse_body(request, TenantChangeCreate)
     return _create_change_request(body, current_admin)
-
 
 def _create_change_request(body: TenantChangeCreate, current_admin: dict):
     _require_submitter(current_admin)
@@ -451,7 +440,6 @@ def _create_change_request(body: TenantChangeCreate, current_admin: dict):
     # Credentials / manage_operations already authorize the admin — apply now.
     return _auto_apply_submitted_request(row, current_admin)
 
-
 # ── listing ────────────────────────────────────────────────────────────────
 
 def queue_publish_for_approval(tenant_id: str, current_admin: dict) -> dict:
@@ -547,7 +535,6 @@ def queue_publish_for_approval(tenant_id: str, current_admin: dict) -> dict:
     )
     return {"request": _enrich_with_tenant([refreshed])[0]}
 
-
 def _list_my_requests_payload(current_admin: dict) -> dict:
     """The signed-in admin's own submissions, newest first."""
     _require_submitter(current_admin)
@@ -570,24 +557,15 @@ def _list_my_requests_payload(current_admin: dict) -> dict:
     finally:
         conn.close()
 
-
 @router.post("/api/tenant-change-requests/mine")
 def list_my_requests_post(current_admin: dict = Depends(get_current_admin)):
     """Session-auth list of the signed-in admin's submissions (POST)."""
     return _list_my_requests_payload(current_admin)
 
-
-@router.get("/api/tenant-change-requests")
-def list_my_requests(current_admin: dict = Depends(get_current_admin)):
-    """Legacy GET list; prefer POST /api/tenant-change-requests/mine."""
-    return _list_my_requests_payload(current_admin)
-
-
 class AdminTenantChangeListRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     status: Optional[RequestStatus] = None
-
 
 def _list_all_requests_payload(current_admin: dict, status: Optional[RequestStatus] = None) -> dict:
     _require_super_admin(current_admin)
@@ -616,16 +594,6 @@ def _list_all_requests_payload(current_admin: dict, status: Optional[RequestStat
     finally:
         conn.close()
 
-
-@router.get("/api/admin/tenant-change-requests")
-def list_all_requests(
-    status: Optional[RequestStatus] = Query(default=None),
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST /api/admin/tenant-change-requests."""
-    return _list_all_requests_payload(current_admin, status)
-
-
 @router.post("/api/admin/tenant-change-requests")
 def list_all_requests_post(
     body: Optional[AdminTenantChangeListRequest] = None,
@@ -633,7 +601,6 @@ def list_all_requests_post(
 ):
     status = body.status if body is not None else None
     return _list_all_requests_payload(current_admin, status)
-
 
 def _list_request_events_payload(request_id: int, current_admin: dict) -> dict:
     _require_super_admin(current_admin)
@@ -663,23 +630,12 @@ def _list_request_events_payload(request_id: int, current_admin: dict) -> dict:
     finally:
         conn.close()
 
-
-@router.get("/api/admin/tenant-change-requests/{request_id}/events")
-def list_request_events(
-    request_id: int,
-    current_admin: dict = Depends(get_current_admin),
-):
-    """Legacy GET; prefer POST .../events."""
-    return _list_request_events_payload(request_id, current_admin)
-
-
 @router.post("/api/admin/tenant-change-requests/{request_id}/events")
 def list_request_events_post(
     request_id: int,
     current_admin: dict = Depends(get_current_admin),
 ):
     return _list_request_events_payload(request_id, current_admin)
-
 
 # ── decision ────────────────────────────────────────────────────────────────
 
@@ -757,7 +713,6 @@ def _auto_apply_submitted_request(row: dict, current_admin: dict) -> dict:
         current_admin.get("username"),
     )
     return {"request": _enrich_with_tenant([result])[0]}
-
 
 def _apply_request(row: dict) -> int:
     """Apply an approved request. Returns the published version number."""
@@ -837,7 +792,6 @@ def _apply_request(row: dict) -> int:
     )
     return version
 
-
 def _scope_requester_to_tenant(row: dict) -> None:
     """Approving a company's registration claims it for the admin who
     submitted it: an unscoped admin becomes a tenant admin for that company.
@@ -858,7 +812,6 @@ def _scope_requester_to_tenant(row: dict) -> None:
     logger.info(
         "TENANT_CHANGE_SCOPED | admin=%s | tenant=%s", username, tenant_id,
     )
-
 
 @router.post("/api/admin/tenant-change-requests/{request_id}/decision")
 async def decide_request(

@@ -319,9 +319,8 @@ def is_valid_phone_input(value: str, wanted: int = 10) -> bool:
     # like "+91 12345678" totals 10 digits but only 8 after the country code, so
     # it must NOT pass the bare-length rule below.
     def _indian_subscriber_ok(subscriber: str) -> bool:
-        # A 10-digit local number has to be an Indian mobile. Landlines and
-        # 1–5 prefixes are not accepted on the chat/checkout path.
-        return wanted != 10 or (bool(subscriber) and subscriber[0] in "6789")
+        # Any 10-digit local number is accepted (optional +91 / 91 / leading 0).
+        return wanted != 10 or (bool(subscriber) and len(subscriber) == wanted)
 
     if raw.startswith("+"):
         return any(

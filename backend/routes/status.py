@@ -8,7 +8,6 @@ from routes.auth import require_super_admin
 logger = logging.getLogger("chiki_webhook")
 router = APIRouter(prefix="/webhook")
 
-
 def _bound_waba_count() -> int:
     try:
         try:
@@ -19,7 +18,6 @@ def _bound_waba_count() -> int:
     except Exception:
         logger.debug("STATUS_WABA_COUNT_SKIP", exc_info=True)
         return 0
-
 
 def _send2_configured() -> bool:
     """True when Send2 creds resolve from vault or admins (not .env)."""
@@ -33,8 +31,7 @@ def _send2_configured() -> bool:
     except Exception:
         return False
 
-
-@router.get("/logs")
+@router.post('/logs')
 def get_webhook_logs(
     limit: int = 50,
     direction: str = None,
@@ -42,14 +39,12 @@ def get_webhook_logs(
 ):
     return list_webhook_logs(limit=limit, direction=direction)
 
-
-@router.delete("/logs")
+@router.post('/logs/delete')
 def clear_webhook_logs_endpoint(current_admin: dict = Depends(require_super_admin)):
     clear_webhook_logs()
     return {"status": "logs cleared"}
 
-
-@router.get("/status")
+@router.post('/status')
 def webhook_status():
     """Public status endpoint — never leaks secrets (see BUG-06 / M6)."""
     bound = _bound_waba_count()
@@ -72,8 +67,7 @@ def webhook_status():
         },
     }
 
-
-@router.get("/health")
+@router.post('/health')
 def health_check(current_admin: dict = Depends(require_super_admin)):
     """Report whether messaging credentials are configured.
 
@@ -92,7 +86,6 @@ def health_check(current_admin: dict = Depends(require_super_admin)):
         },
     }
 
-
-@router.get("/logs/stats")
+@router.post('/logs/stats')
 def webhook_logs_stats(current_admin: dict = Depends(require_super_admin)):
     return get_webhook_stats()

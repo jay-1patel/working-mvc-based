@@ -82,6 +82,7 @@ VERTICALS = (
     "healthcare",
     "real_estate",
     "automotive",
+    "spiritual",
     "generic",
 )
 
@@ -651,6 +652,9 @@ class MenuButton(_Base):
     flow: Optional[str] = None
     # Optional intent to route to when tapped.
     intent: Optional[str] = None
+    # Optional nested list menu key (see MenuSpec.submenus). When set, a tap
+    # opens that submenu instead of answering an intent.
+    opens_submenu: Optional[str] = None
 
 
 def _menu_button_title_key(title: str) -> str:
@@ -668,7 +672,10 @@ def _prefer_menu_button(existing: Dict[str, Any], challenger: Dict[str, Any]) ->
         keep, drop = challenger, existing
     # Fill blanks on the survivor from the discarded clone (kit text, icons…).
     out = dict(keep)
-    for key in ("description", "section", "icon", "intent", "flow", "requires_feature"):
+    for key in (
+        "description", "section", "icon", "intent", "flow",
+        "requires_feature", "opens_submenu",
+    ):
         if not out.get(key) and drop.get(key):
             out[key] = drop[key]
     if out.get("enabled") is None and drop.get("enabled") is not None:
@@ -737,6 +744,9 @@ class MenuSpec(_Base):
     footer: str = "Or type your question directly"
     button_text: str = "Show Options"
     buttons: List[MenuButton] = Field(default_factory=list)
+    # Nested WhatsApp lists keyed by parent ``opens_submenu`` / submenu id.
+    # Not shown on the home menu — opened only when a parent row is tapped.
+    submenus: Dict[str, List[MenuButton]] = Field(default_factory=dict)
 
     @field_validator("buttons", mode="before")
     @classmethod
@@ -744,12 +754,46 @@ class MenuSpec(_Base):
         """Last-line defence: kit slug ids must not double vertical default titles."""
         return _dedupe_menu_button_dicts(value) if isinstance(value, list) else value
 
+    @field_validator("submenus", mode="before")
+    @classmethod
+    def _normalize_submenus(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return {}
+        out: Dict[str, Any] = {}
+        for key, rows in value.items():
+            kid = str(key or "").strip()
+            if not kid:
+                continue
+            if isinstance(rows, list):
+                out[kid] = _dedupe_menu_button_dicts(rows)
+            else:
+                out[kid] = []
+        return out
+
     def visible_buttons(
         self, features: Features, *, in_business_hours: bool = True
     ) -> List[MenuButton]:
         """Filter menu visibility. Services remain the real entitlement gate."""
         out = []
         for b in self.buttons:
+            if not b.enabled:
+                continue
+            if not (getattr(b, "title", None) or "").strip():
+                continue
+            if b.requires_feature and not features.is_on(b.requires_feature):
+                continue
+            if b.out_of_hours_only and in_business_hours:
+                continue
+            out.append(b)
+        return sorted(out, key=lambda b: b.sort_order)
+
+    def submenu_buttons(
+        self, submenu_id: str, features: Features, *, in_business_hours: bool = True
+    ) -> List[MenuButton]:
+        """Visible rows for one nested submenu id."""
+        rows = self.submenus.get(str(submenu_id or "").strip()) or []
+        out = []
+        for b in rows:
             if not b.enabled:
                 continue
             if not (getattr(b, "title", None) or "").strip():

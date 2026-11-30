@@ -1,0 +1,70 @@
+{
+  "info": {
+    "name": "Language menu",
+    "description": "POST-only APIs to read/set features.language_menu for a tenant.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:9000" },
+    { "key": "username", "value": "cars" },
+    { "key": "session_id", "value": "cars-static-session" },
+    { "key": "tenant_id", "value": "spiritual" }
+  ],
+  "item": [
+    {
+      "name": "Language menu status",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "username", "value": "{{username}}" },
+          { "key": "session_id", "value": "{{session_id}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": "{{base_url}}/api/admin/tenants/{{tenant_id}}/language-menu/status"
+      }
+    },
+    {
+      "name": "Language menu enable",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "username", "value": "{{username}}" },
+          { "key": "session_id", "value": "{{session_id}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"publish\": true\n}" },
+        "url": "{{base_url}}/api/admin/tenants/{{tenant_id}}/language-menu/enable"
+      }
+    },
+    {
+      "name": "Language menu disable",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "username", "value": "{{username}}" },
+          { "key": "session_id", "value": "{{session_id}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"publish\": true\n}" },
+        "url": "{{base_url}}/api/admin/tenants/{{tenant_id}}/language-menu/disable"
+      }
+    },
+    {
+      "name": "Language menu set",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "username", "value": "{{username}}" },
+          { "key": "session_id", "value": "{{session_id}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"enabled\": true,\n  \"publish\": false\n}"
+        },
+        "url": "{{base_url}}/api/admin/tenants/{{tenant_id}}/language-menu/set"
+      }
+    }
+  ]
+}

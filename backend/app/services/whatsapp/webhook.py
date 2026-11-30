@@ -628,6 +628,38 @@ async def _process_and_reply(
         except Exception as e:
             logger.error("Language handling failed for %r: %s", user_text, e)
 
+        # ── NESTED PROFILE SUBMENUS (Melas → Kumbh → topics, …) ────────
+        try:
+            from backend.services import menu_hierarchy
+            sub_result = await menu_hierarchy.handle_submenu_action(
+                wa_id,
+                user_text,
+                tenant_id=tenant_id,
+                pressed_id=pressed_id or "",
+            )
+            if sub_result and sub_result.get("handled"):
+                action = sub_result.get("action")
+                submenu_id = sub_result.get("submenu_id")
+                save_chat(
+                    wa_id, sender_name, user_text,
+                    f"[submenu] {submenu_id}", "submenu",
+                )
+                logger.info(
+                    "SUBMENU_ACTION | %s | submenu=%s | trigger=%s",
+                    wa_id, submenu_id, sub_result.get("trigger"),
+                )
+                response_time_ms = int((time.time() - start_time) * 1000)
+                log_webhook(
+                    "outgoing", "/webhook/submenu",
+                    json.dumps({"to": wa_id, "submenu_id": submenu_id}),
+                    200, f"Submenu {submenu_id}",
+                    response_time_ms=response_time_ms, wa_id=wa_id,
+                    tenant_id=tenant_id, message_id=msg_id,
+                )
+                return
+        except Exception as e:
+            logger.error("Submenu handling failed for %r: %s", user_text, e)
+
         # ── TOUR PACKAGE BROWSING ───────────────────────────────────────
         # The package catalogue is an interactive list menu, not a text
         # answer: a tapped row shows the package card and a booking button.

@@ -1,8 +1,9 @@
 """Conversation language preference + text translation.
 
-Generic (not spiritual-only): any tenant can publish ``lang_en`` / ``lang_hi`` /
-``lang_bn`` menu rows. Once the user picks a language it is stored on the user
-state and outbound replies can be generated/translated into that language.
+Default language is English. The main menu only shows **Change Language**
+(not EN/HI/BN). Tapping that opens the three-language picker; choosing one
+keeps the whole conversation in that language until they change it again.
+Free-text questions never set the language.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from typing import Any, Optional
 logger = logging.getLogger("services.conversation_language")
 
 SUPPORTED_LANGS = ("en", "hi", "bn")
+DEFAULT_LANG = "en"
 LANG_BUTTON_PREFIX = "lang_"
 CHANGE_LANGUAGE_ID = "menu_change_language"
 
@@ -140,7 +142,7 @@ def _state(wa_id: str, tenant_id: str | None) -> dict:
 
 
 def get_preferred_lang(wa_id: str, tenant_id: str | None = None) -> Optional[str]:
-    """Selected conversation language, or None if the user has not chosen yet."""
+    """Menu-selected language, or None when the user has not chosen yet (default English)."""
     row = _state(wa_id, tenant_id)
     ctx = row.get("context_json") if isinstance(row.get("context_json"), dict) else {}
     if not isinstance(ctx, dict):
@@ -154,6 +156,11 @@ def get_preferred_lang(wa_id: str, tenant_id: str | None = None) -> Optional[str
         if lang in SUPPORTED_LANGS:
             return lang
     return None
+
+
+def effective_reply_lang(wa_id: str, tenant_id: str | None = None) -> str:
+    """Language used for outbound replies: menu choice, else English."""
+    return get_preferred_lang(wa_id, tenant_id) or DEFAULT_LANG
 
 
 def set_preferred_lang(wa_id: str, lang: str, *, tenant_id: str | None = None) -> bool:
@@ -216,10 +223,11 @@ def tenant_has_language_menu(tenant_id: str | None) -> bool:
 
 
 def split_menu_buttons(buttons: list) -> tuple[list, list]:
-    """Split profile menu buttons into (language_buttons, content_buttons).
+    """Split profile menu buttons into (lang_* picker rows, content rows).
 
-    ``menu_change_language`` stays with content so it appears after a language
-    is chosen. Pure ``lang_*`` rows are the first-screen picker only.
+    Main WhatsApp menu uses content only (includes ``menu_change_language``).
+    ``lang_*`` rows are never shown on the home list — they appear only after
+    the user taps Change Language (see ``_send_language_menu``).
     """
     lang_btns: list = []
     content_btns: list = []
@@ -297,17 +305,17 @@ async def localize_reply(
     *,
     tenant_id: str | None = None,
 ) -> str:
-    """Rewrite outbound reply into the user's preferred language when set."""
-    lang = get_preferred_lang(wa_id, tenant_id)
-    if not lang or lang == "en":
+    """Rewrite outbound reply into the effective conversation language (default English)."""
+    lang = effective_reply_lang(wa_id, tenant_id)
+    if lang == DEFAULT_LANG:
         return text
     return await translate_text(text, lang)
 
 
 def reply_language_instruction(wa_id: str, tenant_id: str | None = None) -> str:
-    """Snippet to append to LLM system prompts so answers are written in-lang."""
-    lang = get_preferred_lang(wa_id, tenant_id)
-    if not lang or lang == "en":
+    """Snippet to append to LLM system prompts so answers stay in the selected language."""
+    lang = effective_reply_lang(wa_id, tenant_id)
+    if lang == DEFAULT_LANG:
         return ""
     name = LANG_META[lang]["name"]
     return (
@@ -323,18 +331,22 @@ async def handle_language_action(
     tenant_id: str | None = None,
     pressed_id: str = "",
 ) -> Optional[dict[str, Any]]:
-    """Handle language picker / change-language taps. Returns result if handled."""
-    if not tenant_has_language_menu(tenant_id) and not is_language_button_id(pressed_id):
-        # Still allow explicit lang_* ids even if profile temporarily stale.
-        trigger = pressed_id or message
-        if not is_language_button_id(trigger) and parse_language_choice(trigger) is None:
-            return None
-        if not is_language_button_id(trigger) and parse_language_choice(message) is None:
-            return None
+    """Handle Change Language + lang_* picker taps only (not free-text)."""
+    pressed = str(pressed_id or "").strip()
+    raw_message = str(message or "").strip()
+    feature_on = tenant_has_language_menu(tenant_id)
+    from_menu = is_language_button_id(pressed) or is_language_button_id(raw_message)
 
-    trigger = (pressed_id or message or "").strip()
-    choice = parse_language_choice(pressed_id) or parse_language_choice(message)
+    # Only explicit language / change-language button ids (list row id).
+    choice = None
+    if is_language_button_id(pressed):
+        choice = parse_language_choice(pressed)
+    elif is_language_button_id(raw_message):
+        choice = parse_language_choice(raw_message)
+
     if choice is None:
+        return None
+    if not feature_on and not from_menu:
         return None
 
     try:
@@ -363,6 +375,7 @@ async def handle_language_action(
         except Exception:
             logger.debug("post-language main menu send failed", exc_info=True)
 
+    trigger = pressed or raw_message
     return {"handled": True, "action": "language_set", "lang": choice, "trigger": trigger}
 
 

@@ -33,8 +33,28 @@ logger = logging.getLogger("faq_bot")
 # Constants
 # ─────────────────────────────────────────────
 EMBEDDING_MODEL     = EMBEDDING_MODEL_PATH
-_local_ce_path      = os.path.join(os.path.dirname(__file__), "..", "models", "ettin-reranker-68m-v1")
-CROSS_ENCODER_MODEL = _local_ce_path if os.path.exists(_local_ce_path) else "BAAI/bge-reranker-base"
+# Multilingual reranker (HI/BN/EN). Prefer local weights under backend/models.
+_CE_HF_ID = "BAAI/bge-reranker-v2-m3"
+_models_root = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "models"))
+_local_ce_candidates = (
+    os.path.join(_models_root, "BAAI", "bge-reranker-v2-m3"),
+    os.path.join(_models_root, "bge-reranker-v2-m3"),
+)
+_local_ce_path = next(
+    (
+        p for p in _local_ce_candidates
+        if os.path.isdir(p) and (
+            os.path.exists(os.path.join(p, "config.json"))
+            or os.path.exists(os.path.join(p, "model.safetensors"))
+            or os.path.exists(os.path.join(p, "pytorch_model.bin"))
+        )
+    ),
+    "",
+)
+CROSS_ENCODER_MODEL = (
+    os.getenv("CROSS_ENCODER_MODEL")
+    or (_local_ce_path if _local_ce_path else _CE_HF_ID)
+)
 
 _model_cfg_path = os.path.join(EMBEDDING_MODEL, "config.json")
 if os.path.exists(_model_cfg_path):
@@ -460,6 +480,7 @@ if hasattr(embedding_model, "get_sentence_embedding_dimension"):
     EMBEDDING_DIM = embedding_model.get_sentence_embedding_dimension()
 elif hasattr(embedding_model, "get_embedding_dimension"):
     EMBEDDING_DIM = embedding_model.get_embedding_dimension()
+logger.info("Loading cross-encoder reranker from %s", CROSS_ENCODER_MODEL)
 cross_encoder   = CrossEncoder(CROSS_ENCODER_MODEL)
 
 

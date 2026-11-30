@@ -27,6 +27,7 @@ VERTICAL_TO_COMPANY_TYPE = {
     "healthcare": "healthcare",
     "real_estate": "generic",
     "automotive": "automotive",
+    "spiritual": "spiritual",
     "generic": "generic",
 }
 
@@ -1348,6 +1349,304 @@ _AUTOMOTIVE = {
 }
 
 
+# ── spiritual (melas / yatras / pilgrimages / temples) ────────────────────
+
+def _spiritual_topic_rows(prefix: str, place: str) -> List[Dict[str, Any]]:
+    """Leaf topics under one mela / yatra / pilgrimage / temple group."""
+    specs = [
+        ("guide", "Spiritual Guide", f"Guidance for {place}"),
+        ("darshan", "Temple Darshan", f"Darshan at {place}"),
+        ("arti", "Temple Arti", f"Arti timings at {place}"),
+        ("stay", "Accommodation", f"Stay near {place}"),
+        ("travel", "Travel Assist", f"Travel help for {place}"),
+        ("bathing", "Holy Bathing", f"Bathing / rituals at {place}"),
+        ("calendar", "Calendar", f"Dates & calendar for {place}"),
+        ("emergency", "Emergency", f"Emergency help at {place}"),
+    ]
+    rows: List[Dict[str, Any]] = []
+    for i, (suffix, title, desc) in enumerate(specs):
+        intent = f"{prefix}_{suffix}"
+        rows.append({
+            "id": f"menu_{intent}",
+            "title": title[:20],
+            "description": desc[:72],
+            "section": "Topics",
+            "icon": "",
+            "sort_order": i,
+            "enabled": True,
+            "intent": intent,
+        })
+    return rows
+
+
+def _spiritual_topic_intents(prefix: str, place: str) -> List[Dict[str, Any]]:
+    labels = {
+        "guide": "Spiritual Guide",
+        "darshan": "Temple Darshan",
+        "arti": "Temple Arti",
+        "stay": "Accommodation",
+        "travel": "Travel Assistance",
+        "bathing": "Holy Bathing",
+        "calendar": "Calendar",
+        "emergency": "Emergency Help",
+    }
+    out: List[Dict[str, Any]] = []
+    for suffix, label in labels.items():
+        name = f"{prefix}_{suffix}"
+        out.append({
+            "name": name,
+            "examples": [f"{place} {label}", f"{place} {suffix}"],
+            "keywords": [place.lower(), suffix, label.lower()],
+            "answer": (
+                f"*{place} — {label}*\n\n"
+                f"Ask your question about {label.lower()} at {place}, e.g.\n"
+                f"_{place} {label.lower()} timings_ or _{place} how to reach_."
+            ),
+            "enabled": True,
+        })
+    return out
+
+
+_SPIRITUAL = {
+    "vertical": "spiritual",
+    "display_name": "Universal Spiritual AI",
+    "brand": {
+        "name": "Universal Spiritual AI",
+        "bot_name": "Aastha",
+        "tagline": "AI companion for Melas, Yatras and pilgrimage places",
+        "signature": "May peace and blessings be with you. — Aastha",
+    },
+    "prompt": {
+        "name": "Spiritual Guide",
+        "tone": "warm, respectful, and clear",
+        "industry": "spiritual travel, pilgrimage and temple guidance",
+        "domain_specific_queries": (
+            "melas, yatras, pilgrimages, temples, darshan, arti, bathing, "
+            "travel, stay, calendar, or emergency help"
+        ),
+        "domain_specific_topics": (
+            "Kumbh Mela, Gangasagar, Rath Yatra, Char Dham, Sapta Puri, "
+            "Jyotirlingas, temple darshan, arti timings, how to reach, stay"
+        ),
+        "support_trigger_topics": (
+            "lost and found, medical emergency, crowd issues, booking disputes, refunds"
+        ),
+        "complex_topics": (
+            "multi-stop yatra planning, group pilgrimage logistics, special darshan, "
+            "accessibility needs"
+        ),
+        "listing_type": "melas, yatras, pilgrimages, or temples",
+        "keywords": [
+            "mela", "yatra", "pilgrimage", "temple", "darshan", "arti", "kumbh",
+            "gangasagar", "jyotirling", "char dham", "spiritual", "tirth",
+        ],
+    },
+    "features": {
+        "cart": False, "buy_now": False, "orders": False, "track_order": False,
+        "returns": False, "brochure_pdf": False, "distributors": False,
+        "offerings": False, "offering_details": False,
+        "lead_capture": True, "quote": False, "callback": True, "book_appointment": False,
+        "handoff": True, "faq": True, "kb": True, "complaints": True, "campaigns": False,
+        "human_handover": True,
+        # Change Language on main menu; EN/HI/BN only after that tap.
+        "language_menu": True,
+    },
+    "vocabulary": {
+        "item_noun": "paths", "item_noun_singular": "path",
+        "browse_label": "Options", "catalog_label": "Guide",
+        "catalog_noun": "guide",
+        "order_noun": "request", "order_noun_plural": "requests",
+        "cart_noun": "shortlist", "checkout_label": "Continue",
+        "brochure_label": "Guide", "brochure_noun": "guide",
+        "offer_noun": "seva", "offer_noun_plural": "sevas",
+        "lead_noun": "enquiry", "enquiry_label": "Enquire",
+        "quote_label": "Get Details", "callback_label": "Request a Callback",
+        "support_label": "Help", "track_label": "Track Request",
+    },
+    "menu": {
+        "key": "kb_main",
+        "body": "Namaste. Choose a path:\nMelas · Yatras · Pilgrimages · Temples\n\nOr type your question directly.",
+        "footer": "Or type your question directly",
+        "button_text": "Show Options",
+        "buttons": [
+            # lang_* + Change Language are injected by ensure_language_menu().
+            {
+                "id": "menu_melas",
+                "title": "Melas",
+                "description": "Kumbh · Gangasagar",
+                "section": "Paths",
+                "icon": "",
+                "sort_order": 10,
+                "enabled": True,
+                "opens_submenu": "menu_melas",
+            },
+            {
+                "id": "menu_yatras",
+                "title": "Yatras",
+                "description": "Jagannath Rath Yatra",
+                "section": "Paths",
+                "icon": "",
+                "sort_order": 11,
+                "enabled": True,
+                "opens_submenu": "menu_yatras",
+            },
+            {
+                "id": "menu_pilgrimages",
+                "title": "Pilgrimages",
+                "description": "Char Dham · Sapta Puri",
+                "section": "Paths",
+                "icon": "",
+                "sort_order": 12,
+                "enabled": True,
+                "opens_submenu": "menu_pilgrimages",
+            },
+            {
+                "id": "menu_temples",
+                "title": "Temples",
+                "description": "North · South · Gujarat · Jyotirling",
+                "section": "Paths",
+                "icon": "",
+                "sort_order": 13,
+                "enabled": True,
+                "opens_submenu": "menu_temples",
+            },
+        ],
+        "submenus": {
+            "menu_melas": [
+                {
+                    "id": "menu_kumbh",
+                    "title": "Kumbh Mela",
+                    "description": "Sangam · bathing · stay",
+                    "section": "Melas",
+                    "sort_order": 0,
+                    "enabled": True,
+                    "opens_submenu": "menu_kumbh",
+                },
+                {
+                    "id": "menu_gangasagar",
+                    "title": "Gangasagar Mela",
+                    "description": "Kapil Muni · bathing · stay",
+                    "section": "Melas",
+                    "sort_order": 1,
+                    "enabled": True,
+                    "opens_submenu": "menu_gangasagar",
+                },
+            ],
+            "menu_yatras": [
+                {
+                    "id": "menu_rath_yatra",
+                    "title": "Jagannath Rath",
+                    "description": "Puri Rath Yatra",
+                    "section": "Yatras",
+                    "sort_order": 0,
+                    "enabled": True,
+                    "opens_submenu": "menu_rath_yatra",
+                },
+            ],
+            "menu_pilgrimages": [
+                {
+                    "id": "menu_char_dham",
+                    "title": "Char Dham",
+                    "description": "Four sacred abodes",
+                    "section": "Pilgrimages",
+                    "sort_order": 0,
+                    "enabled": True,
+                    "opens_submenu": "menu_char_dham",
+                },
+                {
+                    "id": "menu_sapta_puri",
+                    "title": "Sapta Puri",
+                    "description": "Seven holy cities",
+                    "section": "Pilgrimages",
+                    "sort_order": 1,
+                    "enabled": True,
+                    "opens_submenu": "menu_sapta_puri",
+                },
+            ],
+            "menu_temples": [
+                {
+                    "id": "menu_north_temples",
+                    "title": "North Temples",
+                    "description": "North India temples",
+                    "section": "Temples",
+                    "sort_order": 0,
+                    "enabled": True,
+                    "opens_submenu": "menu_north_temples",
+                },
+                {
+                    "id": "menu_south_temples",
+                    "title": "South Temples",
+                    "description": "South India temples",
+                    "section": "Temples",
+                    "sort_order": 1,
+                    "enabled": True,
+                    "opens_submenu": "menu_south_temples",
+                },
+                {
+                    "id": "menu_gujarat",
+                    "title": "Best of Gujarat",
+                    "description": "Gujarat temples",
+                    "section": "Temples",
+                    "sort_order": 2,
+                    "enabled": True,
+                    "opens_submenu": "menu_gujarat",
+                },
+                {
+                    "id": "menu_jyotirling",
+                    "title": "12 Jyotirlingas",
+                    "description": "Jyotirling pilgrimage",
+                    "section": "Temples",
+                    "sort_order": 3,
+                    "enabled": True,
+                    "opens_submenu": "menu_jyotirling",
+                },
+            ],
+            "menu_kumbh": _spiritual_topic_rows("kumbh", "Kumbh Mela"),
+            "menu_gangasagar": _spiritual_topic_rows("gangasagar", "Gangasagar Mela"),
+            "menu_rath_yatra": _spiritual_topic_rows("rath_yatra", "Jagannath Rath Yatra"),
+            "menu_char_dham": _spiritual_topic_rows("char_dham", "Char Dham"),
+            "menu_sapta_puri": _spiritual_topic_rows("sapta_puri", "Sapta Puri"),
+            "menu_north_temples": _spiritual_topic_rows("north_temples", "North Temples"),
+            "menu_south_temples": _spiritual_topic_rows("south_temples", "South Temples"),
+            "menu_gujarat": _spiritual_topic_rows("gujarat", "Gujarat Temples"),
+            "menu_jyotirling": _spiritual_topic_rows("jyotirling", "12 Jyotirlingas"),
+        },
+    },
+    "intents": _intents(
+        _GREETING,
+        *_spiritual_topic_intents("kumbh", "Kumbh Mela"),
+        *_spiritual_topic_intents("gangasagar", "Gangasagar Mela"),
+        *_spiritual_topic_intents("rath_yatra", "Jagannath Rath Yatra"),
+        *_spiritual_topic_intents("char_dham", "Char Dham"),
+        *_spiritual_topic_intents("sapta_puri", "Sapta Puri"),
+        *_spiritual_topic_intents("north_temples", "North Temples"),
+        *_spiritual_topic_intents("south_temples", "South Temples"),
+        *_spiritual_topic_intents("gujarat", "Gujarat Temples"),
+        *_spiritual_topic_intents("jyotirling", "12 Jyotirlingas"),
+        _SUPPORT,
+        _CONTACT_HUMAN,
+    ),
+    "guardrails": {
+        "never_state": [
+            "guaranteed darshan time",
+            "guaranteed room availability",
+            "medical diagnosis",
+        ],
+        "escalate_keywords": [
+            "lost child", "medical emergency", "ambulance", "stampede", "crowd crush",
+        ],
+        "escalation_message": (
+            "This sounds urgent. Please stay safe — I'm connecting you with our team now."
+        ),
+        "forbidden_terms": ["add to cart", "buy now", "checkout"],
+    },
+    "business_hours": {
+        "timezone": "Asia/Kolkata",
+        "open": "06:00", "close": "22:00", "open_days": [0, 1, 2, 3, 4, 5, 6],
+    },
+}
+
+
 VERTICAL_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "ecommerce": _ECOMMERCE,
     "it_software": _IT_SOFTWARE,
@@ -1357,6 +1656,7 @@ VERTICAL_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "healthcare": _HEALTHCARE,
     "real_estate": _REAL_ESTATE,
     "automotive": _AUTOMOTIVE,
+    "spiritual": _SPIRITUAL,
     "generic": _GENERIC,
 }
 

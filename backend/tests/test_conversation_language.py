@@ -43,6 +43,64 @@ class ConversationLanguageTests(unittest.TestCase):
         ):
             self.assertEqual(lang.get_preferred_lang("wa-1", "spiritual"), "hi")
 
+    def test_effective_reply_lang_defaults_to_english(self):
+        with patch.object(lang, "_state", return_value={"lang": "en", "context_json": {}}):
+            self.assertEqual(lang.effective_reply_lang("wa-1", "spiritual"), "en")
+        with patch.object(
+            lang,
+            "_state",
+            return_value={"lang": "hi", "context_json": {"preferred_lang": "hi", "preferred_lang_set": True}},
+        ):
+            self.assertEqual(lang.effective_reply_lang("wa-1", "spiritual"), "hi")
+
+    def test_handle_language_action_ignores_free_text_after_preference(self):
+        async def _run():
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value="hi"
+            ):
+                # Asking in English/Hindi must NOT flip language once already set.
+                out = await lang.handle_language_action(
+                    "wa-1", "Hindi temples near Ganga", tenant_id="spiritual", pressed_id="",
+                )
+                self.assertIsNone(out)
+
+        import asyncio
+        asyncio.run(_run())
+
+    def test_handle_language_action_accepts_menu_button(self):
+        async def _run():
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value=None
+            ), patch.object(lang, "set_preferred_lang", return_value=True) as set_lang, patch(
+                "backend.services.whatsapp_sender.send_text_message", return_value=True
+            ), patch(
+                "backend.services.conversation_language._send_language_menu", return_value=None
+            ), patch(
+                "app.services.whatsapp.flows.customer_b2c.workflows._send_main_menu", return_value=None
+            ):
+                out = await lang.handle_language_action(
+                    "wa-1", "Hindi", tenant_id="spiritual", pressed_id="lang_hi",
+                )
+                self.assertTrue(out and out.get("handled"))
+                self.assertEqual(out.get("lang"), "hi")
+                set_lang.assert_called_once()
+
+        import asyncio
+        asyncio.run(_run())
+
+    def test_free_text_hindi_does_not_set_language_without_menu_tap(self):
+        async def _run():
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value=None
+            ):
+                out = await lang.handle_language_action(
+                    "wa-1", "Hindi", tenant_id="spiritual", pressed_id="",
+                )
+                self.assertIsNone(out)
+
+        import asyncio
+        asyncio.run(_run())
+
 
 if __name__ == "__main__":
     unittest.main()

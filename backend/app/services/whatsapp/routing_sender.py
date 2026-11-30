@@ -505,8 +505,11 @@ def send_whatsapp_list_menu(to, header_text, body_text, button_text, sections, f
             api_row = {
                 "id": rid,
                 "title": str(row.get("title", "") or "")[:24],
-                "description": str(row.get("description", "") or "")[:72],
             }
+            desc = str(row.get("description", "") or "").strip()[:72]
+            # Empty description can trigger Meta #131009 on some Send2 paths.
+            if desc:
+                api_row["description"] = desc
             api_section["rows"].append(api_row)
         if api_section["rows"]:
             api_sections.append(api_section)
@@ -606,10 +609,18 @@ def send_whatsapp_list_menu(to, header_text, body_text, button_text, sections, f
             "LIST_MENU_UNRELIABLE_OK | to=%s | status=%s | body=%s",
             clean_to, resp.status_code, (resp.text or "")[:200],
         )
-        return False
     except Exception as e:
         logger.error(f"send2.digital list menu send failed: {e}")
-        return False
+
+    # Final fallback: numbered text via session-msg-send (always delivers).
+    try:
+        fallback = format_list_menu_as_text(norm_body, api_sections, footer)
+        if fallback and send_whatsapp_message(to, fallback, tenant_id=tenant_id):
+            logger.info("LIST_MENU_TEXT_FALLBACK | to=%s | rows=%d", clean_to, row_count)
+            return True
+    except Exception as e:
+        logger.error("LIST_MENU_TEXT_FALLBACK_FAILED | to=%s | error=%s", clean_to, e)
+    return False
 
 
 def format_list_menu_as_text(body_text, sections, footer_text=None) -> str:

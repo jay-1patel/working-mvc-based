@@ -410,6 +410,28 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
         except Exception as exc:
             logger.debug("language handling failed for %s: %s", wa_id, exc)
 
+        # 1b4. Nested profile submenus (e.g. Melas → Gangasagar → topics).
+        try:
+            try:
+                from services import menu_hierarchy
+            except ImportError:
+                from backend.services import menu_hierarchy
+            pressed = message if str(message or "").startswith(("menu_", "lang_")) else ""
+            sub_result = await menu_hierarchy.handle_submenu_action(
+                wa_id, message, tenant_id=tenant_id, pressed_id=pressed or message,
+            )
+            if sub_result and sub_result.get("handled"):
+                return {
+                    "status": "processed",
+                    "messages": drain_captured(),
+                    "new_state": "B2C_MAIN_MENU",
+                    "human_handover": False,
+                    "user_type": "b2c",
+                    "error": None,
+                }
+        except Exception as exc:
+            logger.debug("submenu handling failed for %s: %s", wa_id, exc)
+
         # 1c. Tour package browsing: the package catalogue (list menu), a
         # package card with its booking button, and the booking enquiry.
         # Runs after the running flow (a live form keeps the reply) but

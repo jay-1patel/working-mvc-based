@@ -20,6 +20,7 @@ from .defaults import (
     DEFAULT_FLOWS,
     DEFAULT_TENANT_ID,
     VERTICAL_DEFAULTS,
+    ensure_language_menu,
     get_vertical_defaults,
     scrub_company_info_pages,
     scrub_foreign_vertical_artifacts,
@@ -33,16 +34,27 @@ logger = logging.getLogger("tenancy.loader")
 
 
 def effective_features(saved_features: Any, vertical: str | None) -> Dict[str, bool]:
-    """Return saved feature flags intersected with the vertical entitlement."""
+    """Return saved feature flags intersected with the vertical entitlement.
+
+    ``language_menu`` is opt-in for every vertical: always entitled, on only when
+    the tenant explicitly sets ``features.language_menu = true``.
+    """
     vert = vertical if vertical in VERTICAL_DEFAULTS else "generic"
-    allowed = (VERTICAL_DEFAULTS[vert].get("features") or {})
+    allowed = dict(VERTICAL_DEFAULTS[vert].get("features") or {})
+    # Every vertical may enable the EN/HI/BN picker; default remains off.
+    allowed["language_menu"] = True
     saved = saved_features or {}
     if hasattr(saved, "model_dump"):
         saved = saved.model_dump()
     elif hasattr(saved, "dict"):
         saved = saved.dict()
-    return {name: bool(saved.get(name, False)) and bool(allowed.get(name, False))
-            for name in allowed}
+    out: Dict[str, bool] = {}
+    for name in allowed:
+        if name == "language_menu":
+            out[name] = bool(saved.get("language_menu", False))
+            continue
+        out[name] = bool(saved.get(name, False)) and bool(allowed.get(name, False))
+    return out
 
 
 def clamp_profile_features(payload: Dict[str, Any], vertical: str | None = None) -> Dict[str, Any]:
@@ -168,6 +180,9 @@ def build_profile(tenant_id: str, *, db_layer: Optional[Dict[str, Any]] = None,
     # Keyed menu/intent merge can leave another vertical's kit rows on this
     # tenant after a bad bifurcate/publish (e.g. Leeway Technologies on MMT).
     scrub_foreign_vertical_artifacts(merged, vertical)
+
+    # Every tenant (including generic) gets EN/HI/BN + Change Language.
+    ensure_language_menu(merged)
 
     # PDF extract writes sort_order 0..n; keyed merge keeps default positions.
     # Re-sort so the published WhatsApp menu matches the reviewed extract order.

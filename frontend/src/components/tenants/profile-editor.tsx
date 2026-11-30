@@ -10,7 +10,8 @@ import {
   timezoneOptions,
   type EditorForm,
 } from '@/lib/profile'
-import { getVertical } from '@/lib/verticals'
+import { FEATURE_LABELS, getVertical } from '@/lib/verticals'
+import type { FeatureFlag } from '@/lib/types'
 import { tenantApprovalsApi } from '@/lib/tenant-approvals'
 import { navigate } from '@/lib/router'
 import { formatDate } from '@/lib/format'
@@ -267,40 +268,61 @@ export function ProfileEditor({
       )}
 
       {mode === 'brand' ? (
-        <Panel title="Brand">
-          <p className="-mt-1 mb-4 text-sm text-txmuted">Company names and contact details used in menus and signatures.</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FieldInput label="Display name" disabled={!editing} value={form.displayName} onChange={(e) => patch({ displayName: e.target.value })} />
-            <FieldInput label="Company name" disabled={!editing} value={form.brand.name} onChange={(e) => patch({ brand: { ...form.brand, name: e.target.value } })} />
-            <FieldInput label="Bot name" disabled={!editing} value={form.brand.botName} onChange={(e) => patch({ brand: { ...form.brand, botName: e.target.value } })} />
-            <FieldInput label="Tagline" disabled={!editing} value={form.brand.tagline} onChange={(e) => patch({ brand: { ...form.brand, tagline: e.target.value } })} />
-            <FieldInput label="Website" disabled={!editing} value={form.brand.website} onChange={(e) => patch({ brand: { ...form.brand, website: e.target.value } })} />
-            <FieldInput
-              label="Support email"
-              type="email"
+        <>
+          <Panel title="Brand">
+            <p className="-mt-1 mb-4 text-sm text-txmuted">Company names and contact details used in menus and signatures.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FieldInput label="Display name" disabled={!editing} value={form.displayName} onChange={(e) => patch({ displayName: e.target.value })} />
+              <FieldInput label="Company name" disabled={!editing} value={form.brand.name} onChange={(e) => patch({ brand: { ...form.brand, name: e.target.value } })} />
+              <FieldInput label="Bot name" disabled={!editing} value={form.brand.botName} onChange={(e) => patch({ brand: { ...form.brand, botName: e.target.value } })} />
+              <FieldInput label="Tagline" disabled={!editing} value={form.brand.tagline} onChange={(e) => patch({ brand: { ...form.brand, tagline: e.target.value } })} />
+              <FieldInput label="Website" disabled={!editing} value={form.brand.website} onChange={(e) => patch({ brand: { ...form.brand, website: e.target.value } })} />
+              <FieldInput
+                label="Support email"
+                type="email"
+                disabled={!editing}
+                value={form.brand.supportEmail}
+                onChange={(e) => patch({ brand: { ...form.brand, supportEmail: e.target.value } })}
+              />
+              <FieldInput
+                label="Support phone"
+                disabled={!editing}
+                value={form.brand.supportPhone}
+                error={
+                  editing && form.brand.supportPhone.trim() && !isValidPhone(form.brand.supportPhone)
+                    ? 'Phone must be a country code followed by a 10-digit number, e.g. +91 98765 43210'
+                    : undefined
+                }
+                onChange={(e) => patch({ brand: { ...form.brand, supportPhone: e.target.value } })}
+              />
+              <FieldInput
+                label="Closing signature"
+                disabled={!editing}
+                value={form.brand.signature}
+                onChange={(e) => patch({ brand: { ...form.brand, signature: e.target.value } })}
+              />
+            </div>
+          </Panel>
+
+          <Panel title="Conversation language" className="mt-4">
+            <p className="-mt-1 mb-4 text-sm text-txmuted">
+              When enabled, WhatsApp opens with English / Hindi / Bengali first. After a choice, the
+              rest of the chat stays in that language.
+            </p>
+            <Toggle
+              checked={form.features.includes('language_menu')}
               disabled={!editing}
-              value={form.brand.supportEmail}
-              onChange={(e) => patch({ brand: { ...form.brand, supportEmail: e.target.value } })}
+              label={FEATURE_LABELS.language_menu.label}
+              description={FEATURE_LABELS.language_menu.help}
+              onChange={(on) => {
+                const next = new Set<FeatureFlag>(form.features)
+                if (on) next.add('language_menu')
+                else next.delete('language_menu')
+                patch({ features: Array.from(next) })
+              }}
             />
-            <FieldInput
-              label="Support phone"
-              disabled={!editing}
-              value={form.brand.supportPhone}
-              error={
-                editing && form.brand.supportPhone.trim() && !isValidPhone(form.brand.supportPhone)
-                  ? 'Phone must be a country code followed by a 10-digit number, e.g. +91 98765 43210'
-                  : undefined
-              }
-              onChange={(e) => patch({ brand: { ...form.brand, supportPhone: e.target.value } })}
-            />
-            <FieldInput
-              label="Closing signature"
-              disabled={!editing}
-              value={form.brand.signature}
-              onChange={(e) => patch({ brand: { ...form.brand, signature: e.target.value } })}
-            />
-          </div>
-        </Panel>
+          </Panel>
+        </>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="Working hours">

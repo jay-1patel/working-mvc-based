@@ -44,6 +44,7 @@ export const FEATURE_FLAGS = [
   'complaints',
   'campaigns',
   'human_handover',
+  'language_menu',
   'message_intelligence',
   'topic_tagging',
   'safety_escalation',

@@ -1600,6 +1600,152 @@ def vertical_has_company_info_pages(vertical: str | None) -> bool:
     return (vertical or "") in _VERTICALS_WITH_COMPANY_INFO
 
 
+# Shared conversation-language picker — every vertical / tenant gets these.
+# Shown first until the user picks a language; content rows follow afterward.
+LANGUAGE_MENU_BUTTONS: List[Dict[str, Any]] = [
+    {
+        "id": "lang_en",
+        "title": "English",
+        "description": "Continue in English",
+        "section": "Language",
+        "icon": "",
+        "sort_order": -30,
+        "enabled": True,
+        "requires_feature": "language_menu",
+        "intent": "set_language_en",
+    },
+    {
+        "id": "lang_hi",
+        "title": "Hindi",
+        "description": "हिन्दी में जारी रखें",
+        "section": "Language",
+        "icon": "",
+        "sort_order": -29,
+        "enabled": True,
+        "requires_feature": "language_menu",
+        "intent": "set_language_hi",
+    },
+    {
+        "id": "lang_bn",
+        "title": "Bengali",
+        "description": "বাংলায় চালিয়ে যান",
+        "section": "Language",
+        "icon": "",
+        "sort_order": -28,
+        "enabled": True,
+        "requires_feature": "language_menu",
+        "intent": "set_language_bn",
+    },
+    {
+        "id": "menu_change_language",
+        "title": "Change Language",
+        "description": "English · Hindi · Bengali",
+        "section": "Language",
+        "icon": "",
+        "sort_order": 900,
+        "enabled": True,
+        "requires_feature": "language_menu",
+        "intent": "change_language",
+    },
+]
+
+LANGUAGE_INTENTS: List[Dict[str, Any]] = [
+    {
+        "name": "set_language_en",
+        "examples": ["english", "lang english"],
+        "keywords": ["english", "lang_en"],
+        "answer": "",
+        "enabled": True,
+        "requires_feature": "language_menu",
+    },
+    {
+        "name": "set_language_hi",
+        "examples": ["hindi", "lang hindi"],
+        "keywords": ["hindi", "lang_hi"],
+        "answer": "",
+        "enabled": True,
+        "requires_feature": "language_menu",
+    },
+    {
+        "name": "set_language_bn",
+        "examples": ["bengali", "bangla", "lang bengali"],
+        "keywords": ["bengali", "bangla", "lang_bn"],
+        "answer": "",
+        "enabled": True,
+        "requires_feature": "language_menu",
+    },
+    {
+        "name": "change_language",
+        "examples": ["change language", "switch language"],
+        "keywords": ["change language", "switch language"],
+        "answer": "",
+        "enabled": True,
+        "requires_feature": "language_menu",
+    },
+]
+
+
+def ensure_language_menu(layer: Dict[str, Any]) -> Dict[str, Any]:
+    """Guarantee EN/HI/BN + Change Language exist on any profile/defaults layer.
+
+    Rows are gated by ``features.language_menu`` (opt-in). Idempotent keyed
+    upsert by button/intent id so published tenants pick them up on rebuild
+    without wiping their own menu rows. Defaults ``language_menu`` to False
+    when the features block omits it.
+    """
+    if not isinstance(layer, dict):
+        return layer
+
+    features = layer.get("features")
+    if not isinstance(features, dict):
+        features = {}
+        layer["features"] = features
+    features.setdefault("language_menu", False)
+
+    menu = layer.get("menu")
+    if not isinstance(menu, dict):
+        menu = {"key": "kb_main", "buttons": []}
+        layer["menu"] = menu
+    buttons = list(menu.get("buttons") or [])
+    by_id = {
+        str(b.get("id") or ""): b
+        for b in buttons
+        if isinstance(b, dict) and str(b.get("id") or "").strip()
+    }
+    for btn in LANGUAGE_MENU_BUTTONS:
+        bid = btn["id"]
+        if bid in by_id:
+            existing = by_id[bid]
+            if isinstance(existing, dict):
+                existing["enabled"] = True
+                existing.setdefault("intent", btn.get("intent"))
+                existing.setdefault("title", btn.get("title"))
+                existing.setdefault("description", btn.get("description"))
+                existing.setdefault("section", btn.get("section"))
+                if "sort_order" not in existing:
+                    existing["sort_order"] = btn.get("sort_order", 0)
+        else:
+            buttons.append(deepcopy(btn))
+    menu["buttons"] = buttons
+
+    intents = list(layer.get("intents") or [])
+    by_name = {
+        str(i.get("name") or ""): i
+        for i in intents
+        if isinstance(i, dict) and str(i.get("name") or "").strip()
+    }
+    for spec in LANGUAGE_INTENTS:
+        name = spec["name"]
+        if name in by_name and isinstance(by_name[name], dict):
+            by_name[name]["enabled"] = True
+            for key, value in spec.items():
+                by_name[name].setdefault(key, value)
+        else:
+            intents.append(deepcopy(spec))
+    layer["intents"] = intents
+    return layer
+
+
 def get_vertical_defaults(vertical: str) -> Dict[str, Any]:
     """Deep copy of the default layer for a vertical (safe to mutate)."""
     layer = deepcopy(VERTICAL_DEFAULTS.get(vertical, VERTICAL_DEFAULTS["generic"]))
@@ -1615,7 +1761,7 @@ def get_vertical_defaults(vertical: str) -> Dict[str, Any]:
     else:
         # Never leak IT company pages into banking / ecommerce / etc.
         layer["intents"] = strip_company_info_page_intents(intents)
-    return layer
+    return ensure_language_menu(layer)
 
 
 def list_verticals() -> List[str]:

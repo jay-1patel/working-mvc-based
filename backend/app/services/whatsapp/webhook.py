@@ -600,6 +600,34 @@ async def _process_and_reply(
             except Exception as e:
                 logger.error(f"Profile flow start failed for button {pressed_id}: {e}")
 
+        # ── CONVERSATION LANGUAGE (EN / HI / BN) ────────────────────────
+        try:
+            from backend.services import conversation_language
+            lang_result = await conversation_language.handle_language_action(
+                wa_id,
+                user_text,
+                tenant_id=tenant_id,
+                pressed_id=pressed_id or "",
+            )
+            if lang_result and lang_result.get("handled"):
+                action = lang_result.get("action")
+                save_chat(wa_id, sender_name, user_text, f"[language] {action}", "language")
+                logger.info(
+                    "LANGUAGE_ACTION | %s | action=%s | lang=%s",
+                    wa_id, action, lang_result.get("lang"),
+                )
+                response_time_ms = int((time.time() - start_time) * 1000)
+                log_webhook(
+                    "outgoing", "/webhook/language",
+                    json.dumps({"to": wa_id, "action": action}),
+                    200, f"Language {action}",
+                    response_time_ms=response_time_ms, wa_id=wa_id,
+                    tenant_id=tenant_id, message_id=msg_id,
+                )
+                return
+        except Exception as e:
+            logger.error("Language handling failed for %r: %s", user_text, e)
+
         # ── TOUR PACKAGE BROWSING ───────────────────────────────────────
         # The package catalogue is an interactive list menu, not a text
         # answer: a tapped row shows the package card and a booking button.
@@ -642,6 +670,7 @@ async def _process_and_reply(
                         intent_name=pressed_id,
                         user_query=user_text,
                         tenant_id=tenant_id,
+                        wa_id=wa_id,
                     )
                     if _send2_ready(tenant_id):
                         send_whatsapp_message(wa_id, panel_answer, tenant_id=tenant_id)

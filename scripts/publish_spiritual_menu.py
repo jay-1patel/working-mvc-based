@@ -1,7 +1,9 @@
-"""Publish spiritual WhatsApp main menu via the standard tenant profile path.
+"""Publish spiritual WhatsApp menu via the standard tenant profile path.
 
-Same pattern as other tenants: profile ``menu.buttons`` + ``intents`` answers.
-Taps are handled by intent_answers / FAQ — no spiritual-only menu router.
+Main menu (until language chosen): English · Hindi · Bengali
+After language: Melas · Yatras · Pilgrimages · Temples · Change Language
+
+Taps use intent_answers / FAQ; language preference uses conversation_language.
 """
 from __future__ import annotations
 
@@ -61,12 +63,42 @@ REMOVE_DEFAULTS = [
 
 SPIRITUAL_BUTTONS = [
     {
+        "id": "lang_en",
+        "title": "English",
+        "description": "Continue in English",
+        "section": "Language",
+        "icon": "",
+        "sort_order": 0,
+        "enabled": True,
+        "intent": "set_language_en",
+    },
+    {
+        "id": "lang_hi",
+        "title": "Hindi",
+        "description": "हिन्दी में जारी रखें",
+        "section": "Language",
+        "icon": "",
+        "sort_order": 1,
+        "enabled": True,
+        "intent": "set_language_hi",
+    },
+    {
+        "id": "lang_bn",
+        "title": "Bengali",
+        "description": "বাংলায় চালিয়ে যান",
+        "section": "Language",
+        "icon": "",
+        "sort_order": 2,
+        "enabled": True,
+        "intent": "set_language_bn",
+    },
+    {
         "id": "menu_melas",
         "title": "Melas",
         "description": "Kumbh · Gangasagar",
         "section": "Options",
         "icon": "",
-        "sort_order": 0,
+        "sort_order": 10,
         "enabled": True,
         "intent": "melas",
     },
@@ -76,7 +108,7 @@ SPIRITUAL_BUTTONS = [
         "description": "Jagannath Rath Yatra",
         "section": "Options",
         "icon": "",
-        "sort_order": 1,
+        "sort_order": 11,
         "enabled": True,
         "intent": "yatras",
     },
@@ -86,7 +118,7 @@ SPIRITUAL_BUTTONS = [
         "description": "Char Dham · Sapta Puri",
         "section": "Options",
         "icon": "",
-        "sort_order": 2,
+        "sort_order": 12,
         "enabled": True,
         "intent": "pilgrimages",
     },
@@ -96,9 +128,19 @@ SPIRITUAL_BUTTONS = [
         "description": "North · South · Gujarat · Jyotirling",
         "section": "Options",
         "icon": "",
-        "sort_order": 3,
+        "sort_order": 13,
         "enabled": True,
         "intent": "temples",
+    },
+    {
+        "id": "menu_change_language",
+        "title": "Change Language",
+        "description": "English · Hindi · Bengali",
+        "section": "Options",
+        "icon": "",
+        "sort_order": 14,
+        "enabled": True,
+        "intent": "change_language",
     },
 ]
 
@@ -128,6 +170,28 @@ def main() -> int:
     )
 
     intent_defs = {
+        # Language intents are handled by conversation_language before panels;
+        # keep empty answers so they never show as English panel text.
+        "set_language_en": {
+            "examples": ["english", "lang english"],
+            "keywords": ["english", "lang_en"],
+            "answer": "",
+        },
+        "set_language_hi": {
+            "examples": ["hindi", "lang hindi"],
+            "keywords": ["hindi", "lang_hi"],
+            "answer": "",
+        },
+        "set_language_bn": {
+            "examples": ["bengali", "bangla", "lang bengali"],
+            "keywords": ["bengali", "bangla", "lang_bn"],
+            "answer": "",
+        },
+        "change_language": {
+            "examples": ["change language", "switch language"],
+            "keywords": ["change language", "switch language"],
+            "answer": "",
+        },
         "melas": {
             "examples": ["melas", "mela", "kumbh", "gangasagar"],
             "keywords": ["mela", "kumbh", "gangasagar"],
@@ -173,7 +237,6 @@ def main() -> int:
                 "_Gujarat temple arti timings_."
             ),
         },
-        # Keep legacy event intents for FAQ matching / old chats.
         "kumbh_mela": {
             "examples": ["kumbh", "kumbh mela"],
             "keywords": ["kumbh", "sangam"],
@@ -220,21 +283,21 @@ def main() -> int:
     vocabulary = dict(base.get("vocabulary") or {})
     vocabulary["browse_label"] = "Options"
 
+    features = dict(base.get("features") or {})
+    features["language_menu"] = True
+
     draft = {
         **base,
         "vertical": base.get("vertical") or "generic",
         "display_name": base.get("display_name") or "Universal Spiritual AI",
         "brand": brand,
         "vocabulary": vocabulary,
+        "features": features,
         "intents": intents,
         "menu": {
             "key": "kb_main",
             "header": brand.get("bot_name") or "Aastha",
-            "body": (
-                "Namaste. Choose a path:\n"
-                "Melas · Yatras · Pilgrimages · Temples\n\n"
-                "Or type your question directly."
-            ),
+            "body": "Select your conversation language:",
             "footer": "Or type your question directly",
             "button_text": "Show Options",
             "buttons": [*SPIRITUAL_BUTTONS, *REMOVE_DEFAULTS],

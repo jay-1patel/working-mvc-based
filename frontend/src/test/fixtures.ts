@@ -21,8 +21,10 @@ const features = Object.fromEntries(
     'cart', 'buy_now', 'orders', 'track_order', 'returns', 'brochure_pdf',
     'distributors', 'offerings', 'offering_details', 'lead_capture', 'quote',
     'callback', 'book_appointment', 'handoff', 'faq', 'kb', 'complaints',
-    'campaigns', 'human_handover',
-  ].map((k) => [k, true]),
+    'campaigns', 'human_handover', 'language_menu',
+    'message_intelligence', 'topic_tagging', 'safety_escalation', 'repeat_issue_detection',
+    'payments', 'services', 'products', 'products_schemes',
+  ].map((k) => [k, k !== 'language_menu']),
 )
 
 export const tenant: Tenant = {

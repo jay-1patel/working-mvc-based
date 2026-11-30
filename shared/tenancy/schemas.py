@@ -51,6 +51,8 @@ FEATURE_FLAGS = (
     "complaints",
     "campaigns",
     "human_handover",
+    # conversation language picker (EN / HI / BN) — opt-in per tenant
+    "language_menu",
     # message intelligence (UC-01..UC-05) — taxonomy lives in profile.intelligence
     "message_intelligence",   # UC-01 sentiment + UC-02 message-type classification
     "topic_tagging",          # UC-03 component / topic identification
@@ -365,6 +367,7 @@ class Features(_Base):
     complaints: bool = True
     campaigns: bool = False
     human_handover: bool = True
+    language_menu: bool = False
     message_intelligence: bool = False
     topic_tagging: bool = False
     safety_escalation: bool = False

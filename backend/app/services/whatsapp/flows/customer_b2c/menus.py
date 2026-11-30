@@ -65,6 +65,47 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
     except Exception as e:
         logger.warning(f"Could not load profile menu for tenant '{resolved_tid}': {e}")
 
+    # Language-first tenants: show EN/HI/BN until a preference is saved, then
+    # content rows (and localize titles into the chosen language).
+    try:
+        try:
+            from services.conversation_language import (
+                apply_localized_titles,
+                get_preferred_lang,
+                split_menu_buttons,
+                tenant_has_language_menu,
+                ui,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                apply_localized_titles,
+                get_preferred_lang,
+                split_menu_buttons,
+                tenant_has_language_menu,
+                ui,
+            )
+        if tenant_has_language_menu(resolved_tid) and items:
+            lang_items, content_items = split_menu_buttons(items)
+            preferred = get_preferred_lang(wa_id, resolved_tid) if wa_id else None
+            if lang_items and not preferred:
+                items = lang_items
+                body_text = ui("select_language", "en")
+            elif content_items and preferred:
+                items = apply_localized_titles(content_items, preferred)
+                content_ids = {
+                    str(getattr(it, "id", None) or (it.get("id") if isinstance(it, dict) else "") or "")
+                    for it in content_items
+                }
+                # Language-prompt body → localized follow-up; spiritual keeps path copy.
+                if "menu_melas" in content_ids:
+                    body_text = ui("choose_path", preferred)
+                elif "language" in (body_text or "").lower() or not (body_text or "").strip():
+                    body_text = ui("choose_option", preferred)
+            elif content_items:
+                items = content_items
+    except Exception as e:
+        logger.debug("language-aware main menu skipped: %s", e)
+
     # Fallback to code defaults if tenant has no buttons
     if not items:
         items = get_kb_main_menu(wa_id, tenant_id=resolved_tid)

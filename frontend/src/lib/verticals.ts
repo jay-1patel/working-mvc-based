@@ -161,6 +161,12 @@ export const FEATURE_GROUPS: {
     description: 'When the bot should stop and get a person.',
     flags: ['handoff', 'human_handover'],
   },
+  {
+    id: 'language',
+    label: 'Conversation language',
+    description: 'Let customers pick English, Hindi or Bengali before chatting.',
+    flags: ['language_menu'],
+  },
 ]
 
 export const FEATURE_LABELS: Record<FeatureFlag, { label: string; help: string }> = {
@@ -187,6 +193,10 @@ export const FEATURE_LABELS: Record<FeatureFlag, { label: string; help: string }
   complaints: { label: 'Complaints', help: 'Register and track complaints.' },
   campaigns: { label: 'Campaigns', help: 'Scheduled broadcast messages.' },
   human_handover: { label: 'Human handover', help: 'Always allow a person to take over.' },
+  language_menu: {
+    label: 'Language menu',
+    help: 'Show English / Hindi / Bengali first; keep the rest of the chat in the chosen language.',
+  },
   message_intelligence: {
     label: 'Sentiment & type',
     help: 'UC-01/02: classify sentiment and complaint / question / praise / service request.',
@@ -236,6 +246,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Enquire',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'products', label: 'Products Menu', description: 'Show the Products menu entry and answer questions about what you sell.', defaultOn: true },
       { flag: 'offerings', label: 'Browse products', description: 'Let customers browse your product catalogue on WhatsApp.', defaultOn: true },
       { flag: 'offering_details', label: 'Product details', description: 'Share price, specs and images for each product.', defaultOn: true },
@@ -327,6 +338,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Enquire',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'services', label: 'Services Menu', description: 'Show the Services menu entry and answer questions about what you deliver.', defaultOn: true },
       { flag: 'offerings', label: 'Browse services', description: 'Let customers explore your service catalogue on WhatsApp.', defaultOn: true },
       { flag: 'offering_details', label: 'Service details', description: 'Share scope, stack and pricing cues per service.', defaultOn: true },
@@ -415,6 +427,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Enquire',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'offerings', label: 'Tour packages menu', description: 'Show Destinations and Packages so travellers can browse trips.', defaultOn: true },
       { flag: 'offering_details', label: 'Itinerary & inclusions', description: 'Share duration, inclusions and destination details per package.', defaultOn: true },
       { flag: 'brochure_pdf', label: 'Travel Brochure PDF', description: 'Offer downloadable travel brochure or itinerary PDFs in chat.', defaultOn: true },
@@ -488,6 +501,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Enquire',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'products_schemes', label: 'Products & Schemes', description: 'Show accounts, cards, loans and schemes in the WhatsApp menu.', defaultOn: true },
       { flag: 'offerings', label: 'Browse products', description: 'Let customers browse banking products and schemes.', defaultOn: true },
       { flag: 'offering_details', label: 'Product details', description: 'Share eligibility, charges and product specifics.', defaultOn: true },
@@ -550,6 +564,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Request a Callback',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'services', label: 'Services Menu', description: 'Show the Services menu entry for tax, audit and advisory work.', defaultOn: true },
       { flag: 'offerings', label: 'Browse services', description: 'Let clients explore your finance services on WhatsApp.', defaultOn: true },
       { flag: 'offering_details', label: 'Service details', description: 'Share fees, deadlines and documents needed per service.', defaultOn: true },
@@ -619,6 +634,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Book Appointment',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'offerings', label: 'Departments menu', description: 'Show departments and treatments patients can browse.', defaultOn: true },
       { flag: 'offering_details', label: 'Specialities', description: 'Share department timings, leads and consultation details.', defaultOn: true },
       { flag: 'brochure_pdf', label: 'Services list PDF', description: 'Offer a downloadable services or departments PDF.', defaultOn: false },
@@ -690,6 +706,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Schedule Site Visit',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'offerings', label: 'Properties menu', description: 'Show residential and commercial listings customers can browse.', defaultOn: true },
       { flag: 'offering_details', label: 'Projects & specs', description: 'Share floor plans, amenities and project specifications.', defaultOn: true },
       { flag: 'brochure_pdf', label: 'Project Brochure PDF', description: 'Offer downloadable project brochures and floor plans.', defaultOn: true },
@@ -753,6 +770,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Test Drive',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'offerings', label: 'Our Cars menu', description: 'Show models customers can browse on WhatsApp.', defaultOn: true },
       { flag: 'offering_details', label: 'Specs & variants', description: 'Share fuel, variant and engine details per model.', defaultOn: true },
       { flag: 'brochure_pdf', label: 'Model Brochure PDF', description: 'Offer downloadable model brochures in chat.', defaultOn: true },
@@ -807,6 +825,7 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
       leadAction: 'Enquire',
     },
     optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show English / Hindi / Bengali first; keep chat in the chosen language.', defaultOn: false },
       { flag: 'offerings', label: 'Browse offerings', description: 'Let customers browse what you sell or offer.', defaultOn: true },
       { flag: 'offering_details', label: 'Item details', description: 'Share details and images for each offering.', defaultOn: true },
       { flag: 'brochure_pdf', label: 'Brochure PDF', description: 'Offer downloadable brochure PDFs in chat.', defaultOn: false },

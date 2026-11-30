@@ -388,6 +388,28 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
         except Exception as exc:
             logger.debug(f"stale foreign menu check failed for {wa_id}: {exc}")
 
+        # 1b3. Conversation language picker (EN / HI / BN) — sets preferred
+        # language then re-sends the tenant main/content menu.
+        try:
+            try:
+                from services import conversation_language
+            except ImportError:
+                from backend.services import conversation_language
+            lang_result = await conversation_language.handle_language_action(
+                wa_id, message, tenant_id=tenant_id, pressed_id="",
+            )
+            if lang_result and lang_result.get("handled"):
+                return {
+                    "status": "processed",
+                    "messages": drain_captured(),
+                    "new_state": "B2C_MAIN_MENU",
+                    "human_handover": False,
+                    "user_type": "b2c",
+                    "error": None,
+                }
+        except Exception as exc:
+            logger.debug("language handling failed for %s: %s", wa_id, exc)
+
         # 1c. Tour package browsing: the package catalogue (list menu), a
         # package card with its booking button, and the booking enquiry.
         # Runs after the running flow (a live form keeps the reply) but
@@ -467,6 +489,7 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                 intent_name=message,
                 user_query=message,
                 tenant_id=tenant_id,
+                wa_id=wa_id,
             )
             from routing.button_actions import get_contextual_buttons
             from services.whatsapp_sender import send_button_message

@@ -156,5 +156,75 @@ class ConversationLanguageTests(unittest.TestCase):
         import asyncio
         asyncio.run(_run())
 
+    def test_hi_opens_language_list_not_buttons(self):
+        """Greeting with language_menu on must be a list (EN/HI/BN), not reply buttons."""
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from bots.customer_b2c import menus
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        with patch(
+            "shared.tenancy.resolver.resolve_effective_tenant_id",
+            return_value="spiritual",
+        ), patch(
+            "shared.tenancy.loader.get_tenant_profile", return_value=profile,
+        ), patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+            lang, "get_preferred_lang", return_value=None,
+        ):
+            # menus.py may import conversation_language as services.* or backend.*
+            with patch(
+                "services.conversation_language.tenant_has_language_menu",
+                return_value=True,
+            ), patch(
+                "services.conversation_language.get_preferred_lang",
+                return_value=None,
+            ):
+                payload = menus.get_main_menu("919999999991", tenant_id="spiritual")
+
+        self.assertEqual(payload.get("type"), "list")
+        rows = [
+            r.get("id")
+            for s in (payload.get("sections") or [])
+            for r in (s.get("rows") or [])
+        ]
+        self.assertEqual(rows, ["lang_en", "lang_hi", "lang_bn"])
+        self.assertEqual(payload.get("button_text"), "Languages")
+
+    def test_after_language_choice_content_menu_continues(self):
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from bots.customer_b2c import menus
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        with patch(
+            "shared.tenancy.resolver.resolve_effective_tenant_id",
+            return_value="spiritual",
+        ), patch(
+            "shared.tenancy.loader.get_tenant_profile", return_value=profile,
+        ), patch(
+            "services.conversation_language.tenant_has_language_menu",
+            return_value=True,
+        ), patch(
+            "services.conversation_language.get_preferred_lang",
+            return_value="hi",
+        ):
+            payload = menus.get_main_menu("919999999991", tenant_id="spiritual")
+
+        self.assertEqual(payload.get("type"), "list")
+        rows = [
+            r.get("id")
+            for s in (payload.get("sections") or [])
+            for r in (s.get("rows") or [])
+        ]
+        self.assertIn("menu_melas", rows)
+        self.assertIn("menu_change_language", rows)
+        self.assertNotIn("lang_en", rows)
+
 if __name__ == "__main__":
     unittest.main()

@@ -628,6 +628,26 @@ async def _process_and_reply(
         except Exception as e:
             logger.error("Language handling failed for %r: %s", user_text, e)
 
+        # ── REQUIRE LANGUAGE BEFORE CONTENT (spiritual language_menu) ──
+        try:
+            from backend.services import conversation_language
+            need_lang = await conversation_language.prompt_language_if_needed(
+                wa_id, tenant_id=tenant_id,
+            )
+            if need_lang and need_lang.get("handled"):
+                save_chat(wa_id, sender_name, user_text, "[language] required", "language")
+                response_time_ms = int((time.time() - start_time) * 1000)
+                log_webhook(
+                    "outgoing", "/webhook/language",
+                    json.dumps({"to": wa_id, "action": "language_required"}),
+                    200, "Language required",
+                    response_time_ms=response_time_ms, wa_id=wa_id,
+                    tenant_id=tenant_id, message_id=msg_id,
+                )
+                return
+        except Exception as e:
+            logger.error("Language gate failed for %r: %s", user_text, e)
+
         # ── NESTED PROFILE SUBMENUS (Melas → Kumbh → topics, …) ────────
         try:
             from backend.services import menu_hierarchy

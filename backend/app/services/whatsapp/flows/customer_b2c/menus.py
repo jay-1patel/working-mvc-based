@@ -65,12 +65,14 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
     except Exception as e:
         logger.warning(f"Could not load profile menu for tenant '{resolved_tid}': {e}")
 
-    # Language menu tenants: main menu shows content + Change Language only
-    # (never EN/HI/BN on the home list). Tapping Change Language opens the
-    # 3-language picker. Default reply language is English until then.
+    # Language-menu tenants: gate content behind an explicit language choice.
+    # Menu 1 (no preference yet): English / Hindi / Bengali only.
+    # Menu 2+ (after choice): Melas / Yatras / … (+ Change Language), localized.
     try:
         try:
             from services.conversation_language import (
+                LANG_META,
+                SUPPORTED_LANGS,
                 apply_localized_titles,
                 get_preferred_lang,
                 split_menu_buttons,
@@ -79,30 +81,43 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
             )
         except ImportError:
             from backend.services.conversation_language import (
+                LANG_META,
+                SUPPORTED_LANGS,
                 apply_localized_titles,
                 get_preferred_lang,
                 split_menu_buttons,
                 tenant_has_language_menu,
                 ui,
             )
-        if tenant_has_language_menu(resolved_tid) and items:
-            _lang_items, content_items = split_menu_buttons(items)
+        if tenant_has_language_menu(resolved_tid):
+            lang_items, content_items = split_menu_buttons(items)
             preferred = get_preferred_lang(wa_id, resolved_tid) if wa_id else None
-            if content_items:
-                items = (
-                    apply_localized_titles(content_items, preferred)
-                    if preferred
-                    else content_items
-                )
+            if not preferred:
+                # First screen: language picker only.
+                if not lang_items:
+                    from services.menu_service import MenuItem as _MI
+                    lang_items = [
+                        _MI(
+                            id=f"lang_{code}",
+                            title=LANG_META[code]["title"][:20],
+                            description="",
+                            section="Language",
+                            icon="",
+                        )
+                        for code in SUPPORTED_LANGS
+                    ]
+                items = apply_localized_titles(lang_items, "en")
+                body_text = ui("select_language", "en")
+                button_text = "Languages"
+            elif content_items:
+                items = apply_localized_titles(content_items, preferred)
                 content_ids = {
                     str(getattr(it, "id", None) or (it.get("id") if isinstance(it, dict) else "") or "")
                     for it in content_items
                 }
-                if preferred and "menu_melas" in content_ids:
+                if "menu_melas" in content_ids:
                     body_text = ui("choose_path", preferred)
-                elif preferred and (
-                    "language" in (body_text or "").lower() or not (body_text or "").strip()
-                ):
+                else:
                     body_text = ui("choose_option", preferred)
     except Exception as e:
         logger.debug("language-aware main menu skipped: %s", e)

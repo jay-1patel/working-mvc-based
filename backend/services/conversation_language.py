@@ -1,8 +1,8 @@
 """Conversation language preference + text translation.
 
-Default language is English. The main menu only shows **Change Language**
-(not EN/HI/BN). Tapping that opens the three-language picker; choosing one
-keeps the whole conversation in that language until they change it again.
+For tenants with ``language_menu``: the first WhatsApp menu is language-only
+(English / Hindi / Bengali). After the user picks one, content menus (Melas,
+Yatras, …) and answers stay in that language until they tap Change Language.
 Free-text questions never set the language.
 """
 from __future__ import annotations
@@ -66,6 +66,27 @@ _MENU_TITLE_I18N: dict[str, dict[str, str]] = {
     "lang_en": {"en": "English", "hi": "English", "bn": "English"},
     "lang_hi": {"en": "Hindi", "hi": "हिन्दी", "bn": "হিন্দি"},
     "lang_bn": {"en": "Bengali", "hi": "Bengali", "bn": "বাংলা"},
+    "menu_kumbh": {"en": "Kumbh Mela", "hi": "कुंभ मेला", "bn": "কুম্ভ মেলা"},
+    "menu_gangasagar": {"en": "Gangasagar Mela", "hi": "गंगासागर मेला", "bn": "গঙ্গাসাগর মেলা"},
+    "menu_rath_yatra": {"en": "Jagannath Rath", "hi": "रथ यात्रा", "bn": "রথযাত্রা"},
+    "menu_char_dham": {"en": "Char Dham", "hi": "चार धाम", "bn": "চার ধাম"},
+    "menu_sapta_puri": {"en": "Sapta Puri", "hi": "सप्त पुरी", "bn": "সপ্ত পুরী"},
+    "menu_north_temples": {"en": "North Temples", "hi": "उत्तर मंदिर", "bn": "উত্তর মন্দির"},
+    "menu_south_temples": {"en": "South Temples", "hi": "दक्षिण मंदिर", "bn": "দক্ষিণ মন্দির"},
+    "menu_gujarat": {"en": "Best of Gujarat", "hi": "गुजरात मंदिर", "bn": "গুজরাট মন্দির"},
+    "menu_jyotirling": {"en": "12 Jyotirlingas", "hi": "१२ ज्योतिर्लिंग", "bn": "১২ জ্যোতির্লিঙ্গ"},
+}
+
+# Topic-row suffixes (menu_<place>_darshan → localized topic title).
+_TOPIC_SUFFIX_I18N: dict[str, dict[str, str]] = {
+    "_guide": {"en": "Spiritual Guide", "hi": "मार्गदर्शन", "bn": "নির্দেশনা"},
+    "_darshan": {"en": "Temple Darshan", "hi": "मंदिर दर्शन", "bn": "মন্দির দর্শন"},
+    "_arti": {"en": "Temple Arti", "hi": "मंदिर आरती", "bn": "মন্দির আরতি"},
+    "_stay": {"en": "Accommodation", "hi": "आवास", "bn": "বাসস্থান"},
+    "_travel": {"en": "Travel Assist", "hi": "यात्रा सहायता", "bn": "ভ্রমণ সহায়তা"},
+    "_bathing": {"en": "Holy Bathing", "hi": "पवित्र स्नान", "bn": "পবিত্র স্নান"},
+    "_calendar": {"en": "Calendar", "hi": "पंचांग", "bn": "ক্যালেন্ডার"},
+    "_emergency": {"en": "Emergency", "hi": "आपातकाल", "bn": "জরুরি"},
 }
 
 _CTX_KEY = "preferred_lang"
@@ -126,10 +147,16 @@ def ui(key: str, lang: str, **kwargs: Any) -> str:
 
 def localized_menu_title(button_id: str, lang: str, fallback: str = "") -> str:
     code = lang if lang in SUPPORTED_LANGS else "en"
-    row = _MENU_TITLE_I18N.get(str(button_id or "").strip())
+    bid = str(button_id or "").strip()
+    row = _MENU_TITLE_I18N.get(bid)
+    if not row:
+        for suffix, translations in _TOPIC_SUFFIX_I18N.items():
+            if bid.endswith(suffix):
+                row = translations
+                break
     if row:
-        return (row.get(code) or row.get("en") or fallback or button_id)[:20]
-    return (fallback or button_id)[:20]
+        return (row.get(code) or row.get("en") or fallback or bid)[:20]
+    return (fallback or bid)[:20]
 
 
 def _state(wa_id: str, tenant_id: str | None) -> dict:
@@ -225,9 +252,8 @@ def tenant_has_language_menu(tenant_id: str | None) -> bool:
 def split_menu_buttons(buttons: list) -> tuple[list, list]:
     """Split profile menu buttons into (lang_* picker rows, content rows).
 
-    Main WhatsApp menu uses content only (includes ``menu_change_language``).
-    ``lang_*`` rows are never shown on the home list — they appear only after
-    the user taps Change Language (see ``_send_language_menu``).
+    Before a language is chosen, the main menu shows ``lang_*`` only.
+    After a choice, it shows content rows (paths + Change Language).
     """
     lang_btns: list = []
     content_btns: list = []
@@ -386,6 +412,35 @@ def reply_language_instruction(wa_id: str, tenant_id: str | None = None) -> str:
     )
 
 
+async def prompt_language_if_needed(
+    wa_id: str,
+    *,
+    tenant_id: str | None = None,
+) -> Optional[dict[str, Any]]:
+    """If language_menu is on and no language chosen yet, send the language picker.
+
+    Blocks Melas / FAQ until the user picks English, Hindi, or Bengali.
+    """
+    if not tenant_has_language_menu(tenant_id):
+        return None
+    if get_preferred_lang(wa_id, tenant_id):
+        return None
+    try:
+        from bots.customer_b2c.workflows import _send_main_menu
+        await _send_main_menu(wa_id, tenant_id=tenant_id)
+    except Exception:
+        try:
+            from app.services.whatsapp.flows.customer_b2c.workflows import _send_main_menu
+            await _send_main_menu(wa_id, tenant_id=tenant_id)
+        except Exception:
+            try:
+                from services import whatsapp_sender as sender
+            except ImportError:
+                from backend.services import whatsapp_sender as sender
+            await _send_language_menu(wa_id, tenant_id=tenant_id, sender=sender)
+    return {"handled": True, "action": "language_required"}
+
+
 async def handle_language_action(
     wa_id: str,
     message: str,
@@ -418,7 +473,16 @@ async def handle_language_action(
 
     if choice == "change":
         clear_preferred_lang(wa_id, tenant_id=tenant_id)
-        await _send_language_menu(wa_id, tenant_id=tenant_id, sender=sender)
+        # Main menu is language-only when preference is cleared.
+        try:
+            from bots.customer_b2c.workflows import _send_main_menu
+            await _send_main_menu(wa_id, tenant_id=tenant_id)
+        except Exception:
+            try:
+                from app.services.whatsapp.flows.customer_b2c.workflows import _send_main_menu
+                await _send_main_menu(wa_id, tenant_id=tenant_id)
+            except Exception:
+                await _send_language_menu(wa_id, tenant_id=tenant_id, sender=sender)
         return {"handled": True, "action": "language_change_prompt"}
 
     set_preferred_lang(wa_id, choice, tenant_id=tenant_id)

@@ -410,6 +410,27 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
         except Exception as exc:
             logger.debug("language handling failed for %s: %s", wa_id, exc)
 
+        # 1b3b. Require language before Melas / FAQ when language_menu is on.
+        try:
+            try:
+                from services import conversation_language
+            except ImportError:
+                from backend.services import conversation_language
+            need_lang = await conversation_language.prompt_language_if_needed(
+                wa_id, tenant_id=tenant_id,
+            )
+            if need_lang and need_lang.get("handled"):
+                return {
+                    "status": "processed",
+                    "messages": drain_captured(),
+                    "new_state": "B2C_MAIN_MENU",
+                    "human_handover": False,
+                    "user_type": "b2c",
+                    "error": None,
+                }
+        except Exception as exc:
+            logger.debug("language gate failed for %s: %s", wa_id, exc)
+
         # 1b4. Nested profile submenus (e.g. Melas → Gangasagar → topics).
         try:
             try:

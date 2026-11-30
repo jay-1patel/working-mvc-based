@@ -126,5 +126,22 @@ class ConversationLanguageTests(unittest.TestCase):
 
 
 
+
+    def test_language_first_topic_titles(self):
+        self.assertEqual(lang.localized_menu_title("menu_melas", "hi"), "मेले")
+        self.assertEqual(lang.localized_menu_title("menu_gangasagar", "hi"), "गंगासागर मेला")
+        self.assertEqual(lang.localized_menu_title("menu_gangasagar_darshan", "hi"), "मंदिर दर्शन")
+        self.assertEqual(lang.localized_menu_title("menu_kumbh_arti", "bn")[:4], "মন্দ")
+
+    def test_prompt_language_if_needed_skips_when_set(self):
+        async def _run():
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value="en"
+            ):
+                out = await lang.prompt_language_if_needed("wa-1", tenant_id="spiritual")
+                self.assertIsNone(out)
+        import asyncio
+        asyncio.run(_run())
+
 if __name__ == "__main__":
     unittest.main()

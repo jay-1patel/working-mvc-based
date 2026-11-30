@@ -312,6 +312,32 @@ def get_profile_for(wa_id: str = "", tenant_id: Optional[str] = None):
         return None
 
 
+def _button_id(button) -> str:
+    if button is None:
+        return ""
+    if isinstance(button, dict):
+        return str(button.get("id") or "").strip()
+    return str(getattr(button, "id", None) or "").strip()
+
+
+def _button_enabled(button) -> bool:
+    if isinstance(button, dict):
+        return bool(button.get("enabled", True))
+    return bool(getattr(button, "enabled", True))
+
+
+def _button_requires_feature(button):
+    if isinstance(button, dict):
+        return button.get("requires_feature")
+    return getattr(button, "requires_feature", None)
+
+
+def _button_intent(button):
+    if isinstance(button, dict):
+        return button.get("intent")
+    return getattr(button, "intent", None)
+
+
 def _iter_profile_menu_buttons(profile):
     """Top-level menu.buttons plus every nested submenu row."""
     menu = getattr(profile, "menu", None)
@@ -339,19 +365,21 @@ def profile_button_status(button_id: str, wa_id: str = "", tenant_id: Optional[s
         return True, True
     raw_id = str(button_id or "").strip()
     button = next(
-        (b for b in _iter_profile_menu_buttons(profile) if getattr(b, "id", None) == raw_id),
+        (b for b in _iter_profile_menu_buttons(profile) if _button_id(b) == raw_id),
         None,
     )
     if button is None:
         return False, False
-    enabled = button.enabled and (
-        not button.requires_feature or profile.features.is_on(button.requires_feature)
+    req = _button_requires_feature(button)
+    enabled = _button_enabled(button) and (
+        not req or profile.features.is_on(req)
     )
     # Only gate on an intent when it is actually defined. Custom menu rows often
     # name an informational intent before answers are published; a missing intent
     # must not make the live WhatsApp row look "no longer available".
-    if button.intent:
-        intent = profile.intent(button.intent)
+    intent_name = _button_intent(button)
+    if intent_name:
+        intent = profile.intent(intent_name)
         if intent is not None:
             enabled = enabled and bool(
                 intent.enabled

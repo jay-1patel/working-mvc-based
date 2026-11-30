@@ -542,63 +542,7 @@ async def _process_and_reply(
             }), 200, f"Reply {send_status} to {sender_name}", response_time_ms=response_time_ms, wa_id=wa_id, tenant_id=tenant_id, message_id=msg_id)
             return
 
-        # ── PROFILE-DEFINED FLOW START (Phase 3) ───────────────────────
-        # A tapped menu row/button whose profile entry names a flow starts the
-        # runner. Only a SUCCESSFUL start consumes the tap — a refused flow
-        # (feature off, unknown) falls through to the pipeline below unchanged.
         pressed_id = _extract_pressed_id(message)
-        if pressed_id and pressed_id.startswith("menu_"):
-            try:
-                from backend.services.menu_catalog import profile_button_status
-                exists, available = profile_button_status(
-                    pressed_id, wa_id=wa_id, tenant_id=tenant_id
-                )
-                if exists and not available:
-                    note = "That menu option is no longer available. Please choose another option or ask our team for help."
-                    if _send2_ready(tenant_id):
-                        send_whatsapp_message(wa_id, note, tenant_id=tenant_id)
-                    save_chat(wa_id, sender_name, user_text, note, "menu_unavailable")
-                    await log_outgoing_message(wa_id, note, "text")
-                    return
-                if not exists and pressed_id.startswith("menu_") and not pressed_id.startswith(("menu_faq", "menu_human", "menu_view_cart", "menu_new_arrivals")):
-                    note = "That menu option is no longer available. Please type your question or ask our team for help."
-                    if _send2_ready(tenant_id):
-                        send_whatsapp_message(wa_id, note, tenant_id=tenant_id)
-                    save_chat(wa_id, sender_name, user_text, note, "menu_unavailable")
-                    await log_outgoing_message(wa_id, note, "text")
-                    return
-            except Exception as e:
-                logger.warning(f"Could not validate menu option {pressed_id}: {e}")
-
-            try:
-                from backend.services import flow_runner
-                flow_name = flow_runner.flow_for_button(wa_id, pressed_id, tenant_id=tenant_id)
-                if flow_name:
-                    seed = (
-                        {"_trigger_text": pressed_id or user_text}
-                        if flow_name in ("book_callback", "callback_request")
-                        else None
-                    )
-                    outcome = flow_runner.start_flow(
-                        wa_id, flow_name, tenant_id=tenant_id, seed=seed,
-                    )
-                    if outcome.get("handled") and outcome.get("messages"):
-                        for msg in outcome["messages"]:
-                            if _send2_ready(tenant_id):
-                                send_whatsapp_message(wa_id, flow_runner.message_to_text(msg), tenant_id=tenant_id)
-                        reply_text = flow_runner.messages_text(outcome["messages"])
-                        save_chat(wa_id, sender_name, user_text, reply_text, "flow")
-                        await log_outgoing_message(wa_id, reply_text, "text")
-                        logger.info(f"FLOW_STARTED | {wa_id} | button={pressed_id} | "
-                                    f"flow={outcome.get('flow')}")
-                        response_time_ms = int((time.time() - start_time) * 1000)
-                        log_webhook("outgoing", "/webhook/flow", json.dumps({
-                            "to": wa_id, "button_id": pressed_id, "flow": outcome.get("flow")
-                        }), 200, f"Flow {outcome.get('flow')} started",
-                            response_time_ms=response_time_ms, wa_id=wa_id, tenant_id=tenant_id, message_id=msg_id)
-                        return
-            except Exception as e:
-                logger.error(f"Profile flow start failed for button {pressed_id}: {e}")
 
         # ── CONVERSATION LANGUAGE (EN / HI / BN) ────────────────────────
         try:
@@ -649,6 +593,7 @@ async def _process_and_reply(
             logger.error("Language gate failed for %r: %s", user_text, e)
 
         # ── NESTED PROFILE SUBMENUS (Melas → Kumbh → topics, …) ────────
+        # BEFORE the unavailable gate so nested ids are not rejected as missing.
         try:
             from backend.services import menu_hierarchy
             sub_result = await menu_hierarchy.handle_submenu_action(
@@ -658,7 +603,6 @@ async def _process_and_reply(
                 pressed_id=pressed_id or "",
             )
             if sub_result and sub_result.get("handled"):
-                action = sub_result.get("action")
                 submenu_id = sub_result.get("submenu_id")
                 save_chat(
                     wa_id, sender_name, user_text,
@@ -679,6 +623,54 @@ async def _process_and_reply(
                 return
         except Exception as e:
             logger.error("Submenu handling failed for %r: %s", user_text, e)
+
+        # ── DISABLED MENU ROW GATE ─────────────────────────────────────
+        # Only block when profile knows the button and it is disabled.
+        if pressed_id and pressed_id.startswith("menu_"):
+            try:
+                from backend.services.menu_catalog import profile_button_status
+                exists, available = profile_button_status(
+                    pressed_id, wa_id=wa_id, tenant_id=tenant_id
+                )
+                if exists and not available:
+                    note = "That menu option is no longer available. Please choose another option or ask our team for help."
+                    if _send2_ready(tenant_id):
+                        send_whatsapp_message(wa_id, note, tenant_id=tenant_id)
+                    save_chat(wa_id, sender_name, user_text, note, "menu_unavailable")
+                    await log_outgoing_message(wa_id, note, "text")
+                    return
+            except Exception as e:
+                logger.warning(f"Could not validate menu option {pressed_id}: {e}")
+
+            try:
+                from backend.services import flow_runner
+                flow_name = flow_runner.flow_for_button(wa_id, pressed_id, tenant_id=tenant_id)
+                if flow_name:
+                    seed = (
+                        {"_trigger_text": pressed_id or user_text}
+                        if flow_name in ("book_callback", "callback_request")
+                        else None
+                    )
+                    outcome = flow_runner.start_flow(
+                        wa_id, flow_name, tenant_id=tenant_id, seed=seed,
+                    )
+                    if outcome.get("handled") and outcome.get("messages"):
+                        for msg in outcome["messages"]:
+                            if _send2_ready(tenant_id):
+                                send_whatsapp_message(wa_id, flow_runner.message_to_text(msg), tenant_id=tenant_id)
+                        reply_text = flow_runner.messages_text(outcome["messages"])
+                        save_chat(wa_id, sender_name, user_text, reply_text, "flow")
+                        await log_outgoing_message(wa_id, reply_text, "text")
+                        logger.info(f"FLOW_STARTED | {wa_id} | button={pressed_id} | "
+                                    f"flow={outcome.get('flow')}")
+                        response_time_ms = int((time.time() - start_time) * 1000)
+                        log_webhook("outgoing", "/webhook/flow", json.dumps({
+                            "to": wa_id, "button_id": pressed_id, "flow": outcome.get("flow")
+                        }), 200, f"Flow {outcome.get('flow')} started",
+                            response_time_ms=response_time_ms, wa_id=wa_id, tenant_id=tenant_id, message_id=msg_id)
+                        return
+            except Exception as e:
+                logger.error(f"Profile flow start failed for button {pressed_id}: {e}")
 
         # ── TOUR PACKAGE BROWSING ───────────────────────────────────────
         # The package catalogue is an interactive list menu, not a text

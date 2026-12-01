@@ -1,8 +1,8 @@
   1) Status
 
-  curl -s -X POST "$BASE/api/admin/tenants/$TENANT/language-menu/status" \
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/status" \
     -H "Content-Type: application/json" \
-    -H "username: $USER" \
+    -H "username: $" \
     -H "session_id: $SESSION" \
     -d "{}"
 

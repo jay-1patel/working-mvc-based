@@ -1,0 +1,46 @@
+[
+  {
+    "_id": {
+      "$oid": "6afa93c6baab16bed28e4661"
+    },
+    "id": 1,
+    "tenant_id": "c",
+    "name": "Dummy West Gold Partners",
+    "audience_type": "distributors",
+    "criteria_json": {
+      "tier": [
+        "gold"
+      ],
+      "region": [
+        "West"
+      ]
+    },
+    "created_at": {
+      "$date": "2026-11-16T02:41:05Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-16T04:11:47Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa93c6baab16bed28e4662"
+    },
+    "id": 2,
+    "tenant_id": "c",
+    "name": "Dummy Hot Leads",
+    "audience_type": "customers",
+    "criteria_json": {
+      "city": [
+        "Ahmedabad",
+        "Surat"
+      ]
+    },
+    "created_at": {
+      "$date": "2026-11-16T02:51:05Z"
+    },
+    "updated_at": {
+      "$date": "2026-11-16T04:12:47Z"
+    }
+  }
+]

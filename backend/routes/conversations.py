@@ -67,22 +67,18 @@ flat_router = APIRouter(prefix="/api/admin/tenants", tags=["conversations"])
 ALLOWED_STATUSES = {"open", "in_progress", "awaiting_info", "resolved", "closed"}
 ALLOWED_PRIORITIES = {"low", "normal", "high", "urgent"}
 
-
 class ConversationDetailRequest(BaseModel):
     wa_id: str
     limit: int = 300
-
 
 class ConversationsListRequest(BaseModel):
     """Body for flat POST /conversations (tenant from session)."""
     search: Optional[str] = None
     limit: int = 100
 
-
 class ConversationThreadRequest(BaseModel):
     """Body for tenant-scoped thread POST (wa_id is in the path)."""
     limit: int = 300
-
 
 class ChatHistoryRequest(BaseModel):
     days: int = 30
@@ -90,50 +86,40 @@ class ChatHistoryRequest(BaseModel):
     wa_id: Optional[str] = None
     limit: int = 500
 
-
 class InboxListRequest(BaseModel):
     include_resolved: bool = True
-
 
 class InboxHandoverRequest(BaseModel):
     wa_id: str
     mode: str
 
-
 class InboxAssignRequest(BaseModel):
     wa_id: str
     agent_id: str
 
-
 class InboxResolveRequest(BaseModel):
     wa_id: str
     reply: bool = True
-
 
 class InboxReplyRequest(BaseModel):
     wa_id: str
     message: str = ""
     attachment: Optional[dict] = None
 
-
 class InboxMenuRequest(BaseModel):
     wa_id: str
-
 
 class InboxAttachmentRequest(BaseModel):
     filename: str
     content: str
     media_type: Optional[str] = None
 
-
 class AgentsListRequest(BaseModel):
     pass
-
 
 class ComplaintsListRequest(BaseModel):
     status: Optional[str] = None
     limit: int = 200
-
 
 class ComplaintUpdateRequest(BaseModel):
     ticket_id: str
@@ -141,16 +127,13 @@ class ComplaintUpdateRequest(BaseModel):
     priority: Optional[str] = None
     assigned_to: Optional[str] = None
 
-
 class ComplaintReplyRequest(BaseModel):
     ticket_id: str
     message: str
     status: Optional[str] = None
 
-
 class ComplaintDeleteRequest(BaseModel):
     ticket_id: str
-
 
 # ── auth ──────────────────────────────────────────────────────────────────
 
@@ -171,7 +154,6 @@ def _require(perm: str):
         return principal
     return dependency
 
-
 def _flat_principal(request: Request, credentials, perm: str) -> tuple[dict, str]:
     """Authorize using the tenant bound to username/session_id (not the body)."""
     tenant_id = session_tenant_id(request=request)
@@ -182,7 +164,6 @@ def _flat_principal(request: Request, credentials, perm: str) -> tuple[dict, str
     if not has_permission(admin, perm):
         raise HTTPException(status_code=403, detail="You do not have permission to perform this action")
     return principal, tenant_id
-
 
 def _tenant_scope(alias: str) -> str:
     """Tenant-scope predicate for a chat_history table aliased `alias`.
@@ -196,10 +177,8 @@ def _tenant_scope(alias: str) -> str:
         "(SELECT wa_id FROM user_states WHERE tenant_id = ?)))"
     )
 
-
 #: Tenant scope for the main chat_history queries (alias `ch`).
 _TENANT_SCOPE = _tenant_scope("ch")
-
 
 # ── conversation threads ──────────────────────────────────────────────────
 
@@ -213,7 +192,6 @@ def _format_thread_messages(rows: list) -> list:
         messages.append(item)
     return messages
 
-
 def _conversation_thread_payload(tenant_id: str, wa_id: str, limit: int) -> dict:
     if limit > 1000:
         raise HTTPException(status_code=422, detail="limit must be less than or equal to 1000")
@@ -221,7 +199,6 @@ def _conversation_thread_payload(tenant_id: str, wa_id: str, limit: int) -> dict
     if not detail.get("owned"):
         raise HTTPException(status_code=404, detail="This conversation does not belong to this tenant")
     return {"wa_id": wa_id, "messages": _format_thread_messages(detail["messages"])}
-
 
 def _conversations_list_payload(tenant_id: str, limit: int, search: Optional[str]) -> dict:
     """One row per customer: who they are, the last line, and the counts."""
@@ -243,18 +220,6 @@ def _conversations_list_payload(tenant_id: str, limit: int, search: Optional[str
     ]
     return {"conversations": conversations, "count": len(conversations)}
 
-
-@router.get("/conversations")
-def list_conversations(
-    tenant_id: str,
-    limit: int = Query(100, le=500),
-    search: Optional[str] = Query(None),
-    principal: dict = Depends(_require("chat_history")),
-):
-    """Legacy path-tenant list; prefer POST /api/admin/tenants/conversations."""
-    return _conversations_list_payload(tenant_id, limit, search)
-
-
 @flat_router.post("/conversations")
 def list_conversations_flat(
     body: ConversationsListRequest,
@@ -270,7 +235,6 @@ def list_conversations_flat(
         _principal, tenant_id = _flat_principal(request, credentials, "chat_history")
     return _conversations_list_payload(tenant_id, body.limit, body.search)
 
-
 @router.post("/conversations/{wa_id}")
 def get_conversation_for_tenant(
     tenant_id: str,
@@ -281,7 +245,6 @@ def get_conversation_for_tenant(
     """Thread for the Chats panel — scoped by path tenant_id (POST)."""
     limit = body.limit if body is not None else 300
     return _conversation_thread_payload(tenant_id, wa_id, limit)
-
 
 @flat_router.post("/chat/thread")
 @flat_router.post("/conversations/detail")  # alias; prefer /chat/thread (no path-route collision)
@@ -301,7 +264,6 @@ def get_conversation(
         principal, tenant_id = _flat_principal(request, credentials, "chat_history")
     return _conversation_thread_payload(tenant_id, wa_id, limit)
 
-
 @flat_router.post("/chat-history")
 def chat_history(
     body: ChatHistoryRequest,
@@ -317,7 +279,6 @@ def chat_history(
         wa_id=wa_id,
         limit=limit,
     )
-
 
 # ── live inbox (human handover) ───────────────────────────────────────────
 
@@ -347,7 +308,6 @@ def inbox_queue(
     queue.sort(key=lambda q: (q["handover_mode"] != "human", str(q.get("last_message_at") or "")))
     handoff = sum(1 for c in queue if c["handover_mode"] == "human")
     return {"queue": queue, "count": len(queue), "handoff_count": handoff}
-
 
 @flat_router.get("/inbox/events")
 async def inbox_events_stream(
@@ -399,15 +359,12 @@ async def inbox_events_stream(
         },
     )
 
-
 class HandoverBody(BaseModel):
     mode: str  # "bot" | "human"
-
 
 class AssignBody(BaseModel):
     wa_id: str
     agent_id: str
-
 
 @flat_router.post("/inbox/handover")
 def set_handover(
@@ -425,7 +382,6 @@ def set_handover(
     logger.info(f"INBOX_HANDOVER | tenant={tenant_id} | wa={wa_id} | mode={body.mode}")
     return {"status": "ok", "wa_id": wa_id, "mode": body.mode}
 
-
 @flat_router.post("/inbox/assign")
 def assign_conversation(
     body: InboxAssignRequest,
@@ -438,12 +394,10 @@ def assign_conversation(
     publish_inbox_event(tenant_id, body.wa_id, "assign")
     return {"status": "ok", "wa_id": body.wa_id, "agent_id": body.agent_id}
 
-
 RESOLVED_MESSAGE = (
     "Thank you for your patience! Your query has been resolved. "
     "The chatbot is now available if you need anything else. 🙏"
 )
-
 
 @flat_router.post("/inbox/resolve")
 def resolve_handoff(
@@ -477,11 +431,9 @@ def resolve_handoff(
     logger.info(f"INBOX_RESOLVED | tenant={tenant_id} | wa={wa_id} | notified={sent}")
     return {"status": "ok", "wa_id": wa_id, "notified": sent, "message": RESOLVED_MESSAGE}
 
-
 class InboxReply(BaseModel):
     message: str = ""
     attachment: Optional[dict] = None
-
 
 @flat_router.post("/inbox/reply")
 def reply_to_customer(
@@ -566,7 +518,7 @@ def reply_to_customer(
             wa_id,
             principal.get("username", "agent"),
             history_text,
-            response="[sent by agent]",
+            response=history_text,
             route="agent",
             tenant_id=tenant_id,
         )
@@ -578,7 +530,6 @@ def reply_to_customer(
     publish_inbox_event(tenant_id, wa_id, "reply")
     logger.info(f"INBOX_REPLIED | tenant={tenant_id} | wa={wa_id} | by={principal.get('username')}")
     return {"status": "ok", "wa_id": wa_id, "sent": sent}
-
 
 @flat_router.post("/inbox/menu")
 def send_menu_to_customer(
@@ -621,7 +572,6 @@ def send_menu_to_customer(
     publish_inbox_event(tenant_id, body.wa_id, "reply")
     return {"status": "ok", "wa_id": body.wa_id, "sent": True}
 
-
 @flat_router.post("/inbox/attach")
 async def attach_inbox_file(
     request: Request,
@@ -637,7 +587,6 @@ async def attach_inbox_file(
     filename, content, media_type = await read_attachment_upload(request)
     return await store_chat_attachment(filename, content, media_type)
 
-
 @flat_router.post("/agents")
 def list_agents(
     body: AgentsListRequest,
@@ -646,7 +595,6 @@ def list_agents(
 ):
     principal, tenant_id = _flat_principal(request, credentials, "view_inbox")
     return list_tenant_agents()
-
 
 # ── complaints ────────────────────────────────────────────────────────────
 
@@ -660,12 +608,10 @@ def list_complaints(
     principal, tenant_id = _flat_principal(request, credentials, "view_complaints")
     return list_tenant_complaints(tenant_id, status, limit)
 
-
 class ComplaintPatch(BaseModel):
     status: Optional[str] = None
     priority: Optional[str] = None
     assigned_to: Optional[str] = None
-
 
 @flat_router.post("/complaints/update")
 def update_complaint(
@@ -694,11 +640,9 @@ def update_complaint(
         raise HTTPException(status_code=404, detail="Complaint not found for this tenant")
     return {"status": "ok", "ticket_id": ticket_id}
 
-
 class ComplaintReply(BaseModel):
     message: str
     status: Optional[str] = None
-
 
 @flat_router.post("/complaints/reply")
 def reply_complaint(
@@ -732,7 +676,7 @@ def reply_complaint(
     try:
         from database import save_chat
         save_chat(wa_id, principal.get("username", "agent"), message,
-                  response="[sent via complaint]", route="complaint", tenant_id=tenant_id)
+                  response=message, route="complaint", tenant_id=tenant_id)
     except Exception as exc:
         logger.warning(f"reply_complaint: could not save chat history: {exc}")
 
@@ -746,7 +690,6 @@ def reply_complaint(
 
     logger.info(f"COMPLAINT_REPLIED | tenant={tenant_id} | {ticket_id} | to={wa_id} | status={body.status or 'unchanged'}")
     return {"status": "ok", "ticket_id": ticket_id, "wa_id": wa_id, "sent": sent, "new_status": body.status}
-
 
 @flat_router.post("/complaints/delete")
 def delete_complaint(
@@ -762,8 +705,7 @@ def delete_complaint(
         raise HTTPException(status_code=404, detail="Complaint not found for this tenant")
     return {"status": "ok", "ticket_id": ticket_id}
 
-
-@router.get("/customer-360/{wa_id}")
+@router.post('/customer-360/{wa_id}')
 def customer_360(
     tenant_id: str,
     wa_id: str,

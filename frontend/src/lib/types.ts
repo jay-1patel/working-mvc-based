@@ -15,6 +15,7 @@ export const VERTICALS = [
   'healthcare',
   'real_estate',
   'automotive',
+  'spiritual',
   'generic',
 ] as const
 

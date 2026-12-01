@@ -41,14 +41,12 @@ from fastapi.concurrency import run_in_threadpool
 logger = logging.getLogger("chiki_webhook")
 router = APIRouter(prefix="/api/admin")
 
-
 def _record_audit(**kwargs):
     if use_mongodb():
         record_admin_audit_event(None, **kwargs)
     else:
         with get_db_context() as conn:
             record_admin_audit_event(conn, **kwargs)
-
 
 def _tenant_clause(admin: dict, column: str, params: list) -> str:
     """AND-fragment that pins a query to the caller's tenant. Empty for super admins."""
@@ -65,13 +63,11 @@ SUPPORTED = (".pdf", ".docx", ".doc", ".txt", ".xlsx", ".xls", ".md", ".csv")
 #: Knowledge-base / FAQ uploads (the Uploads screen and the live inbox share it).
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
-
 def _find_uploaded_file(filename: str) -> str | None:
     for root, _, files in os.walk(UPLOAD_DIR):
         if filename in files:
             return os.path.join(root, filename)
     return None
-
 
 def _guess_media_type(filename: str) -> str:
     ext = os.path.splitext(filename)[1].lower()
@@ -91,7 +87,6 @@ def _guess_media_type(filename: str) -> str:
         ".xls": "application/vnd.ms-excel",
     }.get(ext, "application/octet-stream")
 
-
 # ── Dashboard stats (available to every authenticated admin) ─────────────
 
 def _mongo_network_error(exc: BaseException) -> bool:
@@ -105,7 +100,6 @@ def _mongo_network_error(exc: BaseException) -> bool:
         "NetworkTimeoutError",
     } or "timed out" in text or "10054" in text or "forcibly closed" in text
 
-
 def _reset_mongo_client() -> None:
     try:
         from db.mongo import close_client
@@ -113,18 +107,34 @@ def _reset_mongo_client() -> None:
     except Exception:
         logger.debug("mongo client reset skipped", exc_info=True)
 
-
 @router.post("/dashboard/overview")
 def dashboard_overview(
     days: int = Query(7, ge=1, le=90),
     limit: int = Query(8, ge=1, le=100),
+    inbox_limit: int = Query(20, ge=1, le=100),
+    customers_limit: int = Query(50, ge=1, le=200),
+    chat_limit: int = Query(100, ge=1, le=500),
+    errors_limit: int = Query(50, ge=1, le=200),
     current_admin: dict = Depends(get_current_admin),
 ):
-    """Return every dashboard metric in one tenant-scoped response.
+    """One call for the whole Dashboard page.
 
-    Mongo network blips must not 500 the whole Today page — each section is
-    isolated and missing pieces degrade to empty defaults.
+    Returns metrics + inbox / chats / crawl / customers / errors / tenant /
+    Send2 / change-requests / tenants list / identity. Each section is
+    isolated — a failure degrades to empty defaults so the page still loads.
     """
+    # Coerce Query() defaults when the function is called outside FastAPI
+    # (unit tests / scripts pass only current_admin).
+    def _as_int(value, default: int) -> int:
+        return value if isinstance(value, int) else default
+
+    days = _as_int(days, 7)
+    limit = _as_int(limit, 8)
+    inbox_limit = _as_int(inbox_limit, 20)
+    customers_limit = _as_int(customers_limit, 50)
+    chat_limit = _as_int(chat_limit, 100)
+    errors_limit = _as_int(errors_limit, 50)
+
     tenant_id = scoped_tenant_id(current_admin)
 
     def _safe(label: str, fn, default):
@@ -204,18 +214,210 @@ def dashboard_overview(
         lambda: analytics_frequent_questions(days=days, limit=limit, tenant_id=tenant_id),
         {"days": days, "total_unique": 0, "questions": []},
     )
+
+    def _inbox_section() -> dict:
+        if not tenant_id:
+            return {"queue": [], "count": 0, "handoff_count": 0}
+        from db.conversations_ops import tenant_inbox_queue
+
+        payload = tenant_inbox_queue(tenant_id, include_resolved=False)
+        queue = [
+            {
+                "wa_id": c["wa_id"],
+                "name": c.get("name") or c["wa_id"],
+                "last_message": c.get("last_message") or "",
+                "last_message_at": c.get("last_message_at"),
+                "turns": c.get("unread_count") or c.get("turns") or 0,
+                "bot_state": c.get("bot_state"),
+                "handover_mode": c.get("handover_mode") or "bot",
+                "assigned_agent_id": c.get("assigned_agent_id"),
+                "resolved": bool(c.get("resolved")),
+            }
+            for c in (payload.get("conversations") or [])[:inbox_limit]
+        ]
+        queue.sort(
+            key=lambda q: (q["handover_mode"] != "human", str(q.get("last_message_at") or ""))
+        )
+        handoff = sum(1 for c in queue if c["handover_mode"] == "human")
+        return {"queue": queue, "count": len(queue), "handoff_count": handoff}
+
+    def _chat_history_section() -> dict:
+        if not tenant_id:
+            return {"history": []}
+        from db.conversations_ops import tenant_chat_history
+
+        return tenant_chat_history(
+            tenant_id=tenant_id,
+            days=1,
+            search=None,
+            wa_id=None,
+            limit=chat_limit,
+        )
+
+    def _crawl_section() -> dict:
+        if not tenant_id:
+            return {"latest": None, "history": [], "schedule": None, "staged": None}
+        from database import get_crawl_schedule, get_crawl_staged, list_crawl_runs
+
+        runs = list_crawl_runs(tenant_id, limit=20)
+        latest = runs[0] if runs else None
+        staged = None
+        if latest and latest.get("id") is not None:
+            staged_row = get_crawl_staged(int(latest["id"]), tenant_id=tenant_id)
+            if staged_row:
+                payload = staged_row.get("payload") or {}
+                bifurcation = payload.get("bifurcation") or {}
+                crawl_meta = payload.get("crawl") or {}
+                staged = {
+                    "run_id": latest["id"],
+                    "status": staged_row.get("status"),
+                    "summary": {
+                        "brand": (bifurcation.get("brand") or {}).get("name"),
+                        "vertical": bifurcation.get("vertical"),
+                        "offerings_count": len(bifurcation.get("offerings") or []),
+                        "faqs_count": len(bifurcation.get("faqs") or []),
+                        "pages_found": crawl_meta.get("pages_found"),
+                        "pages_scraped": crawl_meta.get("pages_scraped"),
+                        "kb_chunks_count": len(payload.get("page_chunks") or []),
+                    },
+                }
+            elif latest.get("status") in ("queued", "running"):
+                staged = {
+                    "run_id": latest["id"],
+                    "status": latest.get("status"),
+                    "summary": None,
+                }
+        return {
+            "latest": latest,
+            "history": runs,
+            "schedule": get_crawl_schedule(tenant_id),
+            "staged": staged,
+        }
+
+    def _customers_section() -> dict:
+        if not tenant_id:
+            return {"customers": [], "count": 0}
+        from db.customer_agg import list_tenant_customers
+
+        return list_tenant_customers(tenant_id=tenant_id, q="", limit=customers_limit)
+
+    def _errors_section() -> dict:
+        from services.error_reporter import count_errors, list_recent_errors
+
+        scope = tenant_id
+        rows = list_recent_errors(limit=errors_limit, offset=0, tenant_id=scope or None)
+        total = count_errors(tenant_id=scope or None)
+        return {
+            "count": len(rows),
+            "total": total,
+            "offset": 0,
+            "has_more": len(rows) < total,
+            "errors": rows,
+        }
+
+    def _tenant_detail_section() -> dict:
+        if not tenant_id:
+            return None
+        from shared.tenancy import store as tenancy_store
+
+        tenant = tenancy_store.get_tenant(tenant_id) or {}
+        return {
+            "tenant": tenant,
+            "current_version": tenancy_store.current_version(tenant_id),
+            "has_draft": bool(tenancy_store.get_draft(tenant_id)),
+        }
+
+    def _send2_section() -> dict:
+        if not tenant_id:
+            return {"configured": False, "last_synced_at": None}
+        from services.credential_vault import vault_status
+
+        status = vault_status(tenant_id)
+        return {
+            "configured": bool(status.get("configured")),
+            "last_synced_at": status.get("last_synced_at"),
+        }
+
+    def _my_requests_section() -> dict:
+        # Super admins use the approvals queue, not /mine.
+        if current_admin.get("role") == "super_admin":
+            return {"requests": []}
+        from routes.tenant_approvals import _list_my_requests_payload
+
+        return _list_my_requests_payload(current_admin)
+
+    def _tenants_section() -> dict:
+        from shared.tenancy import store as tenancy_store
+
+        tenants = list(tenancy_store.list_tenants() or [])
+        role = current_admin.get("role")
+        if role != "super_admin" and tenant_id:
+            tenants = [t for t in tenants if str(t.get("id") or "") == str(tenant_id)]
+        for t in tenants:
+            if isinstance(t, dict):
+                t.pop("webhook_secret", None)
+        return {"tenants": tenants, "active_test_tenant": None}
+
+    def _identity_section() -> dict:
+        from routes.auth import _admin_me_payload
+
+        return _admin_me_payload(current_admin)
+
+    inbox = _safe("inbox", _inbox_section, {"queue": [], "count": 0, "handoff_count": 0})
+    chat_history = _safe("chat_history", _chat_history_section, {"history": []})
+    crawl = _safe(
+        "crawl",
+        _crawl_section,
+        {"latest": None, "history": [], "schedule": None, "staged": None},
+    )
+    customers = _safe("customers", _customers_section, {"customers": [], "count": 0})
+    errors = _safe(
+        "errors",
+        _errors_section,
+        {"count": 0, "total": 0, "offset": 0, "has_more": False, "errors": []},
+    )
+    tenant_detail = _safe("tenant_detail", _tenant_detail_section, None)
+    send2 = _safe(
+        "send2_credentials",
+        _send2_section,
+        {"configured": False, "last_synced_at": None},
+    )
+    my_requests = _safe("my_requests", _my_requests_section, {"requests": []})
+    tenants = _safe("tenants", _tenants_section, {"tenants": [], "active_test_tenant": None})
+    identity = _safe(
+        "identity",
+        _identity_section,
+        {
+            "id": current_admin.get("id"),
+            "username": current_admin.get("username"),
+            "role": current_admin.get("role"),
+            "tenant_id": tenant_id,
+        },
+    )
+
     return {
         **stats,
         **overview,
         "response_time": response_time["data"],
         "frequent_questions": questions["questions"],
         "total_unique_questions": questions["total_unique"],
+        # Nested dashboard cards — one round-trip for the whole page
+        "tenant_id": tenant_id,
+        "identity": identity,
+        "tenants": tenants,
+        "tenant_detail": tenant_detail,
+        "inbox": inbox,
+        "chat_history": chat_history,
+        "crawl": crawl,
+        "customers": customers,
+        "errors": errors,
+        "send2_credentials": send2,
+        "my_requests": my_requests,
     }
-
 
 # ── Customers (aggregated from orders / complaints / chat_history) ────────
 
-@router.get("/customers")
+@router.post('/customers')
 def list_customers(
     q: str = Query("", max_length=100),
     limit: int = Query(200, le=1000),
@@ -229,8 +431,7 @@ def list_customers(
     """
     return admin_list_customers(q=q, limit=limit)
 
-
-@router.get("/logs")
+@router.post('/logs')
 def get_logs(
     direction: str = Query(None),
     limit: int = Query(100, ge=1, le=500),
@@ -238,12 +439,10 @@ def get_logs(
 ):
     return list_webhook_logs(limit=limit, direction=direction)
 
-
-@router.delete("/logs")
+@router.post('/logs/delete')
 def clear_logs(current_admin: dict = Depends(require_super_admin)):
     clear_webhook_logs()
     return {"status": "ok", "message": "Logs cleared"}
-
 
 # ── Rebuild FAISS index + generate missing embeddings (no restart needed) ─
 
@@ -322,12 +521,11 @@ async def rebuild_index(background_tasks: bool = Query(False), payload: dict | N
         results = await run_in_threadpool(_do_rebuild)
         return {"status": "ok", "results": results}
 
-
 # ── Analytics endpoints ───────────────────────────────────────────────────
 
 # ── Top questions ─────────────────────────────────────────────────────────
 
-@router.get("/analytics/top-questions")
+@router.post('/analytics/top-questions')
 def get_top_questions(
     days: int = Query(7, ge=1, le=90),
     limit: int = Query(10, ge=1, le=50),
@@ -337,13 +535,11 @@ def get_top_questions(
         days=days, limit=limit, tenant_id=scoped_tenant_id(current_admin),
     )
 
-
 class UnansweredToFAQ(BaseModel):
     query: str
     answer: str
     tenant_id: str = "default"
     module: str = "faq"
-
 
 @router.post("/analytics/unanswered/convert")
 def convert_unanswered_to_faq(
@@ -382,10 +578,9 @@ def convert_unanswered_to_faq(
         "note": "Rebuild the FAQ index (Knowledge Base -> Rebuild) to make this answer live.",
     }
 
-
 # ── Unanswered queries ────────────────────────────────────────────────────
 
-@router.get("/analytics/unanswered")
+@router.post('/analytics/unanswered')
 def get_unanswered_queries(
     days: int = Query(7, ge=1, le=90),
     limit: int = Query(20, ge=1, le=100),
@@ -395,10 +590,9 @@ def get_unanswered_queries(
         days=days, limit=limit, tenant_id=scoped_tenant_id(current_admin),
     )
 
-
 # ── File management ───────────────────────────────────────────────────────
 
-@router.get("/files")
+@router.post('/files')
 def list_admin_files_api(
     module: str = Query(None),
     search: str = Query(None),
@@ -412,8 +606,7 @@ def list_admin_files_api(
         files = [f for f in files if s in f.get("name", "").lower()]
     return {"files": files}
 
-
-@router.get("/files/{filename}/preview")
+@router.post('/files/{filename}/preview')
 def preview_admin_file(
     filename: str,
     current_admin: dict = Depends(require_permission("view_files")),
@@ -424,8 +617,7 @@ def preview_admin_file(
     media_type = _guess_media_type(filename)
     return FileResponse(filepath, media_type=media_type, headers={"Content-Disposition": f"inline; filename=\"{filename}\""})
 
-
-@router.get("/files/{filename}/download")
+@router.post('/files/{filename}/download')
 def download_admin_file(
     filename: str,
     current_admin: dict = Depends(require_permission("view_files")),
@@ -436,8 +628,7 @@ def download_admin_file(
     media_type = _guess_media_type(filename)
     return FileResponse(filepath, filename=filename, media_type=media_type, headers={"Content-Disposition": f"attachment; filename=\"{filename}\""})
 
-
-@router.get("/download-remote")
+@router.post('/download-remote')
 def download_remote_file(
     url: str = Query(...),
     filename: str = Query(None),
@@ -466,8 +657,7 @@ def download_remote_file(
         headers={"Content-Disposition": f"attachment; filename=\"{name}\""},
     )
 
-
-@router.delete("/files/{filename}")
+@router.post('/files/{filename}/delete')
 def delete_admin_file_api(
     filename: str,
     current_admin: dict = Depends(require_permission("delete_files")),
@@ -487,7 +677,6 @@ def delete_admin_file_api(
     logger.info(f"Deleted: {filename} (faq={deleted_faq}, kb={deleted_kb})")
     return {"status": "ok", "filename": filename, "deleted_faq": deleted_faq, "deleted_kb": deleted_kb}
 
-
 @router.post("/files/upload")
 async def upload_admin_file(
     request: Request,
@@ -503,7 +692,6 @@ async def upload_admin_file(
     ``run_upload`` so the extraction/indexing logic exists once.
     """
     return await run_upload(request, module, url, media_type, current_admin, tenant_id=None, background_tasks=background_tasks)
-
 
 def _process_document_background(
     filepath: str,
@@ -711,7 +899,6 @@ def _process_document_background(
             bifurcation_stats=bifurcation_stats,
         )
 
-
 async def run_upload(
     request: Request,
     module: str,
@@ -900,10 +1087,9 @@ async def run_upload(
         "message": f"Document '{filename}' uploaded successfully. Vector chunking and index builds are processing in the background.",
     }
 
-
 # ── Chat history with user lookup ─────────────────────────────────────────
 
-@router.get("/chat-history")
+@router.post('/chat-history')
 def get_chat_history_api(
     days: int = Query(30, ge=1, le=1095),
     from_date: str = Query(None),
@@ -919,21 +1105,7 @@ def get_chat_history_api(
         tenant_id=scoped_tenant_id(current_admin),
     )
 
-
 # ── Products / Catalogue ──────────────────────────────────────────────────
-
-@router.get("/products")
-def list_products_api(
-    category: str = Query(None),
-    search: str = Query(None),
-    current_admin: dict = Depends(require_permission("view_products")),
-):
-    products = list_products(category=category, active_only=False)
-    if search:
-        s = search.lower()
-        products = [p for p in products if s in p.get("name", "").lower() or s in p.get("description", "").lower()]
-    return {"products": products}
-
 
 @router.post("/products")
 def create_product_api(
@@ -965,8 +1137,7 @@ def create_product_api(
     )
     return {"status": "ok", "id": pid}
 
-
-@router.put("/products/{product_id}")
+@router.post('/products/{product_id}/update')
 def update_product_api(
     product_id: int,
     data: dict,
@@ -986,8 +1157,7 @@ def update_product_api(
         raise HTTPException(status_code=400, detail="Update failed")
     return {"status": "ok"}
 
-
-@router.delete("/products/{product_id}")
+@router.post('/products/{product_id}/delete')
 def delete_product_api(
     product_id: int,
     current_admin: dict = Depends(require_permission("edit_delete_products")),
@@ -996,7 +1166,6 @@ def delete_product_api(
     if not ok:
         raise HTTPException(status_code=400, detail="Delete failed")
     return {"status": "ok"}
-
 
 async def _upload_to_catbox(filename: str, content: bytes, content_type: str = "application/octet-stream") -> str:
     """Legacy helper name: store bytes on this backend, never on Catbox."""
@@ -1009,7 +1178,6 @@ async def _upload_to_catbox(filename: str, content: bytes, content_type: str = "
     if not url:
         raise HTTPException(status_code=503, detail="Local media hosting is not configured")
     return url
-
 
 @router.post("/upload/image")
 async def upload_public_image_file(
@@ -1036,11 +1204,9 @@ async def upload_public_image_file(
         raise HTTPException(status_code=503, detail="Public image hosting is not configured")
     return {"url": url, "media_type": file.content_type}
 
-
 LOGOS_DIR = os.path.join(UPLOAD_DIR, "logos")
 os.makedirs(LOGOS_DIR, exist_ok=True)
 MAX_LOGO_BYTES = 5 * 1024 * 1024
-
 
 @router.post("/upload/logo")
 async def upload_logo(file: UploadFile = File(...)):
@@ -1075,7 +1241,6 @@ async def upload_to_catbox(file: UploadFile = File(...)):
     )
     return {"url": url, "media_type": file.content_type or "application/octet-stream"}
 
-
 #: Chat attachments (admin chat + live inbox) are stored on our own disk under
 #: ``uploaded_files/chat_attachments`` and served at ``/api/uploads/chat/...``
 #: (mounted in main.py) so no third-party host or API key is involved. Kept
@@ -1084,7 +1249,6 @@ MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
 _IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
 CHAT_ATTACHMENTS_DIR = os.path.join(UPLOAD_DIR, "chat_attachments")
 os.makedirs(CHAT_ATTACHMENTS_DIR, exist_ok=True)
-
 
 def decode_attachment_body(data: dict) -> tuple[str, bytes, str | None]:
     """Validate a base64 JSON attachment body into ``(filename, bytes, type)``."""
@@ -1113,7 +1277,6 @@ def decode_attachment_body(data: dict) -> tuple[str, bytes, str | None]:
             detail=f"Attachments must be under {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB",
         )
     return filename, content, data.get("media_type")
-
 
 async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
     """Read an inbox/chat attachment as raw multipart bytes (no base64).
@@ -1164,7 +1327,6 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
         )
     return filename, content, media_type
 
-
 async def store_chat_attachment(filename: str, content: bytes, media_type: str | None = None) -> dict:
     """Save a chat/inbox attachment and return a public WhatsApp-ready URL.
 
@@ -1194,7 +1356,6 @@ async def store_chat_attachment(filename: str, content: bytes, media_type: str |
         "media_type": media_type or ("image/*" if is_image else "application/octet-stream"),
     }
 
-
 # ── Menu Editor (admin-editable WhatsApp menus) ──────────────────────────
 #
 # HOW IT WORKS NOW (the "toggling one item kills the whole menu" fix):
@@ -1207,7 +1368,6 @@ async def store_chat_attachment(filename: str, content: bytes, media_type: str |
 
 KNOWN_MENU_KEYS = ["kb_main"]
 
-
 @router.post("/menus")
 def list_menus_api(current_admin: dict = Depends(get_current_admin)):
     """All menu keys with their full merged item lists (defaults + overrides)."""
@@ -1218,7 +1378,6 @@ def list_menus_api(current_admin: dict = Depends(get_current_admin)):
         ]
     }
 
-
 # NOTE: nested settings / items / reorder / reset / update / delete routes
 # are declared before the bare POST /menus/{menu_key} so path segments like
 # "settings" are never captured as a menu_key or item_id.
@@ -1227,7 +1386,6 @@ def get_menu_settings_api(menu_key: str, current_admin: dict = Depends(get_curre
     if menu_key not in KNOWN_MENU_KEYS:
         raise HTTPException(status_code=404, detail=f"Unknown menu_key: {menu_key}")
     return {"menu_key": menu_key, "settings": get_menu_settings(menu_key)}
-
 
 @router.post("/menus/{menu_key}/settings/update")
 def set_menu_settings_api(
@@ -1253,7 +1411,6 @@ def set_menu_settings_api(
     _record_audit(action="menu_settings_updated", actor=current_admin, resource_type="menu", resource_id=menu_key, details={"changed_fields": sorted(changed), "changes": changed})
     invalidate_menu_cache()
     return {"ok": True, "menu_key": menu_key, "settings": after}
-
 
 @router.post("/menus/{menu_key}/{item_id}/update")
 def update_menu_item_api(
@@ -1343,7 +1500,6 @@ def update_menu_item_api(
     invalidate_menu_cache()
     return {"ok": True, "menu_key": menu_key, "item_id": item_id}
 
-
 @router.post("/menus/{menu_key}/items")
 def create_menu_item_api(
     menu_key: str,
@@ -1386,7 +1542,6 @@ def create_menu_item_api(
     invalidate_menu_cache()
     return {"ok": True, "menu_key": menu_key, "item_id": item_id}
 
-
 @router.post("/menus/{menu_key}/reorder")
 def reorder_menu_items_api(
     menu_key: str,
@@ -1421,7 +1576,6 @@ def reorder_menu_items_api(
     _record_audit(action="menu_reordered", actor=current_admin, resource_type="menu", resource_id=menu_key, details={"menu_key": menu_key, "item_count": applied, "item_ids": [str(i)[:80] for i in item_ids[:100]]})
     invalidate_menu_cache()
     return {"ok": True, "menu_key": menu_key, "reordered": applied}
-
 
 @router.post("/menus/{menu_key}/{item_id}/delete")
 def delete_menu_item_api(
@@ -1473,7 +1627,6 @@ def delete_menu_item_api(
     _record_audit(action="menu_item_deleted", actor=current_admin, resource_type="menu_item", resource_id=f"{menu_key}/{item_id}", details={"menu_key": menu_key, "item_id": item_id, "title": str(effective.get("title", ""))[:120], "hidden": False})
     return {"ok": True, "menu_key": menu_key, "item_id": item_id, "hidden": False}
 
-
 @router.post("/menus/{menu_key}/reset")
 def reset_menu_api(menu_key: str, request: Request, current_admin: dict = Depends(require_permission("edit_delete_products"))):
     """Delete DB overrides (items + settings) for one menu; code defaults take effect again."""
@@ -1491,7 +1644,6 @@ def reset_menu_api(menu_key: str, request: Request, current_admin: dict = Depend
     invalidate_menu_cache()
     return {"ok": True, "menu_key": menu_key, "removed": removed}
 
-
 @router.post("/menus/{menu_key}")
 def get_menu_api(menu_key: str, current_admin: dict = Depends(get_current_admin)):
     if menu_key not in KNOWN_MENU_KEYS:
@@ -1507,7 +1659,6 @@ def get_menu_api(menu_key: str, current_admin: dict = Depends(get_current_admin)
         "settings": get_menu_settings(menu_key),
     }
 
-
 # ============================================================================
 # BROCHURE MANAGEMENT ENDPOINTS
 # ============================================================================
@@ -1519,8 +1670,7 @@ class BrochureInfo(BaseModel):
     category: str = ""
     tags: List[str] = []
 
-
-@router.get("/brochures", dependencies=[Depends(get_current_admin)])
+@router.post('/brochures', dependencies=[Depends(get_current_admin)])
 async def list_brochures(tenant_id: str = Query(None)):
     """List all brochures for a tenant or globally."""
     from backend.services.brochure_service import BrochureService
@@ -1545,8 +1695,7 @@ async def list_brochures(tenant_id: str = Query(None)):
     
     return {"ok": True, "brochures": result, "count": len(result)}
 
-
-@router.get("/brochures/{brochure_id}", dependencies=[Depends(get_current_admin)])
+@router.post('/brochures/{brochure_id}', dependencies=[Depends(get_current_admin)])
 async def get_brochure(brochure_id: int):
     """Get information about a specific brochure."""
     from backend.services.brochure_service import BrochureService
@@ -1589,8 +1738,7 @@ async def get_brochure(brochure_id: int):
     
     return {"ok": False, "error": f"Brochure {brochure_id} not found"}
 
-
-@router.delete("/brochures/{brochure_id}", dependencies=[Depends(get_current_admin)])
+@router.post('/brochures/{brochure_id}/delete', dependencies=[Depends(get_current_admin)])
 async def delete_brochure(brochure_id: int, current_admin: dict = Depends(get_current_admin)):
     """Delete a specific brochure."""
     try:
@@ -1617,7 +1765,6 @@ async def delete_brochure(brochure_id: int, current_admin: dict = Depends(get_cu
     except Exception as e:
         logger.error(f"Failed to delete brochure {brochure_id}: {e}")
         return {"ok": False, "error": str(e)}
-
 
 @router.post("/brochures/upload", dependencies=[Depends(get_current_admin)])
 async def upload_brochure(
@@ -1725,7 +1872,6 @@ async def upload_brochure(
         logger.error(f"Failed to upload brochure: {e}")
         return {"ok": False, "error": str(e)}
 
-
 @router.post("/brochures/extract-metadata", dependencies=[Depends(get_current_admin)])
 async def extract_brochure_metadata(
     file: UploadFile = File(...),
@@ -1752,8 +1898,7 @@ async def extract_brochure_metadata(
         logger.error(f"Failed to extract metadata: {e}")
         return {"ok": False, "error": str(e)}
 
-
-@router.get("/brochures/relevant", dependencies=[Depends(get_current_admin)])
+@router.post('/brochures/relevant', dependencies=[Depends(get_current_admin)])
 async def find_relevant_brochures(
     query: str = Query(""),
     tenant_id: str = Query(None),
@@ -1799,7 +1944,6 @@ async def find_relevant_brochures(
         "brochures": result,
         "count": len(result)
     }
-
 
 # Available brochure modules for the frontend
 BROCHURE_MODULES = [

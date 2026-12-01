@@ -542,11 +542,117 @@ async def _process_and_reply(
             }), 200, f"Reply {send_status} to {sender_name}", response_time_ms=response_time_ms, wa_id=wa_id, tenant_id=tenant_id, message_id=msg_id)
             return
 
-        # ── PROFILE-DEFINED FLOW START (Phase 3) ───────────────────────
-        # A tapped menu row/button whose profile entry names a flow starts the
-        # runner. Only a SUCCESSFUL start consumes the tap — a refused flow
-        # (feature off, unknown) falls through to the pipeline below unchanged.
         pressed_id = _extract_pressed_id(message)
+
+        # ── CONVERSATION LANGUAGE (EN / HI / BN) ────────────────────────
+        # Must run before the menu-unavailable gate so lang_* taps are never
+        # mistaken for missing menu rows.
+        try:
+            from backend.services import conversation_language
+            lang_result = await conversation_language.handle_language_action(
+                wa_id,
+                user_text,
+                tenant_id=tenant_id,
+                pressed_id=pressed_id or "",
+            )
+            if lang_result and lang_result.get("handled"):
+                action = lang_result.get("action")
+                # language_set sends confirm + menu as two WhatsApp messages —
+                # persist each as its own history row (user text only on first).
+                parts = [
+                    str(p).strip()
+                    for p in (lang_result.get("sent_messages") or [])
+                    if str(p or "").strip()
+                ]
+                if not parts:
+                    fallback = lang_result.get("sent_text") or f"[language] {action}"
+                    if str(fallback).strip():
+                        parts = [str(fallback).strip()]
+                for idx, part in enumerate(parts):
+                    save_chat(
+                        wa_id,
+                        sender_name,
+                        user_text if idx == 0 else "",
+                        part,
+                        "language",
+                    )
+                logger.info(
+                    "LANGUAGE_ACTION | %s | action=%s | lang=%s | parts=%s",
+                    wa_id, action, lang_result.get("lang"), len(parts),
+                )
+                response_time_ms = int((time.time() - start_time) * 1000)
+                log_webhook(
+                    "outgoing", "/webhook/language",
+                    json.dumps({"to": wa_id, "action": action}),
+                    200, f"Language {action}",
+                    response_time_ms=response_time_ms, wa_id=wa_id,
+                    tenant_id=tenant_id, message_id=msg_id,
+                )
+                return
+        except Exception as e:
+            logger.error("Language handling failed for %r: %s", user_text, e)
+
+        # ── REQUIRE LANGUAGE BEFORE CONTENT (spiritual language_menu) ──
+        try:
+            from backend.services import conversation_language
+            need_lang = await conversation_language.prompt_language_if_needed(
+                wa_id, tenant_id=tenant_id,
+            )
+            if need_lang and need_lang.get("handled"):
+                save_chat(
+                    wa_id, sender_name, user_text,
+                    need_lang.get("sent_text") or "[language] required",
+                    "language",
+                )
+                response_time_ms = int((time.time() - start_time) * 1000)
+                log_webhook(
+                    "outgoing", "/webhook/language",
+                    json.dumps({"to": wa_id, "action": "language_required"}),
+                    200, "Language required",
+                    response_time_ms=response_time_ms, wa_id=wa_id,
+                    tenant_id=tenant_id, message_id=msg_id,
+                )
+                return
+        except Exception as e:
+            logger.error("Language gate failed for %r: %s", user_text, e)
+
+        # ── NESTED PROFILE SUBMENUS (Melas → Kumbh → topics, …) ────────
+        # BEFORE the unavailable gate: nested ids (menu_kumbh, …) live in
+        # menu.submenus and must open here instead of being rejected as missing.
+        try:
+            from backend.services import menu_hierarchy
+            sub_result = await menu_hierarchy.handle_submenu_action(
+                wa_id,
+                user_text,
+                tenant_id=tenant_id,
+                pressed_id=pressed_id or "",
+            )
+            if sub_result and sub_result.get("handled"):
+                submenu_id = sub_result.get("submenu_id")
+                save_chat(
+                    wa_id, sender_name, user_text,
+                    f"[submenu] {submenu_id}", "submenu",
+                )
+                logger.info(
+                    "SUBMENU_ACTION | %s | submenu=%s | trigger=%s",
+                    wa_id, submenu_id, sub_result.get("trigger"),
+                )
+                response_time_ms = int((time.time() - start_time) * 1000)
+                log_webhook(
+                    "outgoing", "/webhook/submenu",
+                    json.dumps({"to": wa_id, "submenu_id": submenu_id}),
+                    200, f"Submenu {submenu_id}",
+                    response_time_ms=response_time_ms, wa_id=wa_id,
+                    tenant_id=tenant_id, message_id=msg_id,
+                )
+                return
+        except Exception as e:
+            logger.error("Submenu handling failed for %r: %s", user_text, e)
+
+        # ── DISABLED MENU ROW GATE ─────────────────────────────────────
+        # Only block when the profile knows the button and it is disabled.
+        # Do NOT reject unknown ids here — nested / kit rows fall through to
+        # intent panels and the pipeline below.
         if pressed_id and pressed_id.startswith("menu_"):
             try:
                 from backend.services.menu_catalog import profile_button_status
@@ -560,16 +666,10 @@ async def _process_and_reply(
                     save_chat(wa_id, sender_name, user_text, note, "menu_unavailable")
                     await log_outgoing_message(wa_id, note, "text")
                     return
-                if not exists and pressed_id.startswith("menu_") and not pressed_id.startswith(("menu_faq", "menu_human", "menu_view_cart", "menu_new_arrivals")):
-                    note = "That menu option is no longer available. Please type your question or ask our team for help."
-                    if _send2_ready(tenant_id):
-                        send_whatsapp_message(wa_id, note, tenant_id=tenant_id)
-                    save_chat(wa_id, sender_name, user_text, note, "menu_unavailable")
-                    await log_outgoing_message(wa_id, note, "text")
-                    return
             except Exception as e:
                 logger.warning(f"Could not validate menu option {pressed_id}: {e}")
 
+            # ── PROFILE-DEFINED FLOW START (Phase 3) ───────────────────
             try:
                 from backend.services import flow_runner
                 flow_name = flow_runner.flow_for_button(wa_id, pressed_id, tenant_id=tenant_id)
@@ -600,34 +700,6 @@ async def _process_and_reply(
             except Exception as e:
                 logger.error(f"Profile flow start failed for button {pressed_id}: {e}")
 
-        # ── CONVERSATION LANGUAGE (EN / HI / BN) ────────────────────────
-        try:
-            from backend.services import conversation_language
-            lang_result = await conversation_language.handle_language_action(
-                wa_id,
-                user_text,
-                tenant_id=tenant_id,
-                pressed_id=pressed_id or "",
-            )
-            if lang_result and lang_result.get("handled"):
-                action = lang_result.get("action")
-                save_chat(wa_id, sender_name, user_text, f"[language] {action}", "language")
-                logger.info(
-                    "LANGUAGE_ACTION | %s | action=%s | lang=%s",
-                    wa_id, action, lang_result.get("lang"),
-                )
-                response_time_ms = int((time.time() - start_time) * 1000)
-                log_webhook(
-                    "outgoing", "/webhook/language",
-                    json.dumps({"to": wa_id, "action": action}),
-                    200, f"Language {action}",
-                    response_time_ms=response_time_ms, wa_id=wa_id,
-                    tenant_id=tenant_id, message_id=msg_id,
-                )
-                return
-        except Exception as e:
-            logger.error("Language handling failed for %r: %s", user_text, e)
-
         # ── TOUR PACKAGE BROWSING ───────────────────────────────────────
         # The package catalogue is an interactive list menu, not a text
         # answer: a tapped row shows the package card and a booking button.
@@ -640,7 +712,11 @@ async def _process_and_reply(
             )
             if package_result and package_result.get("handled"):
                 action = package_result.get("action")
-                save_chat(wa_id, sender_name, user_text, f"[package] {action}", "package")
+                save_chat(
+                    wa_id, sender_name, user_text,
+                    package_result.get("sent_text") or "",
+                    "package",
+                )
                 logger.info("PACKAGE_ACTION | %s | action=%s | package=%s", wa_id, action,
                             package_result.get("package", ""))
                 response_time_ms = int((time.time() - start_time) * 1000)
@@ -737,16 +813,63 @@ async def _process_and_reply(
 
         response = await process_message(user_text, wa_id, raw_message=message, tenant_id=tenant_id)
         response_text = response.get("answer", "")
-
-        # Log outgoing response to company API
-        await log_outgoing_message(wa_id, response_text, msg_type)
         media_url = response.get("media_url")
         media_type = response.get("media_type")
         whatsapp_sent = response.get("whatsapp_sent", False)
         route = response.get("query_type", "faq")
         interactive = response.get("interactive")
-        logger.info(f"process_message returned: media_url={media_url}, media_type={media_type}, whatsapp_sent={whatsapp_sent}")
-        save_chat(wa_id, sender_name, user_text, response_text, route)
+        # Persist the exact WhatsApp-visible copy for greeting/menu replies.
+        # Do NOT overwrite a real answer that only attaches fallback menu buttons.
+        if isinstance(interactive, dict) and (
+            not str(response_text or "").strip()
+            or str(route or "").strip().lower() in ("greeting", "menu")
+        ):
+            try:
+                from routing.message import _menu_as_stored_text
+                stored = _menu_as_stored_text(interactive)
+            except Exception:
+                stored = ""
+            if not stored:
+                body = (interactive.get("body") or interactive.get("text") or "").strip()
+                sections = interactive.get("sections") or []
+                if sections:
+                    stored = format_list_menu_as_text(
+                        body, sections, interactive.get("footer")
+                    )
+                    header = (interactive.get("header") or "").strip()
+                    if header and header.lower() not in stored.lower():
+                        stored = f"*{header}*\n\n{stored}".strip()
+                else:
+                    stored = body
+            if stored:
+                response_text = stored
+        if str(route or "").strip().lower() in ("greeting", "menu") and not str(response_text or "").strip():
+            try:
+                from services.menu_service import get_greeting_menu
+                from routing.message import _menu_as_stored_text
+                response_text = _menu_as_stored_text(
+                    get_greeting_menu(wa_id, tenant_id=tenant_id) or {}
+                ) or response_text
+            except Exception as grex:
+                logger.error(
+                    "GREETING_RESPONSE_EMPTY | wa=%s | tenant=%s | interactive=%s | err=%s",
+                    wa_id, tenant_id, bool(interactive), grex,
+                )
+            if not str(response_text or "").strip():
+                logger.error(
+                    "GREETING_RESPONSE_EMPTY | wa=%s | tenant=%s | interactive=%s",
+                    wa_id, tenant_id, bool(interactive),
+                )
+        # Log outgoing response to company API
+        await log_outgoing_message(wa_id, response_text, msg_type)
+        logger.info(
+            "process_message returned: media_url=%s, media_type=%s, whatsapp_sent=%s, "
+            "route=%s, response_len=%s",
+            media_url, media_type, whatsapp_sent, route, len(str(response_text or "")),
+        )
+        save_chat(
+            wa_id, sender_name, user_text, response_text, route, tenant_id=tenant_id
+        )
 
         # Prefer sending the file when media_url is present. Drop the redundant
         # "View/Download Document" button only when we will send the media

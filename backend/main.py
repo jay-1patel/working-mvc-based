@@ -63,6 +63,7 @@ from routes.dynamic_config import router as dynamic_config_router
 from routes.orders import router as orders_router
 from routes.complaints import router as complaints_router
 from routes.tenants import router as tenants_router
+from routes.language_menu import router as language_menu_router
 from routes.crawl import router as crawl_router
 from routes.offerings import router as offerings_router
 from routes.event_facilities import router as event_facilities_router
@@ -215,6 +216,7 @@ app.include_router(dynamic_config_router, tags=["dynamic-config"])
 app.include_router(orders_router, tags=["orders"])
 app.include_router(complaints_router, tags=["complaints"])
 app.include_router(tenants_router, tags=["tenants"])
+app.include_router(language_menu_router, tags=["language-menu"])
 app.include_router(crawl_router, tags=["crawl"])
 app.include_router(offerings_router, tags=["offerings"])
 app.include_router(event_facilities_router, tags=["event-facilities"])

@@ -43,6 +43,188 @@ class ConversationLanguageTests(unittest.TestCase):
         ):
             self.assertEqual(lang.get_preferred_lang("wa-1", "spiritual"), "hi")
 
+    def test_effective_reply_lang_defaults_to_english(self):
+        with patch.object(lang, "_state", return_value={"lang": "en", "context_json": {}}):
+            self.assertEqual(lang.effective_reply_lang("wa-1", "spiritual"), "en")
+        with patch.object(
+            lang,
+            "_state",
+            return_value={"lang": "hi", "context_json": {"preferred_lang": "hi", "preferred_lang_set": True}},
+        ):
+            self.assertEqual(lang.effective_reply_lang("wa-1", "spiritual"), "hi")
+
+    def test_handle_language_action_ignores_free_text_after_preference(self):
+        async def _run():
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value="hi"
+            ):
+                # Asking in English/Hindi must NOT flip language once already set.
+                out = await lang.handle_language_action(
+                    "wa-1", "Hindi temples near Ganga", tenant_id="spiritual", pressed_id="",
+                )
+                self.assertIsNone(out)
+
+        import asyncio
+        asyncio.run(_run())
+
+    def test_handle_language_action_accepts_menu_button(self):
+        async def _run():
+            menu_text = (
+                "What would you like help with?\n\n"
+                "*Options*\n1. Melas\n2. Yatras\n\nReply with a number (*1*-*2*)"
+            )
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value=None
+            ), patch.object(lang, "set_preferred_lang", return_value=True) as set_lang, patch.object(
+                lang, "_main_menu_stored_text", return_value=menu_text
+            ), patch(
+                "services.whatsapp_sender.send_text_message", return_value=True
+            ), patch(
+                "backend.services.conversation_language._send_language_menu", return_value=None
+            ), patch(
+                "bots.customer_b2c.workflows._send_main_menu", return_value={"status": "menu_sent"}
+            ):
+                out = await lang.handle_language_action(
+                    "wa-1", "Hindi", tenant_id="spiritual", pressed_id="lang_hi",
+                )
+                self.assertTrue(out and out.get("handled"))
+                self.assertEqual(out.get("lang"), "hi")
+                sent = out.get("sent_text") or ""
+                parts = out.get("sent_messages") or []
+                self.assertIn("Hindi", sent)
+                self.assertIn("Melas", sent)
+                self.assertEqual(len(parts), 2)
+                self.assertIn("Hindi", parts[0])
+                self.assertIn("Melas", parts[1])
+                set_lang.assert_called_once()
+
+        import asyncio
+        asyncio.run(_run())
+
+    def test_free_text_hindi_does_not_set_language_without_menu_tap(self):
+        async def _run():
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value=None
+            ):
+                out = await lang.handle_language_action(
+                    "wa-1", "Hindi", tenant_id="spiritual", pressed_id="",
+                )
+                self.assertIsNone(out)
+
+        import asyncio
+        asyncio.run(_run())
+
+
+    def test_query_needs_english_search_script(self):
+        self.assertTrue(lang.query_needs_english_search("आरती का समय क्या है"))
+        self.assertTrue(lang.query_needs_english_search("আরতির সময় কখন"))
+        self.assertFalse(lang.query_needs_english_search("What are arti timings"))
+        self.assertFalse(lang.query_needs_english_search("Melas"))
+
+    def test_translate_query_for_search_skips_english(self):
+        async def _run():
+            out = await lang.translate_query_for_search("Temple Darshan timings")
+            self.assertEqual(out, "Temple Darshan timings")
+        import asyncio
+        asyncio.run(_run())
+
+    def test_translate_query_for_search_translates_hindi(self):
+        async def _run():
+            with patch.object(lang, "translate_to_english", return_value="What is the arti time") as tr:
+                out = await lang.translate_query_for_search("आरती का समय क्या है", wa_id="wa-1")
+                self.assertEqual(out, "What is the arti time")
+                tr.assert_awaited()
+        import asyncio
+        asyncio.run(_run())
+
+
+
+
+    def test_language_first_topic_titles(self):
+        self.assertEqual(lang.localized_menu_title("menu_melas", "hi"), "मेले")
+        self.assertEqual(lang.localized_menu_title("menu_gangasagar", "hi"), "गंगासागर मेला")
+        self.assertEqual(lang.localized_menu_title("menu_gangasagar_darshan", "hi"), "मंदिर दर्शन")
+        self.assertEqual(lang.localized_menu_title("menu_kumbh_arti", "bn")[:4], "মন্দ")
+
+    def test_prompt_language_if_needed_skips_when_set(self):
+        async def _run():
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value="en"
+            ):
+                out = await lang.prompt_language_if_needed("wa-1", tenant_id="spiritual")
+                self.assertIsNone(out)
+        import asyncio
+        asyncio.run(_run())
+
+    def test_hi_opens_language_list_not_buttons(self):
+        """Greeting with language_menu on must be a list (EN/HI/BN), not reply buttons."""
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from bots.customer_b2c import menus
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        with patch(
+            "shared.tenancy.resolver.resolve_effective_tenant_id",
+            return_value="spiritual",
+        ), patch(
+            "shared.tenancy.loader.get_tenant_profile", return_value=profile,
+        ), patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+            lang, "get_preferred_lang", return_value=None,
+        ):
+            # menus.py may import conversation_language as services.* or backend.*
+            with patch(
+                "services.conversation_language.tenant_has_language_menu",
+                return_value=True,
+            ), patch(
+                "services.conversation_language.get_preferred_lang",
+                return_value=None,
+            ):
+                payload = menus.get_main_menu("919999999991", tenant_id="spiritual")
+
+        self.assertEqual(payload.get("type"), "list")
+        rows = [
+            r.get("id")
+            for s in (payload.get("sections") or [])
+            for r in (s.get("rows") or [])
+        ]
+        self.assertEqual(rows, ["lang_en", "lang_hi", "lang_bn"])
+        self.assertEqual(payload.get("button_text"), "Languages")
+
+    def test_after_language_choice_content_menu_continues(self):
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from bots.customer_b2c import menus
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        with patch(
+            "shared.tenancy.resolver.resolve_effective_tenant_id",
+            return_value="spiritual",
+        ), patch(
+            "shared.tenancy.loader.get_tenant_profile", return_value=profile,
+        ), patch(
+            "services.conversation_language.tenant_has_language_menu",
+            return_value=True,
+        ), patch(
+            "services.conversation_language.get_preferred_lang",
+            return_value="hi",
+        ):
+            payload = menus.get_main_menu("919999999991", tenant_id="spiritual")
+
+        self.assertEqual(payload.get("type"), "list")
+        rows = [
+            r.get("id")
+            for s in (payload.get("sections") or [])
+            for r in (s.get("rows") or [])
+        ]
+        self.assertIn("menu_melas", rows)
+        self.assertIn("menu_change_language", rows)
+        self.assertNotIn("lang_en", rows)
 
 if __name__ == "__main__":
     unittest.main()

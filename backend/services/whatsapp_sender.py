@@ -103,6 +103,14 @@ def _live_sender(kind: str, tenant_id: str = None):
                         tenant_id or "(unresolved)", wa_id, type(exc).__name__,
                     )
                     return False
+                # Prefer Cloud reply buttons first. Converting everything to a
+                # list menu used to help Send2 click-id capture, but list sends
+                # often fail with Meta #131009 — leaving submenu taps silent.
+                from routing.whatsapp import send_whatsapp_interactive, send_whatsapp_list_menu
+                if send_whatsapp_interactive(
+                    wa_id, body, api_buttons, tenant_id=tenant_id,
+                ):
+                    return True
                 rows = []
                 for b in api_buttons:
                     r = b.get("reply", {})
@@ -119,14 +127,15 @@ def _live_sender(kind: str, tenant_id: str = None):
                         # to the generic "Options" header title.
                         logger.debug("BRAND_HEADER_LOOKUP_SKIPPED | wa=%s", wa_id, exc_info=True)
                         header_title = "Options"
-                    return send_whatsapp_list_menu(
+                    if send_whatsapp_list_menu(
                         to=wa_id,
                         header_text=header_title,
                         body_text=body,
                         button_text="Select Option",
                         sections=[{"title": "Options", "rows": rows}],
                         tenant_id=tenant_id,
-                    )
+                    ):
+                        return True
                 from kb.services.whatsapp import send_interactive_buttons
                 return send_interactive_buttons(
                     to=wa_id, body_text=body, buttons=buttons,

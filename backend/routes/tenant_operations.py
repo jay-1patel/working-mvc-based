@@ -22,20 +22,16 @@ from db.tenant_operations_ops import (
 from routes.auth import authorize_tenant_access, get_current_admin, has_permission, require_tenant_admin_permission, security, session_tenant_id
 from routes.orders import ALLOWED_PAYMENT_STATUSES, ALLOWED_STATUSES, OrderUpdate
 
-
 logger = logging.getLogger("tenant_operations")
 router = APIRouter(prefix="/api/admin/tenants/{tenant_id}", tags=["tenant-operations"])
 flat_router = APIRouter(prefix="/api/admin/tenants", tags=["tenant-operations"])
-
 
 class CustomersListRequest(BaseModel):
     q: str = ""
     limit: int = 200
 
-
 class CustomersExportRequest(BaseModel):
     format: str = "csv"
-
 
 def _flat_customer_admin(request: Request, credentials) -> tuple[dict, str]:
     tenant_id = session_tenant_id(request=request)
@@ -47,7 +43,6 @@ def _flat_customer_admin(request: Request, credentials) -> tuple[dict, str]:
         raise HTTPException(status_code=403, detail="You do not have permission to perform this action")
     return admin, tenant_id
 
-
 def _record_audit(**kwargs):
     if use_mongodb():
         record_admin_audit_event(None, **kwargs)
@@ -56,7 +51,6 @@ def _record_audit(**kwargs):
 
         with get_db_context() as conn:
             record_admin_audit_event(conn, **kwargs)
-
 
 @flat_router.post("/customers")
 def list_tenant_customers_route(
@@ -69,7 +63,6 @@ def list_tenant_customers_route(
     _flat_customer_admin(request, credentials)
     tenant_id = session_tenant_id(request=request)
     return tenant_list_customers(tenant_id=tenant_id, q=q, limit=limit)
-
 
 @flat_router.post("/customers/export")
 def export_tenant_customers(
@@ -130,34 +123,12 @@ def export_tenant_customers(
         headers={"Content-Disposition": f'attachment; filename="customers-{tenant_id}.csv"'},
     )
 
-
 class OrdersListRequest(BaseModel):
     status: Optional[str] = None
     order_type: Optional[str] = None
     payment_status: Optional[str] = None
     q: str = ""
     limit: int = 200
-
-
-@router.get("/orders")
-def list_tenant_orders(
-    tenant_id: str,
-    status: Optional[str] = Query(None),
-    order_type: Optional[str] = Query(None),
-    payment_status: Optional[str] = Query(None),
-    q: str = Query(""),
-    limit: int = Query(200, le=500),
-    current_admin: dict = Depends(require_tenant_admin_permission("view_orders")),
-):
-    return tenant_list_orders(
-        tenant_id=tenant_id,
-        status=status,
-        order_type=order_type,
-        payment_status=payment_status,
-        q=q,
-        limit=limit,
-    )
-
 
 @router.post("/orders")
 def list_tenant_orders_post(
@@ -176,16 +147,14 @@ def list_tenant_orders_post(
         current_admin=current_admin,
     )
 
-
-@router.get("/orders/stats")
+@router.post('/orders/stats')
 def tenant_order_stats_route(
     tenant_id: str,
     current_admin: dict = Depends(require_tenant_admin_permission("view_orders")),
 ):
     return tenant_order_stats(tenant_id)
 
-
-@router.get("/orders/{order_id}")
+@router.post('/orders/{order_id}')
 def get_tenant_order(
     tenant_id: str,
     order_id: str,
@@ -196,8 +165,7 @@ def get_tenant_order(
         raise HTTPException(status_code=404, detail="Order not found")
     return {"order": row}
 
-
-@router.put("/orders/{order_id}")
+@router.post('/orders/{order_id}/update')
 def update_tenant_order(
     tenant_id: str,
     order_id: str,
@@ -230,8 +198,7 @@ def update_tenant_order(
     )
     return {"status": "ok", "order_id": order_id, "updated": payload}
 
-
-@router.delete("/orders/{order_id}")
+@router.post('/orders/{order_id}/delete')
 def delete_tenant_order(
     tenant_id: str,
     order_id: str,

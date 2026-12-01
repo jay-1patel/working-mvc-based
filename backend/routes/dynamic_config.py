@@ -31,11 +31,9 @@ from routes.auth import get_current_admin, require_permission
 logger = logging.getLogger("dynamic_config")
 router = APIRouter(prefix="/api/admin/dynamic", tags=["dynamic-config"])
 
-
 class ConfigPayload(BaseModel):
     scope: str
     snapshot: Optional[dict] = {}
-
 
 VALID_SCOPES = {
     "products",
@@ -52,7 +50,6 @@ VALID_SCOPES = {
 # Scopes that are versioned and tenant-scoped rather than single-row.
 TENANT_SCOPED = {"tenant_profile"}
 
-
 def _require_tenant(scope: str, tenant_id: Optional[str]) -> str:
     """tenant_profile is the one scope that needs a tenant dimension."""
     if scope not in TENANT_SCOPED:
@@ -65,7 +62,6 @@ def _require_tenant(scope: str, tenant_id: Optional[str]) -> str:
         )
     return tid
 
-
 def _validate_scope(scope: str) -> None:
     if scope not in VALID_SCOPES:
         raise HTTPException(
@@ -73,8 +69,7 @@ def _validate_scope(scope: str) -> None:
             detail=f"Invalid scope '{scope}'. Valid scopes: {sorted(VALID_SCOPES)}",
         )
 
-
-@router.get("/{scope}")
+@router.post('/{scope}')
 def get_config(
     scope: str,
     tenant_id: Optional[str] = None,
@@ -105,8 +100,7 @@ def get_config(
         "has_draft": draft is not None,
     }
 
-
-@router.put("/{scope}")
+@router.post('/{scope}/update')
 def save_config(
     scope: str,
     payload: dict,
@@ -160,8 +154,6 @@ def save_config(
     logger.info(f"DRAFT_SAVED | scope={scope} | by={username}")
     return {"ok": True, "scope": scope, "has_draft": True}
 
-
-
 @router.post("/{scope}/build-draft")
 def build_draft(
     scope: str,
@@ -196,7 +188,6 @@ def build_draft(
         raise HTTPException(status_code=500, detail="Failed to save draft")
     logger.info(f"DRAFT_BUILT | scope={scope} | by={username}")
     return {"ok": True, "scope": scope, "has_draft": True}
-
 
 @router.post("/{scope}/publish")
 def publish(
@@ -243,7 +234,6 @@ def publish(
         )
     logger.info(f"PUBLISHED | scope={scope} | by={username}")
     return {"ok": True, "scope": scope, "published": True}
-
 
 def _publish_tenant_profile(scope: str, tenant_id: Optional[str], username: str, actor: dict | None = None) -> dict:
     """Validate the merged profile, then append a new version and go live.
@@ -303,11 +293,9 @@ def _publish_tenant_profile(scope: str, tenant_id: Optional[str], username: str,
         "active_intents": profile.active_intent_names(),
     }
 
-
-
 # ── Convenience: published products for the bot ───────────────────────────
 
-@router.get("/products/feed")
+@router.post('/products/feed')
 def products_feed(
     category: Optional[str] = None,
     limit: int = 100,
@@ -315,8 +303,7 @@ def products_feed(
     """Public-ish feed of published products (used by bot workflows)."""
     return {"products": get_published_products(category=category, limit=limit)}
 
-
-@router.get("/{scope}/history")
+@router.post('/{scope}/history')
 def history(
     scope: str,
     limit: int = 20,

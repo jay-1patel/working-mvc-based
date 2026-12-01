@@ -65,11 +65,16 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
     except Exception as e:
         logger.warning(f"Could not load profile menu for tenant '{resolved_tid}': {e}")
 
-    # Language-first tenants: show EN/HI/BN until a preference is saved, then
-    # content rows (and localize titles into the chosen language).
+    # Language-menu tenants: gate content behind an explicit language choice.
+    # Menu 1 (no preference yet): English / Hindi / Bengali only — always a
+    # list drawer (never quick-reply buttons), so "hi" opens a proper menu.
+    # Menu 2+ (after choice): Melas / Yatras / … (+ Change Language), localized.
+    force_list = False
     try:
         try:
             from services.conversation_language import (
+                LANG_META,
+                SUPPORTED_LANGS,
                 apply_localized_titles,
                 get_preferred_lang,
                 split_menu_buttons,
@@ -78,31 +83,51 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
             )
         except ImportError:
             from backend.services.conversation_language import (
+                LANG_META,
+                SUPPORTED_LANGS,
                 apply_localized_titles,
                 get_preferred_lang,
                 split_menu_buttons,
                 tenant_has_language_menu,
                 ui,
             )
-        if tenant_has_language_menu(resolved_tid) and items:
+        if tenant_has_language_menu(resolved_tid):
             lang_items, content_items = split_menu_buttons(items)
             preferred = get_preferred_lang(wa_id, resolved_tid) if wa_id else None
-            if lang_items and not preferred:
-                items = lang_items
+            if not preferred:
+                # First screen: language picker only (list menu).
+                _LANG_DESC = {
+                    "en": "Continue in English",
+                    "hi": "हिन्दी में जारी रखें",
+                    "bn": "বাংলায় চালিয়ে যান",
+                }
+                if not lang_items:
+                    from services.menu_service import MenuItem as _MI
+                    lang_items = [
+                        _MI(
+                            id=f"lang_{code}",
+                            title=LANG_META[code]["title"][:20],
+                            description=_LANG_DESC.get(code, "")[:72],
+                            section="Language",
+                            icon="",
+                        )
+                        for code in SUPPORTED_LANGS
+                    ]
+                items = apply_localized_titles(lang_items, "en")
                 body_text = ui("select_language", "en")
-            elif content_items and preferred:
+                button_text = "Languages"
+                header_title = "Language"
+                force_list = True
+            elif content_items:
                 items = apply_localized_titles(content_items, preferred)
                 content_ids = {
                     str(getattr(it, "id", None) or (it.get("id") if isinstance(it, dict) else "") or "")
                     for it in content_items
                 }
-                # Language-prompt body → localized follow-up; spiritual keeps path copy.
                 if "menu_melas" in content_ids:
                     body_text = ui("choose_path", preferred)
-                elif "language" in (body_text or "").lower() or not (body_text or "").strip():
+                else:
                     body_text = ui("choose_option", preferred)
-            elif content_items:
-                items = content_items
     except Exception as e:
         logger.debug("language-aware main menu skipped: %s", e)
 
@@ -112,15 +137,17 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
         header_title = personalize_header(wa_id, user_type="b2c")
 
     logger.info(
-        "MAIN_MENU | tenant=%s | n=%d | titles=%s",
+        "MAIN_MENU | tenant=%s | n=%d | titles=%s | force_list=%s",
         resolved_tid,
         len(items),
         [it.title for it in items[:10]],
+        force_list,
     )
 
     # 3. Smart Switch
-    # When 1 to 3 items exist, send high-conversion single-tap Quick Reply buttons
-    if 1 <= len(items) <= 3:
+    # Language picker always uses the list drawer. Otherwise ≤3 options →
+    # quick-reply buttons; >3 → list menu.
+    if (not force_list) and 1 <= len(items) <= 3:
         quick_buttons = []
         for it in items[:3]:
             # Never prepend icon — WhatsApp reply titles max 20 chars.
@@ -133,7 +160,7 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
             "tenant_id": resolved_tid,
         }
 
-    # When > 3 items exist, render structured WhatsApp List menu (up to 10 rows)
+    # List menu (language picker, or >3 items)
     menu = build_list_menu(
         header=header_title[:60],
         body=body_text[:1024],

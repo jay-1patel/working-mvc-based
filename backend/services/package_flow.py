@@ -575,31 +575,45 @@ def _brand_name(tenant_id: str) -> str:
     return "Tour Packages"
 
 
-async def send_package_list(wa_id: str, tenant_id: str = None) -> bool:
+async def send_package_list(wa_id: str, tenant_id: str = None) -> tuple[bool, str]:
     """Send the package catalogue as a WhatsApp list menu.
 
     Brochure PDFs are NOT attached here — only when the user asks for a
     brochure/PDF (uploaded file only).
+
+    Returns ``(ok, sent_text)`` where ``sent_text`` is the list body shown
+    on WhatsApp (empty when nothing was sent).
     """
     packages = tour_packages(tenant_id)
     sections = package_sections(packages)
     if not sections:
-        return False
+        return False, ""
 
     header = f"{_brand_name(tenant_id)} — Tour Packages"[:60]
     body = ("Here are our tour packages. Tap one to see the full itinerary, "
             "what's included and what's not.")
     sender = _sender()
-    return await sender.send_list_menu(
+    ok = await sender.send_list_menu(
         wa_id, header, body, LIST_BUTTON_TEXT, sections, tenant_id=tenant_id,
     )
+    try:
+        from routing.whatsapp import format_list_menu_as_text
+        stored = format_list_menu_as_text(body, sections)
+        if header and header.lower() not in stored.lower():
+            stored = f"*{header}*\n\n{stored}"
+    except Exception:
+        stored = body
+    return bool(ok), stored.strip()
 
 
-async def send_package_details(wa_id: str, pkg: dict, tenant_id: str = None) -> bool:
+async def send_package_details(wa_id: str, pkg: dict, tenant_id: str = None) -> tuple[bool, str]:
     """Send package image when available, then the card + booking button.
 
     Brochure/PDF files are not attached here — only when the user asks for a
     brochure (uploaded file via brochure_service).
+
+    Returns ``(ok, sent_text)`` with the exact card + follow-up body sent
+    to WhatsApp.
     """
     remember_package(wa_id, pkg, tenant_id)
     sender = _sender()
@@ -620,7 +634,8 @@ async def send_package_details(wa_id: str, pkg: dict, tenant_id: str = None) -> 
             media_ok = False
             logger.warning("PACKAGE_MEDIA_FAILED | wa_id=%s | pkg=%s | err=%s", wa_id, name, exc)
 
-    card_ok = await sender.send_text_message(wa_id, package_card(pkg))
+    card_text = package_card(pkg)
+    card_ok = await sender.send_text_message(wa_id, card_text)
     buttons = [{
         "type": "reply",
         "reply": {
@@ -634,7 +649,8 @@ async def send_package_details(wa_id: str, pkg: dict, tenant_id: str = None) -> 
         wa_id, body, buttons, tenant_id=tenant_id,
     )
     # Card + button are the core reply; media is best-effort when a URL exists.
-    return bool(card_ok and button_ok)
+    sent_text = f"{card_text}\n\n{body}".strip()
+    return bool(card_ok and button_ok), sent_text
 
 
 # ── the booking hand-off ───────────────────────────────────────────────────
@@ -658,18 +674,31 @@ async def _start_booking(wa_id: str, pkg: Optional[dict], tenant_id: str) -> dic
         return {"handled": False, "action": "booking", "error": outcome.get("error")}
 
     sender = _sender()
+    sent_parts: list[str] = []
     for msg in outcome.get("messages") or []:
         if isinstance(msg, dict) and msg.get("type") == "buttons":
+            part = str(msg.get("text", "") or "")
             await sender.send_button_message(
-                wa_id, msg.get("text", ""), msg.get("buttons", []), tenant_id=tenant_id,
+                wa_id, part, msg.get("buttons", []), tenant_id=tenant_id,
             )
+            if part.strip():
+                sent_parts.append(part)
         else:
+            part = str(msg or "")
             await sender.send_text_message(wa_id, msg)
+            if part.strip():
+                sent_parts.append(part)
+
+    try:
+        sent_text = flow_runner.messages_text(outcome.get("messages") or [])
+    except Exception:
+        sent_text = "\n\n".join(sent_parts)
 
     return {
         "handled": True,
         "action": "booking",
         "package": package_name(pkg) if pkg else "",
+        "sent_text": sent_text,
     }
 
 
@@ -698,9 +727,13 @@ async def handle_package_action(wa_id: str, text: str, tenant_id: str = None,
     if raw_id.startswith(PACKAGE_ROW_PREFIX):
         pkg = _package_by_id(packages, raw_id[len(PACKAGE_ROW_PREFIX):])
         if pkg:
-            await send_package_details(wa_id, pkg, tenant_id)
-            return {"handled": True, "action": "package_details",
-                    "package": package_name(pkg)}
+            _ok, sent_text = await send_package_details(wa_id, pkg, tenant_id)
+            return {
+                "handled": True,
+                "action": "package_details",
+                "package": package_name(pkg),
+                "sent_text": sent_text,
+            }
 
     # 2. The booking button of the card that was just shown.
     if _is_book_button_tap(raw_text):
@@ -710,8 +743,13 @@ async def handle_package_action(wa_id: str, text: str, tenant_id: str = None,
 
     # 3. "Show me the packages" -> the list menu.
     if is_package_list_request(tenant_id, raw_text, raw_id):
-        if await send_package_list(wa_id, tenant_id):
-            return {"handled": True, "action": "package_list"}
+        ok, sent_text = await send_package_list(wa_id, tenant_id)
+        if ok:
+            return {
+                "handled": True,
+                "action": "package_list",
+                "sent_text": sent_text,
+            }
         return None
 
     # 4. A package named in free text.
@@ -724,8 +762,12 @@ async def handle_package_action(wa_id: str, text: str, tenant_id: str = None,
             logger.info("PACKAGE_SPECIFIC_QUESTION | wa_id=%s | pkg=%s | falling through to FAQ/RAG",
                         wa_id, package_name(pkg))
             return None
-        await send_package_details(wa_id, pkg, tenant_id)
-        return {"handled": True, "action": "package_details",
-                "package": package_name(pkg)}
+        _ok, sent_text = await send_package_details(wa_id, pkg, tenant_id)
+        return {
+            "handled": True,
+            "action": "package_details",
+            "package": package_name(pkg),
+            "sent_text": sent_text,
+        }
 
     return None

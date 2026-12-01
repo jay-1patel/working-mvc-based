@@ -195,7 +195,7 @@ export const FEATURE_LABELS: Record<FeatureFlag, { label: string; help: string }
   human_handover: { label: 'Human handover', help: 'Always allow a person to take over.' },
   language_menu: {
     label: 'Language menu',
-    help: 'Show English / Hindi / Bengali first; keep the rest of the chat in the chosen language.',
+    help: 'Show Change Language on the main menu; English / Hindi / Bengali appear after that tap.',
   },
   message_intelligence: {
     label: 'Sentiment & type',
@@ -795,6 +795,59 @@ export const VERTICAL_CATALOG: VerticalMeta[] = [
     // Models come from Offerings / brochure uploads; safety handoff is AI-driven
     // from the customer message + intelligence defaults (no manual rule text).
     questions: [],
+  },
+  {
+    id: 'spiritual',
+    label: 'Spiritual & pilgrimage',
+    short: 'Spiritual',
+    blurb: 'Melas, Yatras, Pilgrimages and Temples — with Change Language for EN/HI/BN.',
+    icon: 'Landmark',
+    content: {
+      label: 'Paths',
+      singular: 'path',
+      categories: ['Melas', 'Yatras', 'Pilgrimages', 'Temples'],
+      extraFields: [
+        { key: 'season', label: 'Season', placeholder: 'Kumbh / Magh / Kartik' },
+        { key: 'region', label: 'Region', placeholder: 'North / South / Gujarat' },
+      ],
+      priceLabel: 'Donation / seva',
+    },
+    industry: 'spiritual travel, pilgrimage and temple guidance',
+    listingType: 'melas, yatras, pilgrimages, or temples',
+    domainQueries: 'melas, yatras, pilgrimages, temples, darshan, arti, travel, stay, or emergency help',
+    tone: 'warm, respectful, and clear',
+    nouns: {
+      item: 'paths',
+      itemSingular: 'path',
+      browse: 'Options',
+      catalog: 'Guide',
+      lead: 'enquiry',
+      leadAction: 'Enquire',
+    },
+    optionalModules: [
+      { flag: 'language_menu', label: 'Language menu', description: 'Show Change Language on the main menu; EN / HI / BN appear after that tap.', defaultOn: true },
+      { flag: 'faq', label: 'FAQ', description: 'Answer common spiritual / travel questions from FAQ.', defaultOn: true },
+      { flag: 'kb', label: 'Knowledge base', description: 'Answer from uploaded guides and documents.', defaultOn: true },
+      { flag: 'lead_capture', label: 'Enquire', description: 'Collect pilgrim details for follow-up.', defaultOn: true },
+      { flag: 'callback', label: 'Callback', description: 'Allow devotees to request a phone callback.', defaultOn: true },
+      { flag: 'complaints', label: 'Help / complaints', description: 'Register issues and escalate to the team.', defaultOn: true },
+      { flag: 'campaigns', label: 'Campaigns', description: 'Broadcast updates to devotee segments.', defaultOn: false },
+    ],
+    hiddenGroups: ['commerce'],
+    capabilities: [
+      'Change Language on main menu → English / Hindi / Bengali picker',
+      'Guide Melas, Yatras, Pilgrimages and Temples',
+      'Answer from FAQ and knowledge documents',
+      'Hand off to a person for emergencies',
+    ],
+    questions: [
+      {
+        key: 'paths',
+        label: 'Which paths do you cover?',
+        kind: 'chips',
+        suggestions: ['Melas', 'Yatras', 'Pilgrimages', 'Temples'],
+      },
+    ],
   },
   {
     id: 'generic',

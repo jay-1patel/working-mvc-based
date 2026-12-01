@@ -43,7 +43,10 @@ def validate_name(raw: str) -> dict:
 
 
 def validate_mobile(raw: str) -> dict:
-    """Indian mobile -> E.164 (+91XXXXXXXXXX)."""
+    """Indian mobile -> E.164 (+91XXXXXXXXXX).
+
+    Accepts a bare 10-digit number, optional leading ``0``, or ``+91`` / ``91``.
+    """
     if not raw:
         return {"valid": False, "error": "Please enter a mobile number."}
     mobile = re.sub(r"[\s\-\(\)]", "", raw.strip())
@@ -53,11 +56,11 @@ def validate_mobile(raw: str) -> dict:
         mobile = mobile[2:]
     elif mobile.startswith("0") and len(mobile) == 11:
         mobile = mobile[1:]
-    if re.match(r"^[6-9][0-9]{9}$", mobile):
+    if re.match(r"^[0-9]{10}$", mobile):
         return {"valid": True, "normalized": f"+91{mobile}"}
     return {
         "valid": False,
-        "error": "Invalid mobile number. Enter 10 digits starting with 6-9.",
+        "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits).",
     }
 
 

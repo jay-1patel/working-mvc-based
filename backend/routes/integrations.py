@@ -32,7 +32,6 @@ from services.integrations import (
 logger = logging.getLogger("integrations_router")
 router = APIRouter(tags=["integrations"])
 
-
 # ── Pydantic Request Models ───────────────────────────────────────────
 
 class IntegrationConfigInput(BaseModel):
@@ -43,13 +42,11 @@ class IntegrationConfigInput(BaseModel):
     credentials: Dict[str, Any] = Field(default_factory=dict)
     webhook_secret: str = ""
 
-
 class TestConnectionInput(BaseModel):
     model_config = ConfigDict(extra="allow")
     api_type: Literal["payment_api", "order_api"]
     environment: Literal["sandbox", "production"] = "sandbox"
     credentials: Dict[str, Any] = Field(default_factory=dict)
-
 
 class CreatePaymentSessionInput(BaseModel):
     order_id: str
@@ -63,7 +60,6 @@ class CreatePaymentSessionInput(BaseModel):
     success_url: Optional[str] = None
     cancel_url: Optional[str] = None
 
-
 class BookShipmentInput(BaseModel):
     order_id: str
     provider: Optional[str] = None
@@ -75,7 +71,6 @@ class BookShipmentInput(BaseModel):
     item_description: str = "Standard Package"
     cod: bool = False
     cod_amount: float = 0.0
-
 
 # ── Helpers ───────────────────────────────────────────────────────────
 
@@ -92,7 +87,6 @@ def _mask_credentials(creds: Dict[str, Any]) -> Dict[str, Any]:
             masked[k] = v
     return masked
 
-
 def _record_audit(**kwargs):
     if use_mongodb():
         record_admin_audit_event(None, **kwargs)
@@ -102,29 +96,7 @@ def _record_audit(**kwargs):
         with get_db_context() as conn:
             record_admin_audit_event(conn, **kwargs)
 
-
 # ── Routes ───────────────────────────────────────────────────────────
-
-@router.get("/api/tenants/{tenant_id}/integrations")
-def list_integrations(
-    tenant_id: str,
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    """List all configured integrations and their live connection status."""
-    integrations = []
-    for r in list_tenant_integrations(tenant_id):
-        d = dict(r)
-        try:
-            creds = json.loads(d.get("credentials_json") or "{}")
-        except Exception:
-            creds = d.get("credentials") if isinstance(d.get("credentials"), dict) else {}
-        d["credentials_masked"] = _mask_credentials(creds)
-        d["has_credentials"] = bool(creds)
-        d.pop("credentials_json", None)
-        d.pop("credentials", None)
-        integrations.append(d)
-    return {"integrations": integrations}
-
 
 @router.post("/api/tenants/{tenant_id}/integrations")
 def list_integrations_post(
@@ -133,7 +105,6 @@ def list_integrations_post(
 ):
     """Prefer POST over GET for panel clients."""
     return list_integrations(tenant_id=tenant_id, current_admin=current_admin)
-
 
 @router.post("/api/tenants/{tenant_id}/integrations/{provider}/config")
 async def save_integration_config(
@@ -180,7 +151,6 @@ async def save_integration_config(
         "provider": prov,
         "has_credentials": bool(creds),
     }
-
 
 @router.post("/api/tenants/{tenant_id}/integrations/{provider}/test")
 async def test_integration_connection(
@@ -253,7 +223,6 @@ async def test_integration_connection(
         "status": new_status,
         "details": test_result,
     }
-
 
 # ── Payment Operations ────────────────────────────────────────────────
 
@@ -346,7 +315,6 @@ async def create_payment_session(
         "amount": body.amount,
         "currency": body.currency,
     }
-
 
 # ── Shipping Operations ───────────────────────────────────────────────
 
@@ -441,36 +409,6 @@ async def book_shipment(
         "status": "booked",
     }
 
-
-@router.get("/api/tenants/{tenant_id}/shipping/track/{awb}")
-async def track_shipment(
-    tenant_id: str,
-    awb: str,
-    current_admin: dict = Depends(require_tenant_access()),
-):
-    """Track shipment status by AWB."""
-    row = get_tenant_shipment(tenant_id, awb)
-    prov = row["provider"] if row else "bluedart"
-    integration = get_tenant_integration(tenant_id, prov)
-    creds = integration.get("credentials", {}) if integration else {}
-
-    if "bluedart" in prov:
-        return await BlueDartService.track_shipment(
-            awb,
-            license_key=creds.get("license_key", ""),
-            login_id=creds.get("login_id", ""),
-        )
-    if "xpressbees" in prov:
-        return await XpressbeesService.track_shipment(
-            awb,
-            token=creds.get("token") or creds.get("api_token"),
-        )
-    raise HTTPException(
-        status_code=404,
-        detail="No tracking integration is configured for this shipment",
-    )
-
-
 @router.post("/api/tenants/{tenant_id}/shipping/track/{awb}")
 async def track_shipment_post(
     tenant_id: str,
@@ -479,7 +417,6 @@ async def track_shipment_post(
 ):
     """Prefer POST over GET for panel clients."""
     return await track_shipment(tenant_id=tenant_id, awb=awb, current_admin=current_admin)
-
 
 # ── Webhook Handlers ──────────────────────────────────────────────────
 

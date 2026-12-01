@@ -1,0 +1,4502 @@
+[
+  {
+    "_id": {
+      "$oid": "6afa9466989e653631b70791"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://used-tool-buzz-addresses.trycloudflare.com/uploaded_files/kb/catalog.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-16T05:28:06.091Z"
+    },
+    "id": 15
+  },
+  {
+    "_id": {
+      "$oid": "6afa94c3a7c9228d48654969"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://used-tool-buzz-addresses.trycloudflare.com/uploaded_files/kb/catalog.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-16T05:29:39.516Z"
+    },
+    "id": 16
+  },
+  {
+    "_id": {
+      "$oid": "6afa951d411b693cb4fa9a44"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://used-tool-buzz-addresses.trycloudflare.com/uploaded_files/kb/catalog.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-16T05:31:09.071Z"
+    },
+    "id": 17
+  },
+  {
+    "_id": {
+      "$oid": "6afa9574134a8a20b14c917d"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://used-tool-buzz-addresses.trycloudflare.com/uploaded_files/kb/catalog.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-16T05:32:36.354Z"
+    },
+    "id": 18
+  },
+  {
+    "_id": {
+      "$oid": "6afc288837050592dfe44156"
+    },
+    "name": "automobile_faqs.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 135094,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\automobile_faqs.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/faq/automobile_faqs.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 23,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-17T10:12:24.478Z"
+    },
+    "id": 37,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos Pvt Ltd",
+        "bot_name": "MetroDrive Assistant",
+        "tagline": "Authorised multi-brand passenger-car dealership on SG Highway offering new cars, certified used cars, finance & insurance assistance, and a full authorised workshop.",
+        "website": "https://www.metrodriveautos.com",
+        "support_email": "service@metrodriveautos.com",
+        "support_phone": "+91 98250 22011",
+        "signature": "MetroDrive Autos Ahmedabad — drive with confidence."
+      },
+      "menu_buttons_count": 7,
+      "intents_count": 26,
+      "offerings_created": 35,
+      "offerings_sample": [
+        "Swift",
+        "WagonR",
+        "Baleno",
+        "Alto K10",
+        "Celerio"
+      ],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 100,
+      "kb_chunks_indexed": 12,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [
+        "projects"
+      ],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "automobile_faqs.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afc292c37050592dfe44246"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 23,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-17T10:15:08.395Z"
+    },
+    "id": 38
+  },
+  {
+    "_id": {
+      "$oid": "6afc293237050592dfe4425f"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 2,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-17T10:15:14.447Z"
+    },
+    "id": 39
+  },
+  {
+    "_id": {
+      "$oid": "6afc33ec37050592dfe443aa"
+    },
+    "name": "automobile_kb2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 14235,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\automobile_kb2.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/kb/automobile_kb2.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 17,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-17T11:01:00.756Z"
+    },
+    "id": 43,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos",
+        "bot_name": "MetroDrive Assistant",
+        "tagline": "Your neighbourhood car partner",
+        "website": "https://example.com",
+        "support_email": "care@metrodriveautos.in",
+        "support_phone": "+919876543210",
+        "signature": "MetroDrive Autos Ahmedabad — drive with confidence.",
+        "timezone": "Asia/Kolkata",
+        "address": "123 Main St"
+      },
+      "menu_buttons_count": 7,
+      "intents_count": 5,
+      "offerings_created": 11,
+      "offerings_sample": [
+        "1st Service (Free)",
+        "2nd Service (Free)",
+        "3rd Service (Free Labour)",
+        "20,000 km / 24 Months Service",
+        "30,000 km / 36 Months Service"
+      ],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 20,
+      "kb_chunks_indexed": 8,
+      "brand_updated": true,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "automobile_kb2.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afc434515a4b96ae3c838be"
+    },
+    "name": "automobile_complaints.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 83941,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\automobile_complaints.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/kb/automobile_complaints.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 45,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-17T12:06:29.553Z"
+    },
+    "id": 46,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos Pvt Ltd",
+        "bot_name": "MetroDrive Assistant",
+        "tagline": "Authorised multi-brand passenger-car dealership on SG Highway offering new cars, certified used cars, finance & insurance assistance, and full authorised workshop services.",
+        "website": "https://www.metrodriveautos.com",
+        "support_email": "service@metrodriveautos.com",
+        "support_phone": "+91 98250 22011",
+        "signature": "MetroDrive Autos Ahmedabad — drive with confidence."
+      },
+      "menu_buttons_count": 5,
+      "intents_count": 25,
+      "offerings_created": 32,
+      "offerings_sample": [
+        "Workshop Service & Repair",
+        "24x7 Roadside Assistance",
+        "Car Problem Guide Consultation",
+        "Same-Day Brake Check",
+        "Roadside Assistance & Tow"
+      ],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 81,
+      "kb_chunks_indexed": 60,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "automobile_complaints.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afd1ed7d98697da682239db"
+    },
+    "name": "final cars.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 574665,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\final cars.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/kb/final_cars_f7f3fb697dd34d11850aa170c36cce28.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-18T03:43:19.164Z"
+    },
+    "id": 47
+  },
+  {
+    "_id": {
+      "$oid": "6afd3a770aa70ed575f1bba1"
+    },
+    "name": "automobile_complaint_2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 422961,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\automobile_complaint_2.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/kb/automobile_complaint_2.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 13,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-18T05:41:11.011Z"
+    },
+    "id": 52,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "C",
+        "bot_name": "C Assistant",
+        "tagline": "",
+        "website": "https://www.zigwheels.com/",
+        "support_email": "care@metrodriveautos.in",
+        "support_phone": "+919876543211",
+        "signature": "C — At your service."
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 7,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "automobile_complaint_2.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afd40c03848845c4168bbfe"
+    },
+    "name": "Complete_Car_Handbook.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 217224,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\Complete_Car_Handbook.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/kb/Complete_Car_Handbook_9e6ea8423fbb485dbbea35981776987d.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-18T06:08:00.959Z"
+    },
+    "id": 54
+  },
+  {
+    "_id": {
+      "$oid": "6afd4b4a3848845c4168bc20"
+    },
+    "name": "automobile_complaint3.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 274314,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\automobile_complaint3.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/kb/automobile_complaint3.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 5,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-18T06:52:58.692Z"
+    },
+    "id": 55,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos",
+        "bot_name": "C Assistant",
+        "tagline": "Your neighbourhood car partner",
+        "website": "https://example.com",
+        "support_email": "support@example.com",
+        "support_phone": "+919876543210",
+        "signature": "C — At your service.",
+        "timezone": "Asia/Kolkata",
+        "address": "123 Main St"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 2,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "automobile_complaint3.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afd4bd33848845c4168bc34"
+    },
+    "name": "automobile_faq3.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 2387464,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\automobile_faq3.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/faq/automobile_faq3.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 23,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-18T06:55:15.553Z"
+    },
+    "id": 56,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos",
+        "bot_name": "C Assistant",
+        "tagline": "Your neighbourhood car partner",
+        "website": "https://example.com",
+        "support_email": "care@velocitymotors.in",
+        "support_phone": "+919876543210",
+        "signature": "C — At your service.",
+        "timezone": "Asia/Kolkata",
+        "address": "123 Main St"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 3,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 50,
+      "brand_updated": true,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [
+        "projects"
+      ],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "automobile_faq3.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afd4ecd3848845c4168bc78"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 34161,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "http://10.100.100.43:9000/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 27,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-18T07:07:57.531Z"
+    },
+    "id": 57,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos",
+        "bot_name": "C Assistant",
+        "tagline": "Your neighbourhood car partner",
+        "website": "https://example.com",
+        "support_email": "care@velocitymotors.in",
+        "support_phone": "+919876543210",
+        "signature": "C — At your service.",
+        "timezone": "Asia/Kolkata",
+        "address": "123 Main St"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 15,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "automobile_kb.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afd4efe3848845c4168bc81"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-18T07:08:46.234Z"
+    },
+    "id": 58
+  },
+  {
+    "_id": {
+      "$oid": "6afee96bc5dcf328a1799015"
+    },
+    "name": "knowledge.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 13,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\knowledge.pdf",
+    "url": "https://used-tool-buzz-addresses.trycloudflare.com/uploaded_files/kb/knowledge.pdf",
+    "tenant_id": "c43",
+    "status": "failed",
+    "chunks_count": 0,
+    "error_message": "The file could not be parsed — it may be corrupt, password-protected, or in an unsupported format. No content could be extracted from it.",
+    "created_at": {
+      "$date": "2026-11-19T12:19:55.607Z"
+    },
+    "id": 72,
+    "bifurcation_stats": {
+      "tenant_id": "c43",
+      "vertical": "generic",
+      "brand": {
+        "name": "C43",
+        "bot_name": "C43 Assistant",
+        "tagline": "",
+        "website": "https://www.c43.com",
+        "support_email": "support@c43.com",
+        "support_phone": "+91 9800000000",
+        "signature": "C43 — At your service."
+      },
+      "menu_buttons_count": 5,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 0,
+      "brand_updated": true,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "knowledge.pdf"
+      ],
+      "careful_brand_merge": false
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b051e732f0b7593cdfdaac6"
+    },
+    "name": "complaint_main.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 50514,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\complaint_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/complaint_main.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 30,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-24T05:19:47.689Z"
+    },
+    "id": 93,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos Pvt Ltd",
+        "bot_name": "MetroDrive Assistant",
+        "tagline": "Authorised multi-brand passenger-car dealership on SG Highway offering new cars, certified used cars, finance & insurance assistance, and a full authorised workshop.",
+        "website": "https://www.metrodriveautos.com",
+        "support_email": "service@metrodriveautos.com",
+        "support_phone": "+91 98250 22011",
+        "signature": "MetroDrive Autos Ahmedabad — drive with confidence."
+      },
+      "menu_buttons_count": 7,
+      "intents_count": 2,
+      "offerings_created": 10,
+      "offerings_sample": [
+        "Emergency Brake Repair",
+        "Accelerator & Pickup Diagnosis",
+        "Starting System Service",
+        "Engine Overheating & Smoke Fix",
+        "General Engine Maintenance"
+      ],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 27,
+      "kb_chunks_indexed": 8,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "complaint_main.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b051ebc2f0b7593cdfdab18"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 30,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-24T05:21:00.560Z"
+    },
+    "id": 94
+  },
+  {
+    "_id": {
+      "$oid": "6b051eec2f0b7593cdfdab38"
+    },
+    "name": "complaint_m2.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 67377,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\complaint_m2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/complaint_m2.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 47,
+    "error_message": "",
+    "created_at": {
+      "$date": "2026-11-24T05:21:48.513Z"
+    },
+    "id": 95,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "MetroDrive Autos Pvt Ltd",
+        "bot_name": "MetroDrive Assistant",
+        "tagline": "Authorised multi-brand passenger-car dealership on SG Highway offering new cars, certified used cars, finance & insurance assistance, and a full authorised workshop.",
+        "website": "https://www.metrodriveautos.com",
+        "support_email": "service@metrodriveautos.com",
+        "support_phone": "+91 98250 22011",
+        "signature": "MetroDrive Autos Ahmedabad — drive with confidence."
+      },
+      "menu_buttons_count": 7,
+      "intents_count": 5,
+      "offerings_created": 7,
+      "offerings_sample": [
+        "Handbrake & Parking Brake Service",
+        "Accelerator & Pickup Diagnostics",
+        "Starting System Repair",
+        "Engine Overheating & Misfire Service",
+        "Exhaust Smoke & Oil Leak Diagnosis"
+      ],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 61,
+      "kb_chunks_indexed": 15,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "complaint_m2.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b051f5a2f0b7593cdfdabbf"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 47,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-24T05:23:38.449Z"
+    },
+    "id": 96
+  },
+  {
+    "_id": {
+      "$oid": "6b052b74aa58754ffb06a2bb"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\Leeway\\Desktop\\chatbot\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/catalog_128890bf96d44ae5a488bdb21777b9ec.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-24T06:15:16.014Z"
+    },
+    "id": 97
+  },
+  {
+    "_id": {
+      "$oid": "6b05382766ffbfceb94e31ea"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\Leeway\\Desktop\\chatbot\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/catalog_f0ed3cbd371d4d56befa1cd89bdebd6f.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-24T07:09:27.314Z"
+    },
+    "id": 100
+  },
+  {
+    "_id": {
+      "$oid": "6b05386ca932054783c391f7"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\Leeway\\Desktop\\chatbot\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/catalog_5a8e059dcfda4903afd15c9f0956792a.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-24T07:10:36.711Z"
+    },
+    "id": 101
+  },
+  {
+    "_id": {
+      "$oid": "6b0538eaed6488fee73319d9"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\Leeway\\Desktop\\chatbot\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/catalog_7c01e683270b4365ad2727c50f20c720.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-24T07:12:41.988Z"
+    },
+    "id": 102
+  },
+  {
+    "_id": {
+      "$oid": "6b053914116865646468bb7d"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\Leeway\\Desktop\\chatbot\\backend\\uploaded_files\\kb\\catalog.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/catalog_7a1692fb424449eea22773f7fa5c4ef4.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": {
+      "$date": "2026-11-24T07:13:24.421Z"
+    },
+    "id": 103
+  },
+  {
+    "_id": {
+      "$oid": "6b054f61292d153c537e44b3"
+    },
+    "name": "try_main.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 1239613,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\try_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/try_main_f73deb2023dd4b5d93ad084c1b918193.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "24-11-2026 19:48",
+    "id": 104
+  },
+  {
+    "_id": {
+      "$oid": "6b056a7602a767e949d96e40"
+    },
+    "name": "catalog.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 123863,
+    "doc_id": null,
+    "file_path": "C:\\Users\\dhndh\\AppData\\Local\\Temp\\tmpeguu9cpz\\uploads\\kb\\catalog.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/catalog_1897cdd6abc74a87a8d40750c9393bcb.pdf",
+    "tenant_id": "state-bank-of-india",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "24-11-2026 21:44",
+    "id": 106
+  },
+  {
+    "_id": {
+      "$oid": "6b05745ed1ebd65453ca5abc"
+    },
+    "name": "spiritual_onboarding.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 62781,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\spiritual_onboarding.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/spiritual_onboarding_af7459c0a3bb4fbf8fc36dac3c643da4.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "24-11-2026 22:26",
+    "id": 108
+  },
+  {
+    "_id": {
+      "$oid": "6b05812bd1ebd65453ca5bd8"
+    },
+    "name": "faq_1.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 46385,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\faq_1.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/faq_1.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 17,
+    "error_message": "",
+    "created_at": "24-11-2026 23:20",
+    "id": 109,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "generic",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "Divine Guide Assistant",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://www.spiritual.com",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 6,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "faq_1.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b058248d1ebd65453ca5bfc"
+    },
+    "name": "faq_1_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 204898,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\faq\\faq_1_faq.pdf",
+    "url": "/uploaded_files/faq/faq_1_faq.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 17,
+    "error_message": null,
+    "created_at": "24-11-2026 23:25",
+    "id": 110
+  },
+  {
+    "_id": {
+      "$oid": "6b05824cd1ebd65453ca5c0f"
+    },
+    "name": "faq_1_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 68252,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\faq_1_kb.pdf",
+    "url": "/uploaded_files/kb/faq_1_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 5,
+    "error_message": null,
+    "created_at": "24-11-2026 23:25",
+    "id": 111
+  },
+  {
+    "_id": {
+      "$oid": "6b06c40df92fe55331b387d7"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 112
+  },
+  {
+    "_id": {
+      "$oid": "6b06c40ef92fe55331b38808"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_faq_91f91c0feb20468ab14fb237237f97ed.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 113
+  },
+  {
+    "_id": {
+      "$oid": "6b06c40ff92fe55331b3880a"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 114
+  },
+  {
+    "_id": {
+      "$oid": "6b06c410f92fe55331b3883b"
+    },
+    "name": "complaint_m2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 67377,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_660810e039a94303bf208f002af033e2.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 115
+  },
+  {
+    "_id": {
+      "$oid": "6b06c411f92fe55331b3883d"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 116
+  },
+  {
+    "_id": {
+      "$oid": "6b06c411f92fe55331b3885d"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_faq_6321d11c59bd4ed18669059c7e9eb757.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 117
+  },
+  {
+    "_id": {
+      "$oid": "6b06c412f92fe55331b3885f"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 118
+  },
+  {
+    "_id": {
+      "$oid": "6b06c413f92fe55331b3887f"
+    },
+    "name": "complaint_main.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 50514,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_c2693159a8d94e31955e9e8487bbf291.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 119
+  },
+  {
+    "_id": {
+      "$oid": "6b06c413f92fe55331b38881"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 120
+  },
+  {
+    "_id": {
+      "$oid": "6b06c414f92fe55331b38884"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_4fc1c673a3e7483799b11e0a02ab1042.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 121
+  },
+  {
+    "_id": {
+      "$oid": "6b06c415f92fe55331b38886"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 122
+  },
+  {
+    "_id": {
+      "$oid": "6b06c415f92fe55331b3888a"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_f59b7d4a58f84aa7be1cb09046c0a552.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 123
+  },
+  {
+    "_id": {
+      "$oid": "6b06c416f92fe55331b3888c"
+    },
+    "name": "automobile_faq3.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 2387464,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faq3.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faq3_d0ab1712e3c84b59a2977df70620b060.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 124
+  },
+  {
+    "_id": {
+      "$oid": "6b06c422f92fe55331b388a1"
+    },
+    "name": "automobile_complaint3.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 274314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaint3.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaint3_0d0d94e3fd784d289d789e6461eec614.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 125
+  },
+  {
+    "_id": {
+      "$oid": "6b06c422f92fe55331b388a3"
+    },
+    "name": "Complete_Car_Handbook_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 12713,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Complete_Car_Handbook_faq.pdf",
+    "url": "/uploaded_files/faq/Complete_Car_Handbook_faq.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 11,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 126
+  },
+  {
+    "_id": {
+      "$oid": "6b06c422f92fe55331b388b0"
+    },
+    "name": "Complete_Car_Handbook_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 15955,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook_kb.pdf",
+    "url": "/uploaded_files/kb/Complete_Car_Handbook_kb.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 18,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 127
+  },
+  {
+    "_id": {
+      "$oid": "6b06c423f92fe55331b388b3"
+    },
+    "name": "Complete_Car_Handbook.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 217224,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/Complete_Car_Handbook_b21e0083e0524e0e9c797dd47d482287.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:48",
+    "id": 128
+  },
+  {
+    "_id": {
+      "$oid": "6b06c426f92fe55331b388b5"
+    },
+    "name": "automobile_complaint_2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 422961,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaint_2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaint_2_e610b13d24914f5f8d34795c73c9c75a.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 129
+  },
+  {
+    "_id": {
+      "$oid": "6b06c426f92fe55331b388b7"
+    },
+    "name": "final cars_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 308314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars_kb.pdf",
+    "url": "/uploaded_files/kb/final cars_kb.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 5,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 130
+  },
+  {
+    "_id": {
+      "$oid": "6b06c427f92fe55331b388cc"
+    },
+    "name": "final cars.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 574665,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/final_cars_5292085e5d60475a97042ffccf2cc2a1.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 131
+  },
+  {
+    "_id": {
+      "$oid": "6b06c429f92fe55331b388ce"
+    },
+    "name": "automobile_complaints.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 83941,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaints.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaints_6765da9289d048cd833307a57eec7db5.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 132
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42af92fe55331b388d0"
+    },
+    "name": "automobile_kb2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 14235,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb2_c35e68469662485493f31fcac540d506.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 133
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42af92fe55331b388d2"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 134
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42af92fe55331b388d6"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 135
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42af92fe55331b388d9"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_kb_cab83f1aa4ab4ae0a057adb6a5e91536.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 136
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42af92fe55331b388dc"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 137
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42bf92fe55331b388f5"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 138
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42cf92fe55331b388f8"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_faq_00a5bb44f1cc4806920e081001b3d2b8.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 139
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42cf92fe55331b388fa"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 140
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42df92fe55331b38913"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 141
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42df92fe55331b38916"
+    },
+    "name": "automobile_faqs.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 135094,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_a9d92549322744068fbe3ee8d9eeaa5e.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 142
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42df92fe55331b38918"
+    },
+    "name": "try_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 4769472,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\try_main_faq.pdf",
+    "url": "/uploaded_files/faq/try_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 16,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 143
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42ef92fe55331b3892a"
+    },
+    "name": "try_main_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 3577168,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main_kb.pdf",
+    "url": "/uploaded_files/kb/try_main_kb.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 12,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 144
+  },
+  {
+    "_id": {
+      "$oid": "6b06c42ef92fe55331b3892d"
+    },
+    "name": "try_main.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 1239613,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/try_main_59e2573676a1407d9540eb09227c2aa4.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 16:49",
+    "id": 145
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6558a82aa01c95742e"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 146
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6658a82aa01c95745f"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_faq_f9db5ccba0794bd0b81e1c045b7db91d.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 147
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6758a82aa01c957461"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 148
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6858a82aa01c957492"
+    },
+    "name": "complaint_m2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 67377,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_e22ae3917b37452eab0b5f126054d746.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 149
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6958a82aa01c957494"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 150
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6a58a82aa01c9574b4"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_faq_6855d7c703d44629b6f51d2d5f5ae727.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 151
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6a58a82aa01c9574b6"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 152
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6b58a82aa01c9574d6"
+    },
+    "name": "complaint_main.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 50514,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_c6c81eb96a284ac3b1b6dd6aa94246ec.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 153
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6c58a82aa01c9574d8"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 154
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6d58a82aa01c9574dc"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_f1f8536b36cf4d93b8b0ea5bb3b19c8a.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 155
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6d58a82aa01c9574de"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 156
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6e58a82aa01c9574e1"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_0fc2a85f9fe749ae8769bd0c5405dade.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 157
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc6f58a82aa01c9574e3"
+    },
+    "name": "automobile_faq3.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 2387464,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faq3.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faq3_2999e063e03949ff8ba439f1600badbf.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 158
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc7958a82aa01c9574e5"
+    },
+    "name": "automobile_complaint3.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 274314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaint3.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaint3_9cdd82a85cf4449aa225cfc92d301b51.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 159
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc7958a82aa01c9574e7"
+    },
+    "name": "Complete_Car_Handbook_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 12713,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Complete_Car_Handbook_faq.pdf",
+    "url": "/uploaded_files/faq/Complete_Car_Handbook_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 160
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc7a58a82aa01c9574f4"
+    },
+    "name": "Complete_Car_Handbook_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 15955,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook_kb.pdf",
+    "url": "/uploaded_files/kb/Complete_Car_Handbook_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 161
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc7a58a82aa01c9574f7"
+    },
+    "name": "Complete_Car_Handbook.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 217224,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/Complete_Car_Handbook_af25eeb8f38f4aa39851493c7bd1c066.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 162
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc7d58a82aa01c9574f9"
+    },
+    "name": "automobile_complaint_2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 422961,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaint_2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaint_2_cd48d34fab3c4184b9d961012e5863de.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 163
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc7e58a82aa01c9574fb"
+    },
+    "name": "final cars_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 308314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars_kb.pdf",
+    "url": "/uploaded_files/kb/final cars_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 164
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc7e58a82aa01c957510"
+    },
+    "name": "final cars.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 574665,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/final_cars_d12b1e45f6bb440d84a096e80e354d43.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 165
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8158a82aa01c957512"
+    },
+    "name": "automobile_complaints.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 83941,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaints.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaints_3ebf65604b284c4b865e6bb99c78fa3d.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 166
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8158a82aa01c957514"
+    },
+    "name": "automobile_kb2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 14235,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb2_423ca68e70104d879f9a7877b5ace25b.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 167
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8258a82aa01c957516"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 168
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8258a82aa01c95751b"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 169
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8258a82aa01c95751e"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_kb_18ee3264295d4845a7368e92527196d0.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 170
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8258a82aa01c957520"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 171
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8358a82aa01c957539"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 172
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8358a82aa01c95753c"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_faq_6a326053a32b449b915057639a9f8d41.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:32",
+    "id": 173
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8458a82aa01c95753e"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 174
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8458a82aa01c957557"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 175
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8558a82aa01c95755a"
+    },
+    "name": "automobile_faqs.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 135094,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_f27eb5da07c94e239582a7576a84f1b7.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 176
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8558a82aa01c95755c"
+    },
+    "name": "try_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 4769472,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\try_main_faq.pdf",
+    "url": "/uploaded_files/faq/try_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 177
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8558a82aa01c95756e"
+    },
+    "name": "try_main_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 3577168,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main_kb.pdf",
+    "url": "/uploaded_files/kb/try_main_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 178
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8658a82aa01c957571"
+    },
+    "name": "try_main.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 1239613,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/try_main_fac9db8a9ba942a7937188c427d775ee.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 179
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8758a82aa01c957573"
+    },
+    "name": "try_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 3577168,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\try_main_faq.pdf",
+    "url": "/uploaded_files/faq/try_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 180
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8758a82aa01c957581"
+    },
+    "name": "try_main_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 3577168,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main_kb.pdf",
+    "url": "/uploaded_files/kb/try_main_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 181
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8758a82aa01c957584"
+    },
+    "name": "try_main_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 3577168,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/try_main_kb_93e2d38476364014b28f121cce53aceb.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 182
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8858a82aa01c957586"
+    },
+    "name": "try_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 4769472,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\try_main_faq.pdf",
+    "url": "/uploaded_files/faq/try_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 183
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8858a82aa01c957598"
+    },
+    "name": "try_main_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 3577168,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main_kb.pdf",
+    "url": "/uploaded_files/kb/try_main_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 184
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8858a82aa01c95759b"
+    },
+    "name": "try_main_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 4769472,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/try_main_faq_98e9dd25b5704cc4919fc3dd46bbfd48.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 185
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8958a82aa01c95759d"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 186
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8a58a82aa01c9575b6"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 187
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8a58a82aa01c9575b9"
+    },
+    "name": "automobile_faqs.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 135094,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_bb4b158e462b4902be4c98d456fc9d3b.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 188
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8a58a82aa01c9575bb"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 189
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8a58a82aa01c9575bf"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 190
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8a58a82aa01c9575c2"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_kb_d0c8878b06f649079ed17faa1beb9fcd.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 191
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8b58a82aa01c9575c4"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 192
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8b58a82aa01c9575dd"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 193
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8b58a82aa01c9575e0"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_faq_724cb907cc8c4de3b1840d4aafac0a09.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 194
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8c58a82aa01c9575e2"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 195
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8d58a82aa01c9575fb"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 196
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8d58a82aa01c9575fe"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_faq_4a55a4fe6ad34963a1f5f5c3887cc6a4.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 197
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8d58a82aa01c957600"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 198
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8e58a82aa01c957604"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 199
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8e58a82aa01c957607"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_kb_e796e57e23cf4b249e30ee63d4ee2775.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 200
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8e58a82aa01c957609"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 201
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8f58a82aa01c957622"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 202
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8f58a82aa01c957625"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_faq_aa37c9ccf0cf4ca5a22239215534e697.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 203
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8f58a82aa01c957627"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 204
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc8f58a82aa01c95762b"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 205
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9058a82aa01c95762e"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_kb_faa0a6742d4b418da1fa1716316d4e82.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 206
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9058a82aa01c957630"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 207
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9058a82aa01c957634"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 208
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9058a82aa01c957637"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_kb_cb2f2f3a687c49d295153e2a89dfa6e7.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 209
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9058a82aa01c957639"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\automobile_faqs_faq.pdf",
+    "url": "/uploaded_files/faq/automobile_faqs_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 210
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9158a82aa01c957652"
+    },
+    "name": "automobile_faqs_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 35415,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_faqs_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 211
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9158a82aa01c957655"
+    },
+    "name": "automobile_faqs_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 397887,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faqs_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faqs_faq_e0e04d9ad6d44b22b55e1abd5c272b18.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 212
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9258a82aa01c957657"
+    },
+    "name": "automobile_kb2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 14235,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb2_17931172ca514b9fbc9c592a914bb2a0.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 213
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9258a82aa01c957659"
+    },
+    "name": "automobile_complaints.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 83941,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaints.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaints_70bb3f77818c442dbcb8977dc23a5155.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 214
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9358a82aa01c95765b"
+    },
+    "name": "final cars_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 308314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars_kb.pdf",
+    "url": "/uploaded_files/kb/final cars_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 215
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9358a82aa01c957670"
+    },
+    "name": "final cars.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 574665,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/final_cars_f091d408085e4357be8825465633b6e7.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 216
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9658a82aa01c957672"
+    },
+    "name": "final cars_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 308314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars_kb.pdf",
+    "url": "/uploaded_files/kb/final cars_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 217
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9658a82aa01c957687"
+    },
+    "name": "final cars_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 308314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\final cars_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/final_cars_kb_bea81b93e5f048afad1459e6a9acbcc5.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 218
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9658a82aa01c957689"
+    },
+    "name": "automobile_complaint_2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 422961,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaint_2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaint_2_6aef1ccf328643bb9cac8e069ef0030a.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 219
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9758a82aa01c95768b"
+    },
+    "name": "Complete_Car_Handbook_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 12713,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Complete_Car_Handbook_faq.pdf",
+    "url": "/uploaded_files/faq/Complete_Car_Handbook_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 220
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9758a82aa01c957698"
+    },
+    "name": "Complete_Car_Handbook_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 15955,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook_kb.pdf",
+    "url": "/uploaded_files/kb/Complete_Car_Handbook_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 221
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9758a82aa01c95769b"
+    },
+    "name": "Complete_Car_Handbook.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 217224,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/Complete_Car_Handbook_6f7fb1b4219340fab353ca5acaa773ad.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 222
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9b58a82aa01c95769d"
+    },
+    "name": "Complete_Car_Handbook_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 15955,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook_kb.pdf",
+    "url": "/uploaded_files/kb/Complete_Car_Handbook_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 223
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9b58a82aa01c9576a0"
+    },
+    "name": "Complete_Car_Handbook_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 15955,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/Complete_Car_Handbook_kb_7a026eb4a3514358bffe9fb7d9a9ec9d.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 224
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9c58a82aa01c9576a2"
+    },
+    "name": "Complete_Car_Handbook_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 12713,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Complete_Car_Handbook_faq.pdf",
+    "url": "/uploaded_files/faq/Complete_Car_Handbook_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 225
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9c58a82aa01c9576af"
+    },
+    "name": "Complete_Car_Handbook_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 12713,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Complete_Car_Handbook_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/Complete_Car_Handbook_faq_95feae102ce44b9583e580d42835a842.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 226
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9c58a82aa01c9576b1"
+    },
+    "name": "automobile_complaint3.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 274314,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_complaint3.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_complaint3_eff7b679f3cf46fa9980176c6bcecf95.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 227
+  },
+  {
+    "_id": {
+      "$oid": "6b06dc9d58a82aa01c9576b3"
+    },
+    "name": "automobile_faq3.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 2387464,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_faq3.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_faq3_6a43b02746a34d309b138417d3b83f60.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 228
+  },
+  {
+    "_id": {
+      "$oid": "6b06dca758a82aa01c9576b5"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 229
+  },
+  {
+    "_id": {
+      "$oid": "6b06dca858a82aa01c9576b8"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_eeba89c8bbf1478e8746f2cefac14b7e.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 230
+  },
+  {
+    "_id": {
+      "$oid": "6b06dca858a82aa01c9576ba"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 231
+  },
+  {
+    "_id": {
+      "$oid": "6b06dca958a82aa01c9576bd"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_9ec491f5203848e98158e7f3cdce6fda.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 232
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcaa58a82aa01c9576bf"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 233
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcab58a82aa01c9576c2"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_e43cccd73eb74e549cb6619c12b1f1d9.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 234
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcab58a82aa01c9576c4"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "/uploaded_files/kb/automobile_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 235
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcac58a82aa01c9576c7"
+    },
+    "name": "automobile_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 29899,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\automobile_kb.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/automobile_kb_73a555fcad934451a26b1be76485fe58.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 236
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcac58a82aa01c9576c9"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 237
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcad58a82aa01c9576e9"
+    },
+    "name": "complaint_main.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 50514,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_131662bce6c64c87810733eaee528e6e.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 238
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcad58a82aa01c9576eb"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 239
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcae58a82aa01c95770b"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_faq_71e35d09ff4a498fada83bf96fbe9324.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 240
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcaf58a82aa01c95770d"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 241
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcaf58a82aa01c95772d"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_faq_b5b408e6b1b0400aadf4f87bb923af65.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 242
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb058a82aa01c95772f"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_main_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 243
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb158a82aa01c95774f"
+    },
+    "name": "complaint_main_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 222343,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_main_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_main_faq_09aed2cdfed848049344e180bd1aa489.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 244
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb158a82aa01c957751"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 245
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb258a82aa01c957782"
+    },
+    "name": "complaint_m2.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 67377,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_bb93aff736af4781bda3829495867aef.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 246
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb358a82aa01c957784"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 247
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb458a82aa01c9577b5"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_faq_0e9bd0b943f04e748bd0d72a489373a4.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 248
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb558a82aa01c9577b7"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 249
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb658a82aa01c9577e8"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_faq_c547cea4dc6e475f8a21b11ed8271683.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 250
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb758a82aa01c9577ea"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\complaint_m2_faq.pdf",
+    "url": "/uploaded_files/faq/complaint_m2_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 251
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb858a82aa01c95781b"
+    },
+    "name": "complaint_m2_faq.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 341183,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\complaint_m2_faq.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/complaint_m2_faq_45739e3024d54f21a5d9bd179ed5fe87.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 252
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcb958a82aa01c95781d"
+    },
+    "name": "try_main_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 4769472,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\try_main_faq.pdf",
+    "url": "/uploaded_files/faq/try_main_faq.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 253
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcba58a82aa01c95782f"
+    },
+    "name": "try_main_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 3577168,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main_kb.pdf",
+    "url": "/uploaded_files/kb/try_main_kb.pdf",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 254
+  },
+  {
+    "_id": {
+      "$oid": "6b06dcba58a82aa01c957832"
+    },
+    "name": "try_main.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 1239613,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\try_main.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/try_main_2ab42c0aea484a9f917a948cdfa81e0a.pdf",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "25-11-2026 18:33",
+    "id": 255
+  },
+  {
+    "_id": {
+      "$oid": "6b07ae9a58a82aa01c957fe9"
+    },
+    "name": "probe.txt",
+    "ext": "txt",
+    "module": "kb",
+    "size": 5,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\probe.txt",
+    "url": "/uploaded_files/kb/probe.txt",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 1,
+    "error_message": "",
+    "created_at": "26-11-2026 09:29",
+    "id": 256,
+    "bifurcation_stats": {
+      "tenant_id": "c",
+      "vertical": "generic",
+      "brand": {
+        "name": "C",
+        "bot_name": "C Assistant",
+        "tagline": "",
+        "website": "https://www.c.com",
+        "support_email": "support@c.com",
+        "support_phone": "+91 9800000000",
+        "signature": "C — At your service."
+      },
+      "menu_buttons_count": 4,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 0,
+      "brand_updated": true,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "probe.txt"
+      ],
+      "careful_brand_merge": false
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b07af1358a82aa01c958009"
+    },
+    "name": "probe.txt",
+    "ext": "txt",
+    "module": "inbox",
+    "size": 16,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\inbox\\probe.txt",
+    "url": "https://leewaybook.in/uploaded_files/inbox/probe.txt",
+    "tenant_id": "c",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "26-11-2026 09:31",
+    "id": 257
+  },
+  {
+    "_id": {
+      "$oid": "6b07af2158a82aa01c958010"
+    },
+    "name": "probe.txt",
+    "ext": "txt",
+    "module": "kb",
+    "size": 5,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\probe.txt",
+    "url": "/uploaded_files/kb/probe.txt",
+    "tenant_id": "c",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "26-11-2026 09:31",
+    "id": 258
+  },
+  {
+    "_id": {
+      "$oid": "6b0801652e105529681b57ae"
+    },
+    "name": "gangasagar.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 809616,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\gangasagar.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/gangasagar.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 63,
+    "error_message": "",
+    "created_at": "26-11-2026 15:22",
+    "id": 259,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "generic",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 10,
+      "brand_updated": true,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "gangasagar.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b081fccf48fee561fdbe498"
+    },
+    "name": "gangasagar_travel_temple_info.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 207497,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\gangasagar_travel_temple_info.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/gangasagar_travel_temple_info.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 39,
+    "error_message": "",
+    "created_at": "26-11-2026 17:32",
+    "id": 260,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "generic",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 8,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "generic",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "gangasagar_travel_temple_info.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b081ff7f48fee561fdbe4ab"
+    },
+    "name": "gangasagar_travel_temple_info_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 64895,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\gangasagar_travel_temple_info_kb.pdf",
+    "url": "/uploaded_files/kb/gangasagar_travel_temple_info_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 5,
+    "error_message": null,
+    "created_at": "26-11-2026 17:33",
+    "id": 261
+  },
+  {
+    "_id": {
+      "$oid": "6b09050e4b9a97f469088003"
+    },
+    "name": "jagannath_rathyatra.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 1487668,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\jagannath_rathyatra.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/jagannath_rathyatra.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 528,
+    "error_message": "",
+    "created_at": "27-11-2026 09:50",
+    "id": 262,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "tours_travel",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 9,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 50,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "tours_travel",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "jagannath_rathyatra.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b0905234b9a97f46908800c"
+    },
+    "name": "jagannath_rathyatra_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 460886,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\jagannath_rathyatra_kb.pdf",
+    "url": "/uploaded_files/kb/jagannath_rathyatra_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 2,
+    "error_message": null,
+    "created_at": "27-11-2026 09:50",
+    "id": 263
+  },
+  {
+    "_id": {
+      "$oid": "6b0905864b9a97f46908800f"
+    },
+    "name": "gangasagar_travel_temple_info-1.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 242087,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\gangasagar_travel_temple_info-1.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/gangasagar_travel_temple_info-1.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 79,
+    "error_message": "",
+    "created_at": "27-11-2026 09:52",
+    "id": 264,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "tours_travel",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 15,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "tours_travel",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "gangasagar_travel_temple_info-1.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b09059f4b9a97f469088022"
+    },
+    "name": "gangasagar_travel_temple_info-1_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 64957,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\gangasagar_travel_temple_info-1_kb.pdf",
+    "url": "/uploaded_files/kb/gangasagar_travel_temple_info-1_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 5,
+    "error_message": null,
+    "created_at": "27-11-2026 09:52",
+    "id": 265
+  },
+  {
+    "_id": {
+      "$oid": "6b0966ebadf395a124ec7842"
+    },
+    "name": "mahakumbh.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 832139,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\mahakumbh.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/mahakumbh.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 95,
+    "error_message": "",
+    "created_at": "27-11-2026 16:48",
+    "id": 266,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "tours_travel",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 7,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 18,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "tours_travel",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "mahakumbh.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b097111999ad3abcf3bc101"
+    },
+    "name": "company_brochure.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 10,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\company_brochure.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/company_brochure_7e803ad69e4a4e10af31f302e359bed1.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "27-11-2026 17:31",
+    "id": 267
+  },
+  {
+    "_id": {
+      "$oid": "6b097281999ad3abcf3bc106"
+    },
+    "name": "manual.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 10,
+    "doc_id": null,
+    "file_path": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\backend\\uploaded_files\\kb\\manual.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/manual_54c830642295415ea9249557218ede9e.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "27-11-2026 17:37",
+    "id": 268
+  },
+  {
+    "_id": {
+      "$oid": "6b0a51699b639619ff82963c"
+    },
+    "name": "Gangasagar_Mela_2027_Guide.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 319272,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Gangasagar_Mela_2027_Guide.pdf",
+    "url": "https://leewaybook.in/uploaded_files/kb/Gangasagar_Mela_2027_Guide.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 76,
+    "error_message": "",
+    "created_at": "28-11-2026 09:28",
+    "id": 269,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "tours_travel",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 6,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 24,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "tours_travel",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "Gangasagar_Mela_2027_Guide.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b0a51819b639619ff829651"
+    },
+    "name": "Gangasagar_Mela_2027_Guide_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 171179,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Gangasagar_Mela_2027_Guide_kb.pdf",
+    "url": "/uploaded_files/kb/Gangasagar_Mela_2027_Guide_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 7,
+    "error_message": null,
+    "created_at": "28-11-2026 09:28",
+    "id": 270
+  },
+  {
+    "_id": {
+      "$oid": "6b0a51c29b639619ff829654"
+    },
+    "name": "Gangasagar_Mela_2027_Guide.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 319272,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Gangasagar_Mela_2027_Guide.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/Gangasagar_Mela_2027_Guide.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:30",
+    "id": 271
+  },
+  {
+    "_id": {
+      "$oid": "6b0a51db9b639619ff8296b4"
+    },
+    "name": "Gangasagar_Mela_2027_Guide_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 171179,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Gangasagar_Mela_2027_Guide_kb.pdf",
+    "url": "/uploaded_files/kb/Gangasagar_Mela_2027_Guide_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:30",
+    "id": 272
+  },
+  {
+    "_id": {
+      "$oid": "6b0a52519b639619ff8296ba"
+    },
+    "name": "Jagannath_Rath_Yatra_QA_Reference.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 378070,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Jagannath_Rath_Yatra_QA_Reference.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/Jagannath_Rath_Yatra_QA_Reference.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 109,
+    "error_message": "",
+    "created_at": "28-11-2026 09:32",
+    "id": 273,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "tours_travel",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 9,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 38,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "tours_travel",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "Jagannath_Rath_Yatra_QA_Reference.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b0a52649b639619ff829739"
+    },
+    "name": "Jagannath_Rath_Yatra_QA_Reference_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 129478,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Jagannath_Rath_Yatra_QA_Reference_faq.pdf",
+    "url": "/uploaded_files/faq/Jagannath_Rath_Yatra_QA_Reference_faq.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 1,
+    "error_message": null,
+    "created_at": "28-11-2026 09:32",
+    "id": 274
+  },
+  {
+    "_id": {
+      "$oid": "6b0a52649b639619ff829746"
+    },
+    "name": "Jagannath_Rath_Yatra_QA_Reference_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 412172,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Jagannath_Rath_Yatra_QA_Reference_kb.pdf",
+    "url": "/uploaded_files/kb/Jagannath_Rath_Yatra_QA_Reference_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 14,
+    "error_message": null,
+    "created_at": "28-11-2026 09:32",
+    "id": 275
+  },
+  {
+    "_id": {
+      "$oid": "6b0a528d9b639619ff829749"
+    },
+    "name": "Gangasagar_Mela_2027_Guide.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 319272,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Gangasagar_Mela_2027_Guide.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/Gangasagar_Mela_2027_Guide.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:33",
+    "id": 276
+  },
+  {
+    "_id": {
+      "$oid": "6b0a52a59b639619ff8297a9"
+    },
+    "name": "Gangasagar_Mela_2027_Guide_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 171179,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Gangasagar_Mela_2027_Guide_kb.pdf",
+    "url": "/uploaded_files/kb/Gangasagar_Mela_2027_Guide_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:33",
+    "id": 277
+  },
+  {
+    "_id": {
+      "$oid": "6b0a52ab9b639619ff8297ac"
+    },
+    "name": "Mahakumbh_Prayagraj_Knowledge_Base.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 413101,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Mahakumbh_Prayagraj_Knowledge_Base.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/Mahakumbh_Prayagraj_Knowledge_Base.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 134,
+    "error_message": "",
+    "created_at": "28-11-2026 09:33",
+    "id": 278,
+    "bifurcation_stats": {
+      "tenant_id": "spiritual",
+      "vertical": "tours_travel",
+      "brand": {
+        "name": "Divine Guide Temple Trust",
+        "bot_name": "DIVINE ASSISTANT",
+        "tagline": "Ancient Shiva temple on the banks of the holy Ganga at Haridwar, managed by the Divine Guide Temple Trust.",
+        "website": "https://wbtdcl.wbtourismgov.in/",
+        "support_email": "care@divineguide.in",
+        "support_phone": "+91 98765 43210",
+        "signature": "🙏 Divine Guide- peace,calm"
+      },
+      "menu_buttons_count": 7,
+      "intents_count": 2,
+      "offerings_created": 0,
+      "offerings_sample": [],
+      "offerings_rejected": 0,
+      "offerings_rejected_sample": [],
+      "faqs_saved": 0,
+      "kb_chunks_indexed": 50,
+      "brand_updated": false,
+      "version": 0,
+      "status": "configured",
+      "staged": true,
+      "vertical_extracted": "tours_travel",
+      "vertical_locked": false,
+      "info_pages_updated": [],
+      "faqs_rejected": 0,
+      "faqs_rejected_sample": [],
+      "files_processed": [
+        "Mahakumbh_Prayagraj_Knowledge_Base.pdf"
+      ],
+      "careful_brand_merge": true
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6b0a52bd9b639619ff829844"
+    },
+    "name": "Mahakumbh_Prayagraj_Knowledge_Base_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 97804,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Mahakumbh_Prayagraj_Knowledge_Base_kb.pdf",
+    "url": "/uploaded_files/kb/Mahakumbh_Prayagraj_Knowledge_Base_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "ready",
+    "chunks_count": 3,
+    "error_message": null,
+    "created_at": "28-11-2026 09:34",
+    "id": 279
+  },
+  {
+    "_id": {
+      "$oid": "6b0a555c9b639619ff8298d8"
+    },
+    "name": "Mahakumbh_Prayagraj_Knowledge_Base.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 413101,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Mahakumbh_Prayagraj_Knowledge_Base.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/Mahakumbh_Prayagraj_Knowledge_Base.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:45",
+    "id": 280
+  },
+  {
+    "_id": {
+      "$oid": "6b0a556e9b639619ff829970"
+    },
+    "name": "Mahakumbh_Prayagraj_Knowledge_Base_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 97804,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Mahakumbh_Prayagraj_Knowledge_Base_kb.pdf",
+    "url": "/uploaded_files/kb/Mahakumbh_Prayagraj_Knowledge_Base_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:45",
+    "id": 281
+  },
+  {
+    "_id": {
+      "$oid": "6b0a557a9b639619ff829973"
+    },
+    "name": "Jagannath_Rath_Yatra_QA_Reference.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 378070,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Jagannath_Rath_Yatra_QA_Reference.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/Jagannath_Rath_Yatra_QA_Reference.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:45",
+    "id": 282
+  },
+  {
+    "_id": {
+      "$oid": "6b0a558c9b639619ff8299f2"
+    },
+    "name": "Jagannath_Rath_Yatra_QA_Reference_faq.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 129478,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Jagannath_Rath_Yatra_QA_Reference_faq.pdf",
+    "url": "/uploaded_files/faq/Jagannath_Rath_Yatra_QA_Reference_faq.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:46",
+    "id": 283
+  },
+  {
+    "_id": {
+      "$oid": "6b0a558c9b639619ff8299ff"
+    },
+    "name": "Jagannath_Rath_Yatra_QA_Reference_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 412172,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Jagannath_Rath_Yatra_QA_Reference_kb.pdf",
+    "url": "/uploaded_files/kb/Jagannath_Rath_Yatra_QA_Reference_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:46",
+    "id": 284
+  },
+  {
+    "_id": {
+      "$oid": "6b0a55919b639619ff829a03"
+    },
+    "name": "Gangasagar_Mela_2027_Guide.pdf",
+    "ext": "pdf",
+    "module": "faq",
+    "size": 319272,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\faq\\Gangasagar_Mela_2027_Guide.pdf",
+    "url": "https://leewaybook.in/uploaded_files/faq/Gangasagar_Mela_2027_Guide.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:46",
+    "id": 285
+  },
+  {
+    "_id": {
+      "$oid": "6b0a55aa9b639619ff829a73"
+    },
+    "name": "Gangasagar_Mela_2027_Guide_kb.pdf",
+    "ext": "pdf",
+    "module": "kb",
+    "size": 171179,
+    "doc_id": null,
+    "file_path": "C:\\AI_Chatbot\\backend\\uploaded_files\\kb\\Gangasagar_Mela_2027_Guide_kb.pdf",
+    "url": "/uploaded_files/kb/Gangasagar_Mela_2027_Guide_kb.pdf",
+    "tenant_id": "spiritual",
+    "status": "processing",
+    "chunks_count": 0,
+    "error_message": null,
+    "created_at": "28-11-2026 09:46",
+    "id": 286
+  }
+]

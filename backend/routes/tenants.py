@@ -65,12 +65,10 @@ from shared.tenancy.merge import deep_merge, merge_drafts
 logger = logging.getLogger("tenants")
 router = APIRouter(prefix="/api/admin/tenants", tags=["tenants"])
 
-
 @contextmanager
 def _with_conn():
     """No SQL connection — MongoDB-only."""
     yield None
-
 
 def _backfill_domain(conn, tenant_id: str, website: str, only_if_empty: bool = False) -> None:
     """Record the tenant's website on the registry row.
@@ -96,7 +94,6 @@ def _backfill_domain(conn, tenant_id: str, website: str, only_if_empty: bool = F
         )
     except Exception as exc:
         logger.warning("domain backfill skipped for %s: %s", tenant_id, exc)
-
 
 # ── request models ────────────────────────────────────────────────────────
 
@@ -137,22 +134,17 @@ class TenantCreate(BaseModel):
                 "waba_phone_id must be the WhatsApp phone number id or the number itself"
             )
 
-
 class ResolvedProfileRequest(BaseModel):
     pass
-
 
 class PhoneBind(BaseModel):
     waba_phone_id: str
 
-
 class MobileBind(BaseModel):
     mobile_number: str
 
-
 class ProfileDraft(BaseModel):
     snapshot: dict = Field(default_factory=dict)
-
 
 class IntentOverride(BaseModel):
     """One intent's editable fields. Omitted keys are not touched."""
@@ -169,29 +161,23 @@ class IntentOverride(BaseModel):
         extra = "allow"
         populate_by_name = True
 
-
 class RollbackRequest(BaseModel):
     version: int
-
 
 class TokenCreate(BaseModel):
     label: str = ""
 
-
 class WebhookSecretSet(BaseModel):
     secret: str = Field(min_length=16, max_length=256)
 
-
 class ActiveTestTenantRequest(BaseModel):
     tenant_id: Optional[str] = None
-
 
 class UrlAutoOnboardRequest(BaseModel):
     url: str
     tenant_id: Optional[str] = None
     vertical: Optional[str] = None
     auto_publish: bool = True
-
 
 class CrawlScheduleIn(BaseModel):
     url: str
@@ -203,7 +189,6 @@ class CrawlScheduleIn(BaseModel):
     auto_publish: bool = False
     is_enabled: bool = True
 
-
 def _admin_only(principal: dict) -> str:
     """Only admins may mint tokens, rebind phone ids, or set secrets."""
     if principal.get("type") != "admin":
@@ -211,12 +196,10 @@ def _admin_only(principal: dict) -> str:
     # Allow admin role too
     return principal.get("username", "")
 
-
 def _public_tenant(record: dict) -> dict:
     out = dict(record or {})
     out.pop("webhook_secret", None)
     return out
-
 
 def _latest_test_wa_id() -> Optional[str]:
     """Most recent real WhatsApp number from chat history (skip simulator ids)."""
@@ -244,7 +227,6 @@ def _latest_test_wa_id() -> Optional[str]:
     except Exception as exc:
         logger.debug("latest test wa_id lookup failed: %s", exc)
         return None
-
 
 def _push_active_test_menu(tenant_id: str) -> Optional[str]:
     """Send the newly activated tenant menu to the last WhatsApp tester."""
@@ -301,7 +283,6 @@ def _push_active_test_menu(tenant_id: str) -> Optional[str]:
     )
     return wa_id
 
-
 # ── registry ──────────────────────────────────────────────────────────────
 
 def _list_tenants_payload(current_admin: dict, status: Optional[str] = None) -> dict:
@@ -320,20 +301,9 @@ def _list_tenants_payload(current_admin: dict, status: Optional[str] = None) -> 
         "active_test_tenant": active,
     }
 
-
 class TenantsListRequest(BaseModel):
     """Body for POST /list (status filter optional; tenant from session)."""
     status: Optional[str] = None
-
-
-@router.get("")
-def list_tenants(
-    status: Optional[str] = None,
-    current_admin: dict = Depends(require_permission("manage_operations")),
-):
-    """Legacy GET list; prefer POST /api/admin/tenants/list."""
-    return _list_tenants_payload(current_admin, status)
-
 
 @router.post("/list")
 def list_tenants_post(
@@ -344,7 +314,6 @@ def list_tenants_post(
     status = body.status if body is not None else None
     return _list_tenants_payload(current_admin, status)
 
-
 def _active_test_tenant_read_payload() -> dict:
     """Deprecated: always null. WhatsApp routes by tenants.waba_phone_id."""
     return {
@@ -353,22 +322,12 @@ def _active_test_tenant_read_payload() -> dict:
         "detail": "Active Test Tenant override removed — route by waba_phone_id",
     }
 
-
-@router.get("/active-test-tenant")
-def get_current_active_test_tenant(
-    current_admin: dict = Depends(require_super_admin),
-):
-    """Legacy GET; prefer POST /api/admin/tenants/active-test-tenant/current."""
-    return _active_test_tenant_read_payload()
-
-
 @router.post("/active-test-tenant/current")
 def get_current_active_test_tenant_post(
     current_admin: dict = Depends(require_super_admin),
 ):
     """Read active-test-tenant (POST twin; POST on bare path sets)."""
     return _active_test_tenant_read_payload()
-
 
 @router.post("/active-test-tenant")
 def set_current_active_test_tenant(
@@ -389,7 +348,6 @@ def set_current_active_test_tenant(
         "disabled": True,
         "detail": "Active Test Tenant override removed — route by waba_phone_id",
     }
-
 
 @router.post("/auto-onboard-preview")
 def auto_onboard_preview(
@@ -426,7 +384,6 @@ def auto_onboard_preview(
         logger.error("Auto-onboard preview failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Website analysis failed: {exc}")
 
-
 @router.post("/auto-onboard-execute")
 def auto_onboard_execute(
     body: UrlAutoOnboardRequest,
@@ -447,7 +404,6 @@ def auto_onboard_execute(
     except Exception as exc:
         logger.error("Auto-onboard execute failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Auto-onboarding failed: {exc}")
-
 
 @router.post("")
 def create_tenant(
@@ -552,7 +508,6 @@ def create_tenant(
 
     return {"ok": True, "tenant": _public_tenant(tenancy_store.get_tenant(tid))}
 
-
 def _delete_tenant_payload(tenant_id: str, principal: dict) -> dict:
     """Permanently wipe a tenant: registry, profile, and all tenant-scoped DB/disk data.
 
@@ -594,16 +549,13 @@ def _delete_tenant_payload(tenant_id: str, principal: dict) -> dict:
     logger.info("TENANT_DELETED | tenant=%s | by=%s | hard=1", tenant_id, principal.get("username"))
     return {"ok": True, "tenant_id": tenant_id, "purged": purge}
 
-
 # ── WhatsApp menu CRUD (session tenant; from upload/AI + manual edits) ─────
 
 _MENU_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
-
 class MenuListRequest(BaseModel):
     """Empty body — tenant comes from username + session_id."""
     model_config = ConfigDict(extra="ignore")
-
 
 class MenuButtonWriteRequest(BaseModel):
     """Add or update one WhatsApp menu option."""
@@ -622,12 +574,10 @@ class MenuButtonWriteRequest(BaseModel):
     # When true (default), save draft then publish / queue approval.
     publish: bool = True
 
-
 class MenuButtonDeleteRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
     publish: bool = True
-
 
 def _slug_menu_id(title: str, existing: set[str]) -> str:
     base = re.sub(r"[^a-z0-9]+", "_", (title or "").strip().lower()).strip("_") or "menu_item"
@@ -640,7 +590,6 @@ def _slug_menu_id(title: str, existing: set[str]) -> str:
         candidate = f"{base[: 64 - len(suffix)]}{suffix}"
         n += 1
     return candidate
-
 
 def _menu_working_payload(tenant_id: str) -> dict:
     """Pending draft menu if present, else live published menu."""
@@ -660,7 +609,6 @@ def _menu_working_payload(tenant_id: str) -> dict:
             detail=f"No menu profile for tenant '{tenant_id}': {exc}",
         ) from exc
 
-
 def _menu_shell(payload: dict) -> dict:
     menu = payload.get("menu") if isinstance(payload, dict) else None
     if not isinstance(menu, dict):
@@ -676,7 +624,6 @@ def _menu_shell(payload: dict) -> dict:
         "button_text": str(menu.get("button_text") or "Show Options"),
         "buttons": clean,
     }
-
 
 def _publish_menu_draft(
     tenant_id: str,
@@ -700,7 +647,6 @@ def _publish_menu_draft(
     version = tenancy_store.publish_version(tenant_id, draft, published_by=by)
     tenancy_cache.purge(tenant_id)
     return {"status": "published", "version": version}
-
 
 def _save_menu_buttons(
     *,
@@ -753,7 +699,6 @@ def _save_menu_buttons(
         "publish": publish_result,
     }
 
-
 @router.post("/menu/list")
 def menu_list(
     body: MenuListRequest,
@@ -779,7 +724,6 @@ def menu_list(
         "count": len(shell["buttons"]),
         "live_menu": live,
     }
-
 
 @router.post("/menu/add")
 def menu_add(
@@ -828,7 +772,6 @@ def menu_add(
         publish=bool(body.publish),
         action="tenant_menu_add",
     )
-
 
 @router.post("/menu/update")
 def menu_update(
@@ -887,7 +830,6 @@ def menu_update(
         action="tenant_menu_update",
     )
 
-
 @router.post("/menu/delete")
 def menu_delete(
     body: MenuButtonDeleteRequest,
@@ -917,16 +859,6 @@ def menu_delete(
         action="tenant_menu_delete",
     )
 
-
-@router.delete("/{tenant_id}")
-def delete_tenant(
-    tenant_id: str,
-    principal: dict = Depends(require_tenant_access()),
-):
-    """Legacy DELETE; prefer POST /api/admin/tenants/{tenant_id}/delete."""
-    return _delete_tenant_payload(tenant_id, principal)
-
-
 @router.post("/{tenant_id}/delete")
 def delete_tenant_post(
     tenant_id: str,
@@ -934,7 +866,6 @@ def delete_tenant_post(
 ):
     """Permanently wipe a tenant (POST twin)."""
     return _delete_tenant_payload(tenant_id, principal)
-
 
 # ── profile: read ─────────────────────────────────────────────────────────
 
@@ -973,16 +904,13 @@ def resolved_profile(
         }
     )
 
-
 class TenantDetailRequest(BaseModel):
     pass
-
 
 # Profile / Menu console no longer edits these; keep them out of API payloads
 # (detail, resolved, version reads) and strip them from draft saves.
 _CONSOLE_OMIT_KEYS = ("vocabulary", "guardrails")
 _CONSOLE_NOTIFICATIONS_OMIT_KEYS = ("brochure_url",)
-
 
 def _scrub_console_profile(payload: Any) -> Any:
     """Drop vocabulary / guardrails / notifications.brochure_url from console payloads."""
@@ -1006,7 +934,6 @@ def _scrub_console_profile(payload: Any) -> Any:
             continue
         out[key] = value
     return out
-
 
 @router.post("/{tenant_id}/detail")
 def tenant_detail(
@@ -1044,10 +971,8 @@ def tenant_detail(
         }
     )
 
-
 class VersionsListRequest(BaseModel):
     limit: Optional[int] = 50
-
 
 def _list_versions_payload(tenant_id: str, limit: int = 50) -> dict:
     return {
@@ -1055,17 +980,6 @@ def _list_versions_payload(tenant_id: str, limit: int = 50) -> dict:
         "current_version": tenancy_store.current_version(tenant_id),
         "versions": tenancy_store.list_versions(tenant_id, limit=limit),
     }
-
-
-@router.get("/{tenant_id}/versions")
-def list_versions(
-    tenant_id: str,
-    limit: int = 50,
-    principal: dict = Depends(require_tenant_access()),
-):
-    """Legacy GET; prefer POST .../versions."""
-    return _list_versions_payload(tenant_id, limit)
-
 
 @router.post("/{tenant_id}/versions")
 def list_versions_post(
@@ -1076,23 +990,11 @@ def list_versions_post(
     limit = body.limit if body and body.limit is not None else 50
     return _list_versions_payload(tenant_id, limit)
 
-
 def _get_version_payload(tenant_id: str, version: int) -> dict:
     record = tenancy_store.get_version(tenant_id, version)
     if not record:
         raise HTTPException(status_code=404, detail=f"version {version} not found")
     return _scrub_console_profile(record)
-
-
-@router.get("/{tenant_id}/versions/{version}")
-def get_version(
-    tenant_id: str,
-    version: int,
-    principal: dict = Depends(require_tenant_access()),
-):
-    """Legacy GET; prefer POST .../versions/{version}."""
-    return _get_version_payload(tenant_id, version)
-
 
 @router.post("/{tenant_id}/versions/{version}")
 def get_version_post(
@@ -1101,7 +1003,6 @@ def get_version_post(
     principal: dict = Depends(require_tenant_access()),
 ):
     return _get_version_payload(tenant_id, version)
-
 
 # ── profile: write ────────────────────────────────────────────────────────
 
@@ -1190,7 +1091,6 @@ def save_profile_draft(    tenant_id: str,
         warnings.append(str(exc))
     return {"ok": True, "tenant_id": tenant_id, "has_draft": True, "validation": warnings}
 
-
 # Info pages whose panel edits a single informational intent. The map is the
 # authorisation contract: an intent is editable through this endpoint only if
 # it has a panel and a permission behind it.
@@ -1204,7 +1104,6 @@ INFO_PAGE_PERMISSIONS = {
 # A new informational intent created from the menu editor becomes an id the
 # classifier and flow runner switch on, so keep the grammar narrow.
 INTENT_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
-
 
 @router.post("/{tenant_id}/intents/{intent_name}")
 def save_intent_draft(
@@ -1305,7 +1204,6 @@ def save_intent_draft(
         warnings.append(str(exc))
     return {"ok": True, "tenant_id": tenant_id, "has_draft": True, "validation": warnings}
 
-
 @router.post("/{tenant_id}/scrape-website")
 def scrape_website_for_tenant(
     tenant_id: str,
@@ -1328,7 +1226,6 @@ def scrape_website_for_tenant(
         logger.error("Scrape website failed for tenant %s: %s", tenant_id, exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Website crawl and sync failed: {exc}")
 
-
 # ── Scheduled website re-crawling ─────────────────────────────────────────
 # A schedule stores the tenant's source URL and a refresh interval; the
 # background scheduler in main.py re-runs UrlAutoOnboarder when it is due.
@@ -1348,16 +1245,14 @@ def _run_scheduled_crawl(tenant_id: str, url: str, auto_publish: bool = False, m
         logger.error("Scheduled crawl failed for tenant %s: %s", tenant_id, exc, exc_info=True)
         mark_crawl_finished(tenant_id, "failed", str(exc)[:500])
 
-
-@router.get("/{tenant_id}/crawl-schedule")
+@router.post('/{tenant_id}/crawl-schedule')
 def get_tenant_crawl_schedule(
     tenant_id: str,
     principal: dict = Depends(require_tenant_access()),
 ):
     return {"ok": True, "tenant_id": tenant_id, "schedule": get_crawl_schedule(tenant_id)}
 
-
-@router.put("/{tenant_id}/crawl-schedule")
+@router.post('/{tenant_id}/crawl-schedule/update')
 def set_tenant_crawl_schedule(
     tenant_id: str,
     body: CrawlScheduleIn,
@@ -1386,8 +1281,7 @@ def set_tenant_crawl_schedule(
         )
     return {"ok": True, "schedule": schedule}
 
-
-@router.delete("/{tenant_id}/crawl-schedule")
+@router.post('/{tenant_id}/crawl-schedule/delete')
 def remove_tenant_crawl_schedule(
     tenant_id: str,
     principal: dict = Depends(require_tenant_access()),
@@ -1405,7 +1299,6 @@ def remove_tenant_crawl_schedule(
             tenant_id=tenant_id,
         )
     return {"ok": True, "deleted": True}
-
 
 @router.post("/{tenant_id}/crawl-schedule/run")
 def run_tenant_crawl_now(
@@ -1432,7 +1325,6 @@ def run_tenant_crawl_now(
         schedule["max_pages"],
     )
     return {"ok": True, "status": "queued", "url": schedule["url"]}
-
 
 @router.post("/{tenant_id}/publish")
 def publish_profile(
@@ -1510,10 +1402,8 @@ def publish_profile(
         "visible_buttons": [b.id for b in profile.menu.buttons],
     }
 
-
 class TestQuestion(BaseModel):
     message: str = Field(min_length=1, max_length=500)
-
 
 @router.post("/{tenant_id}/test-question")
 def test_question(
@@ -1542,7 +1432,6 @@ def test_question(
         "flow": matched.flow if matched else None,
         "active_intents": profile.active_intent_names(),
     }
-
 
 @router.post("/{tenant_id}/rollback")
 def rollback_profile(
@@ -1575,7 +1464,6 @@ def rollback_profile(
         "active": profile.version,
         "active_intents": profile.active_intent_names(),
     }
-
 
 # ── inbound routing + secrets ─────────────────────────────────────────────
 
@@ -1610,7 +1498,6 @@ def bind_phone(
         )
     return {"ok": True, "tenant_id": tenant_id, "waba_phone_id": body.waba_phone_id}
 
-
 @router.post("/{tenant_id}/mobile-number")
 def bind_mobile(
     tenant_id: str,
@@ -1642,8 +1529,7 @@ def bind_mobile(
         )
     return {"ok": True, "tenant_id": tenant_id, "mobile_number": mobile}
 
-
-@router.put("/{tenant_id}/webhook-secret")
+@router.post('/{tenant_id}/webhook-secret/update')
 def set_webhook_secret(
     tenant_id: str,
     body: WebhookSecretSet,
@@ -1691,7 +1577,6 @@ def set_webhook_secret(
                 tenant_id, principal.get("username"))
     return {"ok": True, "tenant_id": tenant_id, "configured": True}
 
-
 # ── tenant-scoped tokens (Phase 0.5) ──────────────────────────────────────
 
 @router.post("/{tenant_id}/tokens")
@@ -1730,22 +1615,13 @@ def create_token(
         "warning": "Store this now — it is hashed on the server and cannot be shown again.",
     }
 
-
 def _list_tokens_payload(tenant_id: str, principal: dict) -> dict:
     _admin_only(principal)
     return {"tenant_id": tenant_id, "tokens": tenancy_store.list_tenant_tokens(tenant_id)}
 
-
-@router.get("/{tenant_id}/tokens")
-def list_tokens(tenant_id: str, principal: dict = Depends(require_tenant_access())):
-    """Legacy GET; prefer POST .../tokens/list."""
-    return _list_tokens_payload(tenant_id, principal)
-
-
 @router.post("/{tenant_id}/tokens/list")
 def list_tokens_post(tenant_id: str, principal: dict = Depends(require_tenant_access())):
     return _list_tokens_payload(tenant_id, principal)
-
 
 def _revoke_token_payload(tenant_id: str, token_id: int, principal: dict) -> dict:
     _admin_only(principal)
@@ -1785,17 +1661,6 @@ def _revoke_token_payload(tenant_id: str, token_id: int, principal: dict) -> dic
             )
     return {"ok": True, "id": token_id}
 
-
-@router.delete("/{tenant_id}/tokens/{token_id}")
-def revoke_token(
-    tenant_id: str,
-    token_id: int,
-    principal: dict = Depends(require_tenant_access()),
-):
-    """Legacy DELETE; prefer POST .../tokens/{token_id}/delete."""
-    return _revoke_token_payload(tenant_id, token_id, principal)
-
-
 @router.post("/{tenant_id}/tokens/{token_id}/delete")
 def revoke_token_post(
     tenant_id: str,
@@ -1803,7 +1668,6 @@ def revoke_token_post(
     principal: dict = Depends(require_tenant_access()),
 ):
     return _revoke_token_payload(tenant_id, token_id, principal)
-
 
 # ── smoke test ────────────────────────────────────────────────────────────
 
@@ -1838,13 +1702,6 @@ def _profile_smoke_payload(tenant_id: str) -> dict:
         "forbidden_term_leaks": leaked,
         "ok": not leaked,
     }
-
-
-@router.get("/{tenant_id}/smoke")
-def profile_smoke(tenant_id: str, principal: dict = Depends(require_tenant_access())):
-    """Legacy GET; prefer POST .../smoke."""
-    return _profile_smoke_payload(tenant_id)
-
 
 @router.post("/{tenant_id}/smoke")
 def profile_smoke_post(tenant_id: str, principal: dict = Depends(require_tenant_access())):

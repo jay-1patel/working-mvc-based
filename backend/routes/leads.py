@@ -25,13 +25,11 @@ router = APIRouter(prefix="/api/leads", tags=["leads"])
 
 LEAD_STATUSES = LEAD_STATUS_CHOICES
 
-
 class LeadUpdate(BaseModel):
     status: Optional[str] = None
     assignee: Optional[str] = None
 
-
-@router.get("")
+@router.post('')
 def list_leads(
     tenant_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -52,8 +50,7 @@ def list_leads(
         offset=offset,
     )
 
-
-@router.get("/export.csv")
+@router.post('/export.csv')
 def export_leads(
     tenant_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -85,8 +82,7 @@ def export_leads(
         headers={"Content-Disposition": "attachment; filename=leads.csv"},
     )
 
-
-@router.get("/{lead_id}")
+@router.post('/{lead_id}')
 def get_lead_route(
     lead_id: int,
     current_admin: dict = Depends(require_permission("manage_operations")),
@@ -96,8 +92,7 @@ def get_lead_route(
         raise HTTPException(status_code=404, detail="Lead not found")
     return row
 
-
-@router.put("/{lead_id}")
+@router.post('/{lead_id}/update')
 def update_lead(
     lead_id: int,
     body: LeadUpdate,

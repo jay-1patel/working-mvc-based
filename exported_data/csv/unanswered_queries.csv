@@ -1,0 +1,44 @@
+﻿_id,tenant_id,wa_id,query,reason,confidence_score,created_at,resolved,id
+"{""$oid"": ""6b0a430cb2e2bfbac1f373a4""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:27,0,189
+"{""$oid"": ""6b0a4316b2e2bfbac1f373a7""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:27,0,190
+"{""$oid"": ""6b0a4365052634ef1835cae1""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:28,0,191
+"{""$oid"": ""6b0a4370052634ef1835cae2""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:28,0,192
+"{""$oid"": ""6b0a43bde131d708f7d6a8d4""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:30,0,193
+"{""$oid"": ""6b0a43c9e131d708f7d6a8d5""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:30,0,194
+"{""$oid"": ""6b0a43dae131d708f7d6a8d6""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:30,0,195
+"{""$oid"": ""6b0a43e7e131d708f7d6a8d7""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:30,0,196
+"{""$oid"": ""6b0a443f819dd11ec26c299b""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:32,0,197
+"{""$oid"": ""6b0a444c819dd11ec26c299c""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:32,0,198
+"{""$oid"": ""6b0a4461819dd11ec26c299d""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:32,0,199
+"{""$oid"": ""6b0a446b819dd11ec26c299e""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:33,0,200
+"{""$oid"": ""6b0a4530458fd93999b40788""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:36,0,201
+"{""$oid"": ""6b0a453f458fd93999b40789""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:36,0,202
+"{""$oid"": ""6b0a458befba362bbc891cd9""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:37,0,203
+"{""$oid"": ""6b0a4597efba362bbc891cda""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:38,0,204
+"{""$oid"": ""6b0a461390c8be4a392a4611""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:40,0,205
+"{""$oid"": ""6b0a461d90c8be4a392a4612""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:40,0,206
+"{""$oid"": ""6b0a474d4a3bf3b62637be0c""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:45,0,207
+"{""$oid"": ""6b0a47584a3bf3b62637be0d""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:45,0,208
+"{""$oid"": ""6b0a47bb4d885d273c2a5e70""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:47,0,209
+"{""$oid"": ""6b0a47c64d885d273c2a5e71""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:47,0,210
+"{""$oid"": ""6b0a47d84d885d273c2a5e72""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:47,0,211
+"{""$oid"": ""6b0a47e34d885d273c2a5e73""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:47,0,212
+"{""$oid"": ""6b0a485908252f2d8d139c2c""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:49,0,213
+"{""$oid"": ""6b0a486308252f2d8d139c2d""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:50,0,214
+"{""$oid"": ""6b0a487508252f2d8d139c2e""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:50,0,215
+"{""$oid"": ""6b0a48d9f34ec774ae1b273b""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:52,0,216
+"{""$oid"": ""6b0a48e5f34ec774ae1b273c""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:52,0,217
+"{""$oid"": ""6b0a497b15e01f04fce74b45""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:54,0,218
+"{""$oid"": ""6b0a498515e01f04fce74b46""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:54,0,219
+"{""$oid"": ""6b0a49d3032831a0c6f22c77""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:56,0,220
+"{""$oid"": ""6b0a49dd032831a0c6f22c78""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:56,0,221
+"{""$oid"": ""6b0a4a6da606d58d09e2730f""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 08:58,0,222
+"{""$oid"": ""6b0a4a78a606d58d09e27310""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 08:58,0,223
+"{""$oid"": ""6b0a4b4e257b765c01d7c59c""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 09:02,0,224
+"{""$oid"": ""6b0a4b5a257b765c01d7c59d""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 09:02,0,225
+"{""$oid"": ""6b0a4bb95751ea174f48191a""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 09:04,0,226
+"{""$oid"": ""6b0a4c2007d39dbdeabada34""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 09:06,0,227
+"{""$oid"": ""6b0a4d66cbc2274aa943d99b""}",c,919999999999,what is your return policy?,no_match,0.0,28-11-2026 09:11,0,228
+"{""$oid"": ""6b0a4d72cbc2274aa943d99c""}",c,919999999999,what is your return policy?,uncertain_fallback,0.0,28-11-2026 09:11,0,229
+"{""$oid"": ""6b0a4e00c7cfab1777a4fa5c""}",tenant-a,919512777899,question,no_match,0.0,28-11-2026 09:14,0,230
+"{""$oid"": ""6b0a4e6f7f32ba780565bf2b""}",tenant-a,919512777899,question,no_match,0.0,28-11-2026 09:15,0,231

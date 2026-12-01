@@ -33,8 +33,28 @@ logger = logging.getLogger("faq_bot")
 # Constants
 # ─────────────────────────────────────────────
 EMBEDDING_MODEL     = EMBEDDING_MODEL_PATH
-_local_ce_path      = os.path.join(os.path.dirname(__file__), "..", "models", "ettin-reranker-68m-v1")
-CROSS_ENCODER_MODEL = _local_ce_path if os.path.exists(_local_ce_path) else "BAAI/bge-reranker-base"
+# Multilingual reranker (HI/BN/EN). Prefer local weights under backend/models.
+_CE_HF_ID = "BAAI/bge-reranker-v2-m3"
+_models_root = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "models"))
+_local_ce_candidates = (
+    os.path.join(_models_root, "BAAI", "bge-reranker-v2-m3"),
+    os.path.join(_models_root, "bge-reranker-v2-m3"),
+)
+_local_ce_path = next(
+    (
+        p for p in _local_ce_candidates
+        if os.path.isdir(p) and (
+            os.path.exists(os.path.join(p, "config.json"))
+            or os.path.exists(os.path.join(p, "model.safetensors"))
+            or os.path.exists(os.path.join(p, "pytorch_model.bin"))
+        )
+    ),
+    "",
+)
+CROSS_ENCODER_MODEL = (
+    os.getenv("CROSS_ENCODER_MODEL")
+    or (_local_ce_path if _local_ce_path else _CE_HF_ID)
+)
 
 _model_cfg_path = os.path.join(EMBEDDING_MODEL, "config.json")
 if os.path.exists(_model_cfg_path):
@@ -214,7 +234,7 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
     """
     try:
         if not faq_index.is_built:
-            faq_index.build()
+            faq_index.build(block=False)
         if not faq_index.is_built:
             return ""
         results = faq_index.search(message, k=6, tenant_id=tenant_id) or []
@@ -449,29 +469,21 @@ def clean_kb_chunk_noise(text: str) -> str:
     """Clean technical noise, page headers, debug tags, and record IDs from KB text."""
     if not text:
         return ""
-    import re
-    # Remove debug tags: [source=... | score=... | file=...]
     text = re.sub(r"\[source=[^\]]*\]", "", text)
-    # Remove brain emoji prefix if present
     text = re.sub(r"^🧠\s*", "", text)
-    # Remove page markers: --- Page 38 ---, Page 37
     text = re.sub(r"-{2,}\s*Page\s+\d+\s*-{2,}", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\bPage\s+\d+\b", "", text, flags=re.IGNORECASE)
-    # Remove AI search disclaimers
     text = re.sub(r"Reformatted for AI similarity search[^\n]*", "", text, flags=re.IGNORECASE)
-    # Remove technical metadata labels
     text = re.sub(r"•?\s*Source:\s*Tier\s*\d+:[^\n]*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"•?\s*Tier\s*\d+:[^\n]*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"•?\s*Location\s*/\s*Sanskrit Text:\s*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"•?\s*Timings\s*/\s*Transliteration:\s*", "", text, flags=re.IGNORECASE)
-    # Remove record IDs like TMG-011, TMG-012, ORD-123
     text = re.sub(r"\b[A-Z]{2,4}-\d{3,4}\s*·?\s*", "", text)
     lines = []
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("---"):
             continue
-        # Filter out lines that are purely Sanskrit transliteration fragments
         if any(w in line.lower() for w in ["sureshwari", "bhagavati gange", "om suryaya namah", "sahasransho"]):
             continue
         lines.append(line)
@@ -517,6 +529,7 @@ if hasattr(embedding_model, "get_sentence_embedding_dimension"):
     EMBEDDING_DIM = embedding_model.get_sentence_embedding_dimension()
 elif hasattr(embedding_model, "get_embedding_dimension"):
     EMBEDDING_DIM = embedding_model.get_embedding_dimension()
+logger.info("Loading cross-encoder reranker from %s", CROSS_ENCODER_MODEL)
 cross_encoder   = CrossEncoder(CROSS_ENCODER_MODEL)
 
 
@@ -559,6 +572,7 @@ except Exception as exc:
 
     def suggest_actions(query: str, source_file: str = "") -> list[dict]:
         return []
+
 
 def _get_language_instruction(query: str) -> tuple[str, str]:
     """Detect language and return (lang_name, strict_instruction)."""
@@ -672,7 +686,7 @@ Context to use for your answer:
 
 CRITICAL: You must respond ONLY in valid JSON format using this exact schema:
 {{
-  "answer": "उत्तर यहाँ लिखें ({lang_name})",
+  "answer": "Write answer here ({lang_name})",
   "next_actions": [
     {{"id": "action_id_from_registry", "title": "Button Title"}}
   ]
@@ -1054,8 +1068,26 @@ class FAQIndex:
         self._lock = threading.Lock()
 
     # ── build ─────────────────────────────────
-    def build(self, force: bool = False):
-        with self._lock:
+    def build(self, force: bool = False, *, block: bool = True, wait_seconds: float | None = None):
+        """Build the hybrid FAQ index.
+
+        ``block=False`` never waits on another in-progress build (request /
+        chat paths). Background startup uses ``block=True`` with a timeout so
+        a stuck holder cannot freeze the process forever.
+        """
+        if self.is_built and not force:
+            return
+        if block:
+            timeout = 300.0 if wait_seconds is None else float(wait_seconds)
+            acquired = self._lock.acquire(timeout=max(0.1, timeout))
+        else:
+            acquired = self._lock.acquire(blocking=False)
+        if not acquired:
+            logger.warning(
+                "FAQ index build already in progress — not blocking caller"
+            )
+            return
+        try:
             if self.is_built and not force:
                 return
             try:
@@ -1128,6 +1160,8 @@ class FAQIndex:
             self.embeddings = emb_matrix
             self.is_built = True
             logger.info(f"FAQ index built: {len(chunks)} vectors (dense + sparse)")
+        finally:
+            self._lock.release()
 
     # ── helpers ───────────────────────────────
     @staticmethod
@@ -1699,7 +1733,8 @@ async def handle_faq_query(payload: dict) -> dict:
     if not faq_index.is_built:
         logger.warning("FAQ index not built on query — attempting on-demand build")
         try:
-            faq_index.build()
+            # Never stall a chat waiting for background startup indexing.
+            faq_index.build(block=False)
         except Exception as exc:
             logger.error(f"On-demand FAQ index build failed: {exc}")
 
@@ -1818,6 +1853,7 @@ async def handle_faq_query(payload: dict) -> dict:
         search_query,
         tenant_id or "",
         k=5,
+        wa_id=wa_id,
     )
     if not retrieval_meta.get("evidence"):
         logger.info("No sufficiently relevant tenant evidence for query: %r", message)
@@ -1897,7 +1933,6 @@ async def handle_faq_query(payload: dict) -> dict:
             if direct_ans and direct_ans.strip():
                 answer = direct_ans
             elif context and context.strip():
-                # Direct Knowledge Base fallback from database when LLM is offline/unreachable
                 logger.info(f"LLM unavailable; returning retrieved backend knowledge context for: '{message}'")
                 chunks = [c.strip() for c in context.split("\n\n---\n\n") if c.strip() and not c.startswith("CATALOGUE PRODUCT DATA")]
                 raw_chunk = (chunks[0] if chunks else context)[:1500]
@@ -1953,17 +1988,6 @@ async def handle_faq_query(payload: dict) -> dict:
                 return res
         except Exception as e2:
             logger.error(f"Direct LLM fallback error: {e2}")
-
-        if context and context.strip():
-            chunks = [c.strip() for c in context.split("\n\n---\n\n") if c.strip() and not c.startswith("CATALOGUE PRODUCT DATA")]
-            fallback_ans = (chunks[0] if chunks else context)[:1500]
-            from routing.button_actions import get_contextual_buttons
-            ctx_btns = get_contextual_buttons(message, tenant_id=tenant_id, limit=3)
-            res = {"answer": _append_signature(fallback_ans, tenant_id)}
-            interactive = _build_interactive(ctx_btns)
-            if interactive:
-                res["interactive"] = interactive
-            return res
 
         return _unknown_result(tenant_id)
 
@@ -2155,6 +2179,7 @@ async def synthesize_intent_answer(
         profile_answer=raw_content,
         intent_name=intent_name,
         k=8,
+        wa_id=wa_id,
     )
     if not retrieval_meta.get("evidence"):
         return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
@@ -2186,7 +2211,6 @@ async def synthesize_intent_answer(
                     lang_instruction = reply_language_instruction(wa_id, resolved_tenant, message=user_query)
                 except Exception:
                     lang_instruction = ""
-
     if effective_lang and effective_lang != "en":
         lang_names = {"hi": "Hindi", "bn": "Bengali", "gu": "Gujarati", "mr": "Marathi"}
         lang_name = lang_names.get(effective_lang, effective_lang)

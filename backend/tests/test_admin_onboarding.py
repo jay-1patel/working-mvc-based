@@ -145,7 +145,7 @@ class AdminOnboardingTests(unittest.TestCase):
 
     def test_unscoped_admin_is_locked_until_first_login(self):
         headers = self._create_admin("fresh-admin", tenant_id=None)
-        me = self.client.get("/api/auth/me", headers=headers)
+        me = self.client.post("/api/auth/me", headers=headers)
         self.assertEqual(me.status_code, 200, me.text)
         self.assertEqual(me.json()["role"], "admin")
         self.assertIsNone(me.json().get("tenant_id"))
@@ -154,7 +154,7 @@ class AdminOnboardingTests(unittest.TestCase):
     def test_signup_tenant_without_published_profile_is_locked(self):
         """Signup assigns tenant_id; Set up chatbot still required until v1."""
         headers = self._create_admin("shell-admin", tenant_id="leeway")
-        me = self.client.get("/api/auth/me", headers=headers)
+        me = self.client.post("/api/auth/me", headers=headers)
         self.assertEqual(me.status_code, 200, me.text)
         self.assertEqual(me.json().get("tenant_id"), "leeway")
         # leeway has no published profile in this test → still locked
@@ -189,7 +189,7 @@ class AdminOnboardingTests(unittest.TestCase):
             },
             published_by="root",
         )
-        me = self.client.get("/api/auth/me", headers=self.leeway_admin)
+        me = self.client.post("/api/auth/me", headers=self.leeway_admin)
         self.assertEqual(me.status_code, 200, me.text)
         self.assertEqual(me.json()["role"], "admin")
         self.assertEqual(me.json().get("tenant_id"), "leeway")

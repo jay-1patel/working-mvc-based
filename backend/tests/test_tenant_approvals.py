@@ -122,7 +122,7 @@ class TenantApprovalTests(unittest.TestCase):
         )
 
     def _current_version(self, tenant_id):
-        res = self.client.get("/api/admin/tenants", headers=self.root)
+        res = self.client.post("/api/admin/tenants", headers=self.root)
         for row in res.json()["tenants"]:
             if row["id"] == tenant_id:
                 return row["current_version"]
@@ -343,8 +343,7 @@ class TenantApprovalTests(unittest.TestCase):
         # Super admins do not submit via the change-request queue.
         self.assertEqual(self._submit_create(self.root).status_code, 403)
         self.assertEqual(
-            self.client.get(
-                "/api/admin/tenant-change-requests", headers=admin
+            self.client.post("/api/admin/tenant-change-requests", headers=admin
             ).status_code,
             403,
         )

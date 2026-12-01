@@ -239,6 +239,19 @@ COMPANY_TYPE_CONFIGS: Dict[str, Dict] = {
         'keywords': ['car', 'vehicle', 'service', 'workshop', 'warranty', 'battery', 'brake', 'engine', 'dealer'],
     },
 
+    # Spiritual / pilgrimage
+    'spiritual': {
+        'name': 'Spiritual Guide',
+        'tone': 'warm, respectful, and clear',
+        'industry': 'spiritual travel, pilgrimage and temple guidance',
+        'domain_specific_queries': 'melas, yatras, pilgrimages, temples, darshan, arti, bathing, travel, stay, calendar, or emergency help',
+        'domain_specific_topics': 'Kumbh Mela, Gangasagar, Rath Yatra, Char Dham, Sapta Puri, Jyotirlingas, temple darshan, arti timings',
+        'support_trigger_topics': 'lost and found, medical emergency, crowd issues, booking disputes, refunds',
+        'complex_topics': 'multi-stop yatra planning, group pilgrimage logistics, special darshan, accessibility needs',
+        'listing_type': 'melas, yatras, pilgrimages, or temples',
+        'keywords': ['mela', 'yatra', 'pilgrimage', 'temple', 'darshan', 'arti', 'kumbh', 'spiritual'],
+    },
+
     # Generic / Default
     'generic': {
         'name': 'Generic',

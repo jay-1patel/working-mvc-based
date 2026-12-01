@@ -89,7 +89,7 @@ class AuditExtendedTests(unittest.TestCase):
         """Test audit history listing with sorting parameters."""
         self._insert_test_audit_events(5)
         
-        response = self.client.get("/api/admin/audit-history?sort_by=action&sort_order=asc")
+        response = self.client.post("/api/admin/audit-history?sort_by=action&sort_order=asc")
         self.assertEqual(response.status_code, 200)
         
         data = response.json()
@@ -105,7 +105,7 @@ class AuditExtendedTests(unittest.TestCase):
         """Test audit history with category filtering."""
         self._insert_test_audit_events(5)
         
-        response = self.client.get("/api/admin/audit-history?category=authentication")
+        response = self.client.post("/api/admin/audit-history?category=authentication")
         self.assertEqual(response.status_code, 200)
         
         data = response.json()
@@ -120,7 +120,7 @@ class AuditExtendedTests(unittest.TestCase):
         """Test audit statistics endpoint."""
         self._insert_test_audit_events(5)
         
-        response = self.client.get("/api/admin/audit-statistics")
+        response = self.client.post("/api/admin/audit-statistics")
         self.assertEqual(response.status_code, 200)
         
         data = response.json()
@@ -140,7 +140,7 @@ class AuditExtendedTests(unittest.TestCase):
         """Test audit export as CSV."""
         self._insert_test_audit_events(3)
         
-        response = self.client.get("/api/admin/audit-export?format=csv&limit=100")
+        response = self.client.post("/api/admin/audit-export?format=csv&limit=100")
         self.assertEqual(response.status_code, 200)
         
         # Check content type
@@ -163,7 +163,7 @@ class AuditExtendedTests(unittest.TestCase):
         """Test audit export as JSON."""
         self._insert_test_audit_events(3)
         
-        response = self.client.get("/api/admin/audit-export?format=json&limit=100")
+        response = self.client.post("/api/admin/audit-export?format=json&limit=100")
         self.assertEqual(response.status_code, 200)
         
         # Check content type
@@ -182,7 +182,7 @@ class AuditExtendedTests(unittest.TestCase):
         """Test export with specific columns."""
         self._insert_test_audit_events(3)
         
-        response = self.client.get("/api/admin/audit-export?format=csv&columns=id,action,outcome&limit=100")
+        response = self.client.post("/api/admin/audit-export?format=csv&columns=id,action,outcome&limit=100")
         self.assertEqual(response.status_code, 200)
         
         lines = response.text.strip().splitlines()
@@ -208,24 +208,24 @@ class AuditExtendedTests(unittest.TestCase):
 
     def test_get_nonexistent_event(self):
         """Test getting a non-existent event."""
-        response = self.client.get("/api/admin/audit-history/99999")
+        response = self.client.post("/api/admin/audit-history/99999")
         self.assertEqual(response.status_code, 404)
 
     def test_invalid_sort_column(self):
         """Test invalid sort column."""
-        response = self.client.get("/api/admin/audit-history?sort_by=invalid_column")
+        response = self.client.post("/api/admin/audit-history?sort_by=invalid_column")
         self.assertEqual(response.status_code, 422)
 
     def test_invalid_sort_order(self):
         """Test invalid sort order."""
-        response = self.client.get("/api/admin/audit-history?sort_order=invalid")
+        response = self.client.post("/api/admin/audit-history?sort_order=invalid")
         self.assertEqual(response.status_code, 422)
 
     def test_superadmin_access_required(self):
         """Test that superadmin access is required."""
         # This would require setting up authentication, which is complex
         # For now, we'll just verify the endpoint exists
-        response = self.client.get("/api/admin/audit-history")
+        response = self.client.post("/api/admin/audit-history")
         # The actual behavior depends on the auth implementation
         # We just verify it doesn't crash
         self.assertIn(response.status_code, [200, 401, 403, 404])
@@ -248,7 +248,7 @@ class AuditExtendedTests(unittest.TestCase):
 
     def test_invalid_date_range(self):
         """Test invalid date range (start_date after end_date)."""
-        response = self.client.get("/api/admin/audit-history?start_date=2024-12-31&end_date=2024-01-01")
+        response = self.client.post("/api/admin/audit-history?start_date=2024-12-31&end_date=2024-01-01")
         self.assertEqual(response.status_code, 422)
 
 

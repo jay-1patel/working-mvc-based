@@ -34,6 +34,115 @@ def _parse_history_ts(value):
         return None
 
 
+def _greeting_menu_response(wa_id: str, tenant_id: Optional[str] = None) -> str:
+    """Best-effort WhatsApp menu copy for greeting rows with an empty response."""
+    try:
+        from services.menu_service import get_greeting_menu
+    except ImportError:
+        try:
+            from backend.services.menu_service import get_greeting_menu
+        except ImportError:
+            return ""
+    try:
+        menu = get_greeting_menu(wa_id or "", tenant_id=tenant_id)
+    except Exception as exc:
+        logger.warning("greeting menu lookup failed for chat_history: %s", exc)
+        return ""
+    if not isinstance(menu, dict):
+        return ""
+    try:
+        from routing.message import _menu_as_stored_text
+        stored = _menu_as_stored_text(menu)
+        if stored:
+            return stored
+    except Exception:
+        pass
+    try:
+        from routing.whatsapp import menu_as_stored_text
+        stored = menu_as_stored_text(menu)
+        if stored:
+            return stored
+    except Exception:
+        pass
+    body = (menu.get("body") or menu.get("text") or "").strip()
+    header = (menu.get("header") or "").strip()
+    if header and body:
+        return f"*{header}*\n\n{body}"
+    return body or header
+
+
+_LANGUAGE_PLACEHOLDER_RE = re.compile(
+    r"^\[language\]\s*(language_set|language_change_prompt|language_required|required)\s*$",
+    re.IGNORECASE,
+)
+
+
+def expand_language_history_response(
+    wa_id: str,
+    response: Optional[str],
+    *,
+    tenant_id: Optional[str] = None,
+    route: Optional[str] = None,
+) -> str:
+    """Replace language action tags with the menu text WhatsApp actually showed.
+
+    Old rows were saved as ``[language] language_set`` / ``language_change_prompt``
+    even though the bot also sent the interactive menu. Expand those tags so
+    Past chats matches the phone.
+    """
+    raw = str(response or "").strip()
+    route_l = str(route or "").strip().lower()
+    match = _LANGUAGE_PLACEHOLDER_RE.match(raw)
+    if not match:
+        if route_l == "language" and raw.startswith("[language]"):
+            # Unknown language tag — still try content/picker menu.
+            pass
+        else:
+            return raw
+    action = (match.group(1).lower() if match else "")
+    try:
+        try:
+            from services.conversation_language import (
+                LANG_META,
+                _language_picker_stored_text,
+                _main_menu_stored_text,
+                effective_reply_lang,
+                ui,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                LANG_META,
+                _language_picker_stored_text,
+                _main_menu_stored_text,
+                effective_reply_lang,
+                ui,
+            )
+    except Exception:
+        logger.debug("language history expand import failed", exc_info=True)
+        return raw
+
+    try:
+        if action in ("language_change_prompt", "language_required", "required"):
+            # Always the EN/HI/BN picker for change / gate prompts.
+            filled = _language_picker_stored_text() or _main_menu_stored_text(wa_id, tenant_id)
+            return filled or raw
+
+        # language_set (or bare [language] …): confirmation + content menu.
+        lang = effective_reply_lang(wa_id, tenant_id)
+        name = (LANG_META.get(lang) or {}).get("name") or lang
+        confirm = ui("language_set", lang, name=name)
+        menu_text = _main_menu_stored_text(wa_id, tenant_id)
+        if menu_text:
+            return f"{confirm}\n\n{menu_text}".strip()
+        return confirm or raw
+    except Exception:
+        logger.debug(
+            "language history expand failed | wa=%s | tenant=%s",
+            wa_id, tenant_id, exc_info=True,
+        )
+        return raw
+
+
 def save_chat(wa_id, sender_name, message, response, route="faq", tenant_id=None):
     tid = tenant_id or _current_tenant.get() or _resolve_tenant()
     if use_mongodb():
@@ -42,6 +151,30 @@ def save_chat(wa_id, sender_name, message, response, route="faq", tenant_id=None
     else:
         created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     stored_message = f"[{route}] {message}"
+    # Never persist an empty greeting response — fill from the live menu the
+    # user was shown (hi / good morning / etc.).
+    if (
+        str(route or "").strip().lower() in ("greeting", "menu")
+        and not str(response or "").strip()
+    ):
+        filled = _greeting_menu_response(wa_id, tid)
+        if filled:
+            response = filled
+            logger.info(
+                "CHAT_HISTORY_GREETING_FILLED | wa=%s | tenant=%s | len=%s",
+                wa_id, tid, len(filled),
+            )
+    # Never persist language action tags — store the menu the customer saw.
+    if str(route or "").strip().lower() == "language":
+        expanded = expand_language_history_response(
+            wa_id, response, tenant_id=tid, route=route,
+        )
+        if expanded and expanded != str(response or "").strip():
+            response = expanded
+            logger.info(
+                "CHAT_HISTORY_LANGUAGE_FILLED | wa=%s | tenant=%s | len=%s",
+                wa_id, tid, len(expanded),
+            )
     if use_mongodb():
         from .mongo import Repository
         Repository("chat_history").insert({

@@ -280,5 +280,11 @@
     "name": "Audit history",
     "method": "GET",
     "path": "/api/admin/audit-history?limit=50"
+  },
+  {
+    "file": "48_language_menu.postman_collection.json",
+    "name": "Language menu",
+    "method": "POST",
+    "path": "/api/admin/tenants/{{tenant_id}}/language-menu/status"
   }
 ]

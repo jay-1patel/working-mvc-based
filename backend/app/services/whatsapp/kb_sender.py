@@ -736,10 +736,12 @@ async def send_list_menu(
 
         for row in section.get("rows", []):
             api_row = {
-                "id": row.get("id", ""),              # API expects 'id'
-                "title": row.get("title", ""),        # API expects 'title'
-                "description": row.get("description", "")  # API expects 'description'
+                "id": row.get("id", ""),
+                "title": row.get("title", ""),
             }
+            desc = str(row.get("description", "") or "").strip()
+            if desc:
+                api_row["description"] = desc
             api_section["rows"].append(api_row)
 
         api_sections.append(api_section)

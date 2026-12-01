@@ -10,8 +10,7 @@ from routes.auth import get_current_admin
 
 router = APIRouter(tags=["audit-logs"])
 
-
-@router.get("/api/audit-logs")
+@router.post('/api/audit-logs')
 def list_audit_logs(
     search: Optional[str] = Query(default=None, max_length=200),
     actor: Optional[str] = Query(default=None, max_length=100),
@@ -58,8 +57,7 @@ def list_audit_logs(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
-
-@router.get("/api/audit-logs/statistics")
+@router.post('/api/audit-logs/statistics')
 def get_audit_logs_statistics(
     days: Optional[int] = Query(default=7, ge=1, le=365),
     current_admin: dict = Depends(get_current_admin),
@@ -88,8 +86,7 @@ def get_audit_logs_statistics(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
-
-@router.get("/api/audit-logs/export")
+@router.post('/api/audit-logs/export')
 def export_audit_logs(
     format: str = Query(default="csv", max_length=4),
     search: Optional[str] = Query(default=None, max_length=200),
@@ -158,5 +155,4 @@ def export_audit_logs(
                 "Content-Type": "application/json"
             }
         )
-
 

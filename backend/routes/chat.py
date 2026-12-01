@@ -15,7 +15,6 @@ from routing.config import (
     SEND_MEDIA,
 )
 
-
 def _send2_login(tenant_id: str = None):
     try:
         from services.credential_vault import resolve_send2_username_password
@@ -32,10 +31,9 @@ class SendMessageRequest(BaseModel):
     sender_type: str = "agent"
     sender: str = "admin"
 
-
 # ── Chat history for a WhatsApp user ──────────────────────────────────────
 
-@router.get("/history/{wa_id}")
+@router.post('/history/{wa_id}')
 def get_chat_history_for_user(wa_id: str, current_admin: dict = Depends(get_current_admin)):
     # A tenant admin only sees this WhatsApp id's thread inside their own tenant.
     # The same phone can talk to several brands; wa_id alone is not a scope.
@@ -63,7 +61,6 @@ def get_chat_history_for_user(wa_id: str, current_admin: dict = Depends(get_curr
 
     return {"messages": messages}
 
-
 # ── Upload helpers ─────────────────────────────────────────────────────────
 
 def _upload_to_catbox(content: bytes, filename: str) -> str | None:
@@ -78,7 +75,6 @@ def _upload_to_catbox(content: bytes, filename: str) -> str | None:
         logger.error(f"Local document hosting failed: {e}")
     return None
 
-
 # The implementation lives in the services layer (services/image_upload.py)
 # so services no longer import from this route module. Re-exported here so
 # existing `from routes.chat import _upload_to_imghippo` callers keep working.
@@ -86,7 +82,6 @@ try:
     from services.image_upload import _upload_to_imghippo
 except ImportError:
     from backend.services.image_upload import _upload_to_imghippo
-
 
 def _guess_media_type(filename: str, content_type: str = "") -> str:
     """Determine WhatsApp media_type from filename/content-type."""
@@ -102,7 +97,6 @@ def _guess_media_type(filename: str, content_type: str = "") -> str:
         return "video"
     return "document"
 
-
 # ── Send via send2.digital ────────────────────────────────────────────────
 
 def _stamp_outbound_from(payload: dict, tenant_id: str = None) -> dict:
@@ -116,7 +110,6 @@ def _stamp_outbound_from(payload: dict, tenant_id: str = None) -> dict:
     except Exception:
         logger.debug("CHAT_OUTBOUND_FROM_SKIP | tenant=%s", tenant_id or "", exc_info=True)
     return payload
-
 
 def _send_text_via_send2(wa_id: str, text: str, tenant_id: str = None) -> dict:
     """Send text message via send2.digital."""
@@ -136,7 +129,6 @@ def _send_text_via_send2(wa_id: str, text: str, tenant_id: str = None) -> dict:
     except Exception as e:
         logger.error(f"send2 text error: {e}")
         return {"error": str(e)}
-
 
 def _send_media_via_send2(wa_id: str, media_type: str, media_url: str, caption: str = None, tenant_id: str = None) -> dict:
     """Send media message via send2.digital."""
@@ -158,7 +150,6 @@ def _send_media_via_send2(wa_id: str, media_type: str, media_url: str, caption: 
     except Exception as e:
         logger.error(f"send2 media error: {e}")
         return {"error": str(e)}
-
 
 # ── Send message from agent to user ───────────────────────────────────────
 
@@ -220,12 +211,13 @@ async def send_message(
             wa_id, media_type, media_url, caption=message or None, tenant_id=tenant_id
         )
 
-        # Save to chat_history
-        save_chat(wa_id, sender, message or f"[{media_type}] {filename}", response=None, route="agent")
+        # Save to chat_history — response is the exact WhatsApp outbound text
+        outbound = message or f"[{media_type}] {filename}"
+        save_chat(wa_id, sender, outbound, response=outbound, route="agent")
     else:
         # Text-only message
         result = _send_text_via_send2(wa_id, message, tenant_id=tenant_id)
-        save_chat(wa_id, sender, message, response=None, route="agent")
+        save_chat(wa_id, sender, message, response=message, route="agent")
 
     # A human agent has just responded: keep the handoff alive by resetting the
     # auto-revert timer. If this conversation is not in human_handover mode the
@@ -233,7 +225,6 @@ async def send_message(
     _touch_handover_activity(wa_id)
 
     return {"status": "ok", "wa_id": wa_id, "result": result}
-
 
 def _touch_handover_activity(wa_id: str) -> None:
     """Refresh user_states.updated_at so the 1h auto-revert timeout is measured

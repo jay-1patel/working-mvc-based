@@ -39,10 +39,8 @@ VERTICAL_INFO = [
     {"slug": "generic", "title": "General Business & Enterprise Services", "icon": "📦"},
 ]
 
-
 class OnboardingKitsListRequest(BaseModel):
     pass
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 1. Template Kits Listing & Download Endpoints
@@ -70,41 +68,10 @@ def list_onboarding_kits(body: Optional[OnboardingKitsListRequest] = None):
         })
     return {"templates": kits}
 
-
-@router.get("/onboarding-kits/{vertical}/{fmt}")
-def download_onboarding_kit(vertical: str, fmt: str):
-    """Download a specific vertical onboarding kit in docx or pdf format."""
-    fmt = fmt.lower().strip(".")
-    if fmt not in ("docx", "pdf"):
-        raise HTTPException(status_code=400, detail="Supported formats are 'docx' or 'pdf'")
-
-    valid_slugs = {v["slug"] for v in VERTICAL_INFO}
-    if vertical not in valid_slugs:
-        raise HTTPException(status_code=404, detail=f"Vertical '{vertical}' not found")
-
-    filename = f"{vertical}_onboarding_kit.{fmt}"
-    file_path = TEMPLATES_DIR / filename
-
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail=f"Template file '{filename}' not found on server")
-
-    media_type = (
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        if fmt == "docx"
-        else "application/pdf"
-    )
-    return FileResponse(
-        path=str(file_path),
-        filename=filename,
-        media_type=media_type,
-    )
-
-
 @router.post("/onboarding-kits/{vertical}/{fmt}")
 def download_onboarding_kit_post(vertical: str, fmt: str):
     """Prefer POST over GET for panel clients."""
     return download_onboarding_kit(vertical=vertical, fmt=fmt)
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 2. Document Staging Endpoints (Parse & Preview before Publish)
@@ -163,7 +130,6 @@ async def _parse_stage_upload_payload(
 
     return files_payload, body_tenant, lane
 
-
 @router.post("/onboarding/stage")
 async def stage_onboarding_document_global(
     request: Request,
@@ -193,7 +159,6 @@ async def stage_onboarding_document_global(
     except Exception as exc:
         logger.error("Global onboarding document staging failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Document parsing failed: {exc}")
-
 
 @router.post("/tenants/{tenant_id}/onboarding/stage")
 async def stage_onboarding_document_tenant(
@@ -233,7 +198,6 @@ async def stage_onboarding_document_tenant(
     except Exception as exc:
         logger.error("Tenant onboarding document staging failed for %s: %s", tid, exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Document parsing failed: {exc}")
-
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 3. Confirmation & Publishing Endpoint
@@ -299,6 +263,4 @@ async def publish_onboarding_bifurcation(
     except Exception as exc:
         logger.error("Publishing bifurcated draft failed for %s: %s", tid, exc, exc_info=True)
         raise HTTPException(status_code=500, detail=f"Publishing failed: {exc}")
-
-
 

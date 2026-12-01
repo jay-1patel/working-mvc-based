@@ -1,0 +1,94 @@
+[
+  {
+    "_id": {
+      "$oid": "6b07c75593ac031c71121c0d"
+    },
+    "tenant_id": null,
+    "wa_id": "918888777666",
+    "human_handover": 0,
+    "updated_at": "26-11-2026 11:14",
+    "state": "MAIN_MENU",
+    "context_json": {},
+    "lang": "en",
+    "version": 0,
+    "collected": "{}",
+    "status": "bot",
+    "handover_resolved_at": "26-11-2026 11:14"
+  },
+  {
+    "_id": {
+      "$oid": "6b07c81393ac031c71121c2e"
+    },
+    "tenant_id": null,
+    "wa_id": "919876543210",
+    "human_handover": 1,
+    "updated_at": "26-11-2026 11:18",
+    "state": "MAIN_MENU",
+    "context_json": {},
+    "lang": "en",
+    "version": 0,
+    "collected": "{}",
+    "status": "bot"
+  },
+  {
+    "_id": {
+      "$oid": "6b07f8112e105529681b56ef"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "919512777899",
+    "state": "MAIN_MENU",
+    "context_json": {
+      "spiritual_active_event": "gangasagar"
+    },
+    "collected": {},
+    "status": "bot",
+    "version": 239,
+    "lang": "en",
+    "updated_at": "28-11-2026 12:46",
+    "human_handover": 0,
+    "active_flow": null,
+    "current_step": null
+  },
+  {
+    "_id": {
+      "$oid": "6b0804352e105529681b5823"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "918690983030",
+    "state": "B2C_MAIN_MENU",
+    "context_json": {
+      "spiritual_pending": {
+        "kind": "await_location",
+        "event_slug": "gangasagar",
+        "place_slug": "event",
+        "category": "ambulance"
+      },
+      "spiritual_active_event": "gangasagar"
+    },
+    "collected": {},
+    "status": "bot",
+    "version": 13,
+    "lang": "en",
+    "updated_at": "26-11-2026 15:39",
+    "human_handover": 0,
+    "active_flow": null,
+    "current_step": null
+  },
+  {
+    "_id": {
+      "$oid": "6b0a430cb2e2bfbac1f373a5"
+    },
+    "tenant_id": "c",
+    "wa_id": "919999999999",
+    "state": "B2C_MAIN_MENU",
+    "context_json": {},
+    "collected": {},
+    "status": "bot",
+    "version": 20,
+    "lang": "en",
+    "updated_at": "28-11-2026 09:11",
+    "human_handover": 0,
+    "active_flow": null,
+    "current_step": null
+  }
+]

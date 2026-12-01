@@ -80,6 +80,26 @@ class DashboardOverviewTests(unittest.TestCase):
         self.assertEqual(result["response_time"], [{"date": "2026-11-17"}])
         self.assertEqual(result["frequent_questions"], [{"query": "Hello", "count": 2}])
         self.assertEqual(result["total_unique_questions"], 1)
+        # Nested dashboard cards are always present (empty defaults when section fails)
+        for key in (
+            "identity",
+            "tenants",
+            "tenant_detail",
+            "inbox",
+            "chat_history",
+            "crawl",
+            "customers",
+            "errors",
+            "send2_credentials",
+            "my_requests",
+        ):
+            self.assertIn(key, result)
+        self.assertEqual(result["tenant_id"], "c")
+        self.assertIn("queue", result["inbox"])
+        self.assertIn("count", result["inbox"])
+        self.assertIn("customers", result["customers"])
+        self.assertIn("history", result["chat_history"])
+        self.assertIn("configured", result["send2_credentials"])
 
 
 if __name__ == "__main__":

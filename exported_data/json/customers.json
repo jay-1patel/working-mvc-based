@@ -1,0 +1,4030 @@
+[
+  {
+    "_id": {
+      "$oid": "6afa93c3baab16bed28e45de"
+    },
+    "id": 4,
+    "tenant_id": "c",
+    "wa_id": "919512777899",
+    "name": "Riya Shah",
+    "phone": "919512777899",
+    "email": "riya@example.com",
+    "city": "Ahmedabad",
+    "state": "",
+    "company": "MetroDrive lead",
+    "language": "en",
+    "message_count": 224,
+    "first_seen": {
+      "$date": "2026-11-15T09:00:33.142Z"
+    },
+    "last_seen": "28-11-2026 09:34"
+  },
+  {
+    "_id": {
+      "$oid": "6afa93c3baab16bed28e45df"
+    },
+    "id": 5,
+    "tenant_id": "c",
+    "wa_id": "919876543210",
+    "name": "Amit Patel",
+    "phone": "919876543210",
+    "email": "amit@example.com",
+    "city": "Ahmedabad",
+    "state": "",
+    "company": "MetroDrive lead",
+    "language": "en",
+    "message_count": 5,
+    "first_seen": {
+      "$date": "2026-11-15T11:28:40.752Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T04:19:47Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa93c3baab16bed28e45e0"
+    },
+    "id": 8,
+    "tenant_id": "c",
+    "wa_id": "918888777666",
+    "name": "Neha Joshi",
+    "phone": "918888777666",
+    "email": "neha@example.com",
+    "city": "Ahmedabad",
+    "state": "Gujarat",
+    "company": "MetroDrive lead",
+    "language": "en",
+    "message_count": 5,
+    "first_seen": {
+      "$date": "2026-11-16T02:19:47Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T04:19:47Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa93c3baab16bed28e45e1"
+    },
+    "id": 9,
+    "tenant_id": "c",
+    "wa_id": "917700998877",
+    "name": "Kabir Mehta",
+    "phone": "917700998877",
+    "email": "kabir@example.com",
+    "city": "Ahmedabad",
+    "state": "Gujarat",
+    "company": "MetroDrive lead",
+    "language": "en",
+    "message_count": 5,
+    "first_seen": {
+      "$date": "2026-11-16T02:19:47Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T04:19:47Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa93c3baab16bed28e45e2"
+    },
+    "id": 10,
+    "tenant_id": "c",
+    "wa_id": "919900112233",
+    "name": "Sana Khan",
+    "phone": "919900112233",
+    "email": "sana@example.com",
+    "city": "Vadodara",
+    "state": "Gujarat",
+    "company": "Walk-in lead",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": {
+      "$date": "2026-11-16T00:59:47Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T04:01:47Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6afa9465989e653631b7078d"
+    },
+    "tenant_id": "c",
+    "wa_id": "918888888888",
+    "name": "",
+    "phone": "918888888888",
+    "language": "en",
+    "message_count": 4,
+    "first_seen": {
+      "$date": "2026-11-16T05:28:05.634Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T05:32:35.878Z"
+    },
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 11
+  },
+  {
+    "_id": {
+      "$oid": "6afa9487989e653631b707cb"
+    },
+    "tenant_id": "c",
+    "wa_id": "919999999993",
+    "name": "",
+    "phone": "919999999993",
+    "language": "",
+    "message_count": 12,
+    "first_seen": {
+      "$date": "2026-11-16T05:28:39.508Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T05:33:02.868Z"
+    },
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 12
+  },
+  {
+    "_id": {
+      "$oid": "6afa9487989e653631b707ce"
+    },
+    "tenant_id": "c",
+    "wa_id": "919999999994",
+    "name": "",
+    "phone": "919999999994",
+    "language": "en",
+    "message_count": 12,
+    "first_seen": {
+      "$date": "2026-11-16T05:28:39.620Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T05:33:02.962Z"
+    },
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 13
+  },
+  {
+    "_id": {
+      "$oid": "6afa9488989e653631b707d1"
+    },
+    "tenant_id": "c",
+    "wa_id": "919999999995",
+    "name": "",
+    "phone": "919999999995",
+    "language": "en",
+    "message_count": 4,
+    "first_seen": {
+      "$date": "2026-11-16T05:28:40.541Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T05:33:03.245Z"
+    },
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 14
+  },
+  {
+    "_id": {
+      "$oid": "6afa9489989e653631b707dc"
+    },
+    "tenant_id": "tenant-a",
+    "wa_id": "919512777899",
+    "name": "",
+    "phone": "919512777899",
+    "language": "en",
+    "message_count": 4,
+    "first_seen": {
+      "$date": "2026-11-16T05:28:41.779Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-16T05:33:04.161Z"
+    },
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 15
+  },
+  {
+    "_id": {
+      "$oid": "6afae82b8ab4e84f39ed9925"
+    },
+    "tenant_id": "c",
+    "wa_id": "918690983030",
+    "name": "leeway",
+    "phone": "918690983030",
+    "language": "en",
+    "message_count": 42,
+    "first_seen": {
+      "$date": "2026-11-16T11:25:31.245Z"
+    },
+    "last_seen": "26-11-2026 15:37",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 16
+  },
+  {
+    "_id": {
+      "$oid": "6b014b2bc515ca75c3732e4b"
+    },
+    "tenant_id": "c",
+    "wa_id": "917572937937",
+    "name": "Leeway Softech",
+    "phone": "917572937937",
+    "language": "en",
+    "message_count": 4,
+    "first_seen": {
+      "$date": "2026-11-21T07:41:31.533Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-23T05:08:24.252Z"
+    },
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 17
+  },
+  {
+    "_id": {
+      "$oid": "6b018057180ffd9755ae441b"
+    },
+    "tenant_id": "c",
+    "wa_id": "918690783030",
+    "name": "Leeway Softech",
+    "phone": "918690783030",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": {
+      "$date": "2026-11-21T11:28:23.493Z"
+    },
+    "last_seen": {
+      "$date": "2026-11-21T11:28:23.493Z"
+    },
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 18
+  },
+  {
+    "_id": {
+      "$oid": "6b056381292d153c537e45b7"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-probe-001",
+    "name": "",
+    "phone": "baseline-probe-001",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:44",
+    "last_seen": "24-11-2026 15:44",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 19
+  },
+  {
+    "_id": {
+      "$oid": "6b0563bd292d153c537e45b9"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-probe-cc",
+    "name": "",
+    "phone": "baseline-probe-cc",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:45",
+    "last_seen": "24-11-2026 15:45",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 20
+  },
+  {
+    "_id": {
+      "$oid": "6b056463292d153c537e45c1"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-c-c-001-062e4c2c",
+    "name": "",
+    "phone": "baseline-c-c-001-062e4c2c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:48",
+    "last_seen": "24-11-2026 15:48",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 21
+  },
+  {
+    "_id": {
+      "$oid": "6b056467292d153c537e45c4"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-c-c-002-b8f496b8",
+    "name": "",
+    "phone": "baseline-c-c-002-b8f496b8",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:48",
+    "last_seen": "24-11-2026 15:48",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 22
+  },
+  {
+    "_id": {
+      "$oid": "6b05646c292d153c537e45c7"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-c-c-003-b7c4bd80",
+    "name": "",
+    "phone": "baseline-c-c-003-b7c4bd80",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:48",
+    "last_seen": "24-11-2026 15:48",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 23
+  },
+  {
+    "_id": {
+      "$oid": "6b056494292d153c537e45ce"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-001-d3020ad7",
+    "name": "",
+    "phone": "baseline-auto1-auto1-001-d3020ad7",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:48",
+    "last_seen": "24-11-2026 15:48",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 24
+  },
+  {
+    "_id": {
+      "$oid": "6b056496292d153c537e45d1"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-002-564702e1",
+    "name": "",
+    "phone": "baseline-auto1-auto1-002-564702e1",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:49",
+    "last_seen": "24-11-2026 15:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 25
+  },
+  {
+    "_id": {
+      "$oid": "6b05649f292d153c537e45d7"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-003-496d8647",
+    "name": "",
+    "phone": "baseline-auto1-auto1-003-496d8647",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:49",
+    "last_seen": "24-11-2026 15:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 26
+  },
+  {
+    "_id": {
+      "$oid": "6b0564a4292d153c537e45da"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-004-71faf30a",
+    "name": "",
+    "phone": "baseline-auto1-auto1-004-71faf30a",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:49",
+    "last_seen": "24-11-2026 15:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 27
+  },
+  {
+    "_id": {
+      "$oid": "6b0564a9292d153c537e45dd"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-005-40721083",
+    "name": "",
+    "phone": "baseline-auto1-auto1-005-40721083",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:49",
+    "last_seen": "24-11-2026 15:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 28
+  },
+  {
+    "_id": {
+      "$oid": "6b0564b4292d153c537e45e2"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-006-7f50c3c9",
+    "name": "",
+    "phone": "baseline-auto1-auto1-006-7f50c3c9",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:49",
+    "last_seen": "24-11-2026 15:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 29
+  },
+  {
+    "_id": {
+      "$oid": "6b0564ba292d153c537e45e5"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-007-0529f4af",
+    "name": "",
+    "phone": "baseline-auto1-auto1-007-0529f4af",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 15:49",
+    "last_seen": "24-11-2026 15:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 30
+  },
+  {
+    "_id": {
+      "$oid": "6b0564c3292d153c537e45ea"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-008-4691d59a",
+    "name": "",
+    "phone": "baseline-auto1-auto1-008-4691d59a",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:49",
+    "last_seen": "24-11-2026 15:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 31
+  },
+  {
+    "_id": {
+      "$oid": "6b056503292d153c537e45ee"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-009-9f5573f7",
+    "name": "",
+    "phone": "baseline-auto1-auto1-009-9f5573f7",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:50",
+    "last_seen": "24-11-2026 15:50",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 32
+  },
+  {
+    "_id": {
+      "$oid": "6b05651d292d153c537e45f3"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-010-443272bb",
+    "name": "",
+    "phone": "baseline-auto1-auto1-010-443272bb",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:51",
+    "last_seen": "24-11-2026 15:51",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 33
+  },
+  {
+    "_id": {
+      "$oid": "6b05652b292d153c537e45f9"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-011-c448e52f",
+    "name": "",
+    "phone": "baseline-auto1-auto1-011-c448e52f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:51",
+    "last_seen": "24-11-2026 15:51",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 34
+  },
+  {
+    "_id": {
+      "$oid": "6b056551292d153c537e4600"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-012-576879e6",
+    "name": "",
+    "phone": "baseline-auto1-auto1-012-576879e6",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:52",
+    "last_seen": "24-11-2026 15:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 35
+  },
+  {
+    "_id": {
+      "$oid": "6b056570292d153c537e460b"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-013-d0abf8f7",
+    "name": "",
+    "phone": "baseline-auto1-auto1-013-d0abf8f7",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:52",
+    "last_seen": "24-11-2026 15:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 36
+  },
+  {
+    "_id": {
+      "$oid": "6b05657c292d153c537e4610"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-014-50fb98c0",
+    "name": "",
+    "phone": "baseline-auto1-auto1-014-50fb98c0",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:52",
+    "last_seen": "24-11-2026 15:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 37
+  },
+  {
+    "_id": {
+      "$oid": "6b0565a0292d153c537e4616"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-015-30fac2e1",
+    "name": "",
+    "phone": "baseline-auto1-auto1-015-30fac2e1",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:53",
+    "last_seen": "24-11-2026 15:53",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 38
+  },
+  {
+    "_id": {
+      "$oid": "6b0565bb292d153c537e461a"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-016-b547c5a8",
+    "name": "",
+    "phone": "baseline-auto1-auto1-016-b547c5a8",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:53",
+    "last_seen": "24-11-2026 15:53",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 39
+  },
+  {
+    "_id": {
+      "$oid": "6b0565be292d153c537e461d"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-017-7bf76851",
+    "name": "",
+    "phone": "baseline-auto1-auto1-017-7bf76851",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:53",
+    "last_seen": "24-11-2026 15:53",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 40
+  },
+  {
+    "_id": {
+      "$oid": "6b0565c1292d153c537e4620"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-018-dfe8982d",
+    "name": "",
+    "phone": "baseline-auto1-auto1-018-dfe8982d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:54",
+    "last_seen": "24-11-2026 15:54",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 41
+  },
+  {
+    "_id": {
+      "$oid": "6b0565df292d153c537e4624"
+    },
+    "tenant_id": "c",
+    "wa_id": "baseline-auto1-auto1-019-76236c0e",
+    "name": "",
+    "phone": "baseline-auto1-auto1-019-76236c0e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:54",
+    "last_seen": "24-11-2026 15:54",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 42
+  },
+  {
+    "_id": {
+      "$oid": "6b056420e688e4828d9fb1a5"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "919512777899",
+    "name": "Leeway Softech",
+    "phone": "919512777899",
+    "language": "en",
+    "message_count": 265,
+    "first_seen": {
+      "$date": "2026-11-24T10:17:04.894Z"
+    },
+    "last_seen": "28-11-2026 12:46",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 43
+  },
+  {
+    "_id": {
+      "$oid": "6b056609292d153c537e4627"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-020-e50dd176",
+    "name": "",
+    "phone": "baseline-auto1-auto1-020-e50dd176",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:55",
+    "last_seen": "24-11-2026 15:55",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 44
+  },
+  {
+    "_id": {
+      "$oid": "6b05660d292d153c537e462a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-021-a9fe7202",
+    "name": "",
+    "phone": "baseline-auto1-auto1-021-a9fe7202",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:55",
+    "last_seen": "24-11-2026 15:55",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 45
+  },
+  {
+    "_id": {
+      "$oid": "6b056634292d153c537e4630"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-022-db2985c9",
+    "name": "",
+    "phone": "baseline-auto1-auto1-022-db2985c9",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:55",
+    "last_seen": "24-11-2026 15:55",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 46
+  },
+  {
+    "_id": {
+      "$oid": "6b056655292d153c537e4636"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-023-d1ccc214",
+    "name": "",
+    "phone": "baseline-auto1-auto1-023-d1ccc214",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:56",
+    "last_seen": "24-11-2026 15:56",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 47
+  },
+  {
+    "_id": {
+      "$oid": "6b05668c292d153c537e463a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-024-f5408f5a",
+    "name": "",
+    "phone": "baseline-auto1-auto1-024-f5408f5a",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:57",
+    "last_seen": "24-11-2026 15:57",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 48
+  },
+  {
+    "_id": {
+      "$oid": "6b0566be292d153c537e463e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-025-4bac2297",
+    "name": "",
+    "phone": "baseline-auto1-auto1-025-4bac2297",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:58",
+    "last_seen": "24-11-2026 15:58",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 49
+  },
+  {
+    "_id": {
+      "$oid": "6b0566e2292d153c537e4644"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-026-0d901f82",
+    "name": "",
+    "phone": "baseline-auto1-auto1-026-0d901f82",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 15:58",
+    "last_seen": "24-11-2026 15:58",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 50
+  },
+  {
+    "_id": {
+      "$oid": "6b05691c292d153c537e464d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-027-0ac4d83c",
+    "name": "",
+    "phone": "baseline-auto1-auto1-027-0ac4d83c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:08",
+    "last_seen": "24-11-2026 16:08",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 51
+  },
+  {
+    "_id": {
+      "$oid": "6b056940292d153c537e465f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-028-68d546e1",
+    "name": "",
+    "phone": "baseline-auto1-auto1-028-68d546e1",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:08",
+    "last_seen": "24-11-2026 16:08",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 52
+  },
+  {
+    "_id": {
+      "$oid": "6b056944292d153c537e4662"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-029-d28af57d",
+    "name": "",
+    "phone": "baseline-auto1-auto1-029-d28af57d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 53
+  },
+  {
+    "_id": {
+      "$oid": "6b056946292d153c537e4665"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-030-cc596808",
+    "name": "",
+    "phone": "baseline-auto1-auto1-030-cc596808",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 54
+  },
+  {
+    "_id": {
+      "$oid": "6b056949292d153c537e4668"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-001-ea7845d7",
+    "name": "",
+    "phone": "baseline-auto2-auto2-001-ea7845d7",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 55
+  },
+  {
+    "_id": {
+      "$oid": "6b05694b292d153c537e466b"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-002-885e3b64",
+    "name": "",
+    "phone": "baseline-auto2-auto2-002-885e3b64",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 56
+  },
+  {
+    "_id": {
+      "$oid": "6b05695d292d153c537e4671"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-003-a1071afc",
+    "name": "",
+    "phone": "baseline-auto2-auto2-003-a1071afc",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 57
+  },
+  {
+    "_id": {
+      "$oid": "6b056961292d153c537e4676"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-004-248e9c48",
+    "name": "",
+    "phone": "baseline-auto2-auto2-004-248e9c48",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 58
+  },
+  {
+    "_id": {
+      "$oid": "6b056967292d153c537e4679"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-005-bea7ab7e",
+    "name": "",
+    "phone": "baseline-auto2-auto2-005-bea7ab7e",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 59
+  },
+  {
+    "_id": {
+      "$oid": "6b05697a292d153c537e467f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-006-3a33516b",
+    "name": "",
+    "phone": "baseline-auto2-auto2-006-3a33516b",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:09",
+    "last_seen": "24-11-2026 16:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 60
+  },
+  {
+    "_id": {
+      "$oid": "6b056980292d153c537e4682"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-007-c3f9a2e8",
+    "name": "",
+    "phone": "baseline-auto2-auto2-007-c3f9a2e8",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:10",
+    "last_seen": "24-11-2026 16:10",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 61
+  },
+  {
+    "_id": {
+      "$oid": "6b056992292d153c537e4688"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-008-8f046393",
+    "name": "",
+    "phone": "baseline-auto2-auto2-008-8f046393",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:10",
+    "last_seen": "24-11-2026 16:10",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 62
+  },
+  {
+    "_id": {
+      "$oid": "6b0569bc292d153c537e468e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-009-aad5dfce",
+    "name": "",
+    "phone": "baseline-auto2-auto2-009-aad5dfce",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:10",
+    "last_seen": "24-11-2026 16:10",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 63
+  },
+  {
+    "_id": {
+      "$oid": "6b0569e2292d153c537e4694"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-010-a4931617",
+    "name": "",
+    "phone": "baseline-auto2-auto2-010-a4931617",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:11",
+    "last_seen": "24-11-2026 16:11",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 64
+  },
+  {
+    "_id": {
+      "$oid": "6b056a04292d153c537e469a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-011-b59f1f06",
+    "name": "",
+    "phone": "baseline-auto2-auto2-011-b59f1f06",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:12",
+    "last_seen": "24-11-2026 16:12",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 65
+  },
+  {
+    "_id": {
+      "$oid": "6b056ae0d1ebd65453ca5869"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-001-5750b120",
+    "name": "",
+    "phone": "baseline-auto1-auto1-001-5750b120",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:15",
+    "last_seen": "24-11-2026 16:15",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 66
+  },
+  {
+    "_id": {
+      "$oid": "6b056ae2d1ebd65453ca586c"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-002-708eb226",
+    "name": "",
+    "phone": "baseline-auto1-auto1-002-708eb226",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:15",
+    "last_seen": "24-11-2026 16:15",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 67
+  },
+  {
+    "_id": {
+      "$oid": "6b056ae7d1ebd65453ca586f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-003-661802a1",
+    "name": "",
+    "phone": "baseline-auto1-auto1-003-661802a1",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:15",
+    "last_seen": "24-11-2026 16:16",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 68
+  },
+  {
+    "_id": {
+      "$oid": "6b056aebd1ebd65453ca5874"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-004-f1e52a6c",
+    "name": "",
+    "phone": "baseline-auto1-auto1-004-f1e52a6c",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:16",
+    "last_seen": "24-11-2026 16:16",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 69
+  },
+  {
+    "_id": {
+      "$oid": "6b056af0d1ebd65453ca5877"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-005-0a7e4309",
+    "name": "",
+    "phone": "baseline-auto1-auto1-005-0a7e4309",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:16",
+    "last_seen": "24-11-2026 16:16",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 70
+  },
+  {
+    "_id": {
+      "$oid": "6b056b12d1ebd65453ca587e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-006-2be08b1c",
+    "name": "",
+    "phone": "baseline-auto1-auto1-006-2be08b1c",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:16",
+    "last_seen": "24-11-2026 16:16",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 71
+  },
+  {
+    "_id": {
+      "$oid": "6b056b17d1ebd65453ca5881"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-007-984e62f6",
+    "name": "",
+    "phone": "baseline-auto1-auto1-007-984e62f6",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:16",
+    "last_seen": "24-11-2026 16:16",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 72
+  },
+  {
+    "_id": {
+      "$oid": "6b056b29d1ebd65453ca5887"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-008-075f9e60",
+    "name": "",
+    "phone": "baseline-auto1-auto1-008-075f9e60",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:17",
+    "last_seen": "24-11-2026 16:17",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 73
+  },
+  {
+    "_id": {
+      "$oid": "6b056b6cd1ebd65453ca588d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-009-49c7c564",
+    "name": "",
+    "phone": "baseline-auto1-auto1-009-49c7c564",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:18",
+    "last_seen": "24-11-2026 16:18",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 74
+  },
+  {
+    "_id": {
+      "$oid": "6b056b90d1ebd65453ca5893"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-010-4560f0a9",
+    "name": "",
+    "phone": "baseline-auto1-auto1-010-4560f0a9",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:18",
+    "last_seen": "24-11-2026 16:18",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 75
+  },
+  {
+    "_id": {
+      "$oid": "6b056bb3d1ebd65453ca5899"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-011-74265b33",
+    "name": "",
+    "phone": "baseline-auto1-auto1-011-74265b33",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:19",
+    "last_seen": "24-11-2026 16:19",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 76
+  },
+  {
+    "_id": {
+      "$oid": "6b056bd6d1ebd65453ca589f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-012-62861ba6",
+    "name": "",
+    "phone": "baseline-auto1-auto1-012-62861ba6",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:19",
+    "last_seen": "24-11-2026 16:19",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 77
+  },
+  {
+    "_id": {
+      "$oid": "6b056c0ad1ebd65453ca58a3"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-013-071d6e6a",
+    "name": "",
+    "phone": "baseline-auto1-auto1-013-071d6e6a",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:20",
+    "last_seen": "24-11-2026 16:20",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 78
+  },
+  {
+    "_id": {
+      "$oid": "6b056c2dd1ebd65453ca58a9"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-014-4e0ed980",
+    "name": "",
+    "phone": "baseline-auto1-auto1-014-4e0ed980",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:21",
+    "last_seen": "24-11-2026 16:21",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 79
+  },
+  {
+    "_id": {
+      "$oid": "6b056c53d1ebd65453ca58b5"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-015-2f3828a3",
+    "name": "",
+    "phone": "baseline-auto1-auto1-015-2f3828a3",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:22",
+    "last_seen": "24-11-2026 16:22",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 80
+  },
+  {
+    "_id": {
+      "$oid": "6b056c76d1ebd65453ca58bf"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-016-ccf9949e",
+    "name": "",
+    "phone": "baseline-auto1-auto1-016-ccf9949e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:22",
+    "last_seen": "24-11-2026 16:22",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 81
+  },
+  {
+    "_id": {
+      "$oid": "6b056c79d1ebd65453ca58c4"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-017-e4bc5805",
+    "name": "",
+    "phone": "baseline-auto1-auto1-017-e4bc5805",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:22",
+    "last_seen": "24-11-2026 16:22",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 82
+  },
+  {
+    "_id": {
+      "$oid": "6b056c7cd1ebd65453ca58c7"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-018-8d49ca83",
+    "name": "",
+    "phone": "baseline-auto1-auto1-018-8d49ca83",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:22",
+    "last_seen": "24-11-2026 16:22",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 83
+  },
+  {
+    "_id": {
+      "$oid": "6b056c8ed1ebd65453ca58cd"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-019-5118b05f",
+    "name": "",
+    "phone": "baseline-auto1-auto1-019-5118b05f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:23",
+    "last_seen": "24-11-2026 16:23",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 84
+  },
+  {
+    "_id": {
+      "$oid": "6b056c90d1ebd65453ca58d0"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-020-ff64552d",
+    "name": "",
+    "phone": "baseline-auto1-auto1-020-ff64552d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:23",
+    "last_seen": "24-11-2026 16:23",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 85
+  },
+  {
+    "_id": {
+      "$oid": "6b056c94d1ebd65453ca58d3"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-021-9edff5b4",
+    "name": "",
+    "phone": "baseline-auto1-auto1-021-9edff5b4",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:23",
+    "last_seen": "24-11-2026 16:23",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 86
+  },
+  {
+    "_id": {
+      "$oid": "6b056cb7d1ebd65453ca58d9"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-022-ad28405b",
+    "name": "",
+    "phone": "baseline-auto1-auto1-022-ad28405b",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:23",
+    "last_seen": "24-11-2026 16:23",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 87
+  },
+  {
+    "_id": {
+      "$oid": "6b056cd4d1ebd65453ca58df"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-023-57675246",
+    "name": "",
+    "phone": "baseline-auto1-auto1-023-57675246",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:24",
+    "last_seen": "24-11-2026 16:24",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 88
+  },
+  {
+    "_id": {
+      "$oid": "6b056d14d1ebd65453ca58e9"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-024-8b5be83f",
+    "name": "",
+    "phone": "baseline-auto1-auto1-024-8b5be83f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:25",
+    "last_seen": "24-11-2026 16:25",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 89
+  },
+  {
+    "_id": {
+      "$oid": "6b056d48d1ebd65453ca58ee"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-025-ba0e300c",
+    "name": "",
+    "phone": "baseline-auto1-auto1-025-ba0e300c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:26",
+    "last_seen": "24-11-2026 16:26",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 90
+  },
+  {
+    "_id": {
+      "$oid": "6b056d6ad1ebd65453ca58f4"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-026-8fdaab23",
+    "name": "",
+    "phone": "baseline-auto1-auto1-026-8fdaab23",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:26",
+    "last_seen": "24-11-2026 16:26",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 91
+  },
+  {
+    "_id": {
+      "$oid": "6b056d8ad1ebd65453ca58fa"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-027-3c56b4d2",
+    "name": "",
+    "phone": "baseline-auto1-auto1-027-3c56b4d2",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:27",
+    "last_seen": "24-11-2026 16:27",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 92
+  },
+  {
+    "_id": {
+      "$oid": "6b056dadd1ebd65453ca5900"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-028-3109f8ba",
+    "name": "",
+    "phone": "baseline-auto1-auto1-028-3109f8ba",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:27",
+    "last_seen": "24-11-2026 16:27",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 93
+  },
+  {
+    "_id": {
+      "$oid": "6b056db3d1ebd65453ca5903"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-029-bd3ee069",
+    "name": "",
+    "phone": "baseline-auto1-auto1-029-bd3ee069",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:27",
+    "last_seen": "24-11-2026 16:27",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 94
+  },
+  {
+    "_id": {
+      "$oid": "6b056db5d1ebd65453ca5906"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto1-auto1-030-27229551",
+    "name": "",
+    "phone": "baseline-auto1-auto1-030-27229551",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:27",
+    "last_seen": "24-11-2026 16:27",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 95
+  },
+  {
+    "_id": {
+      "$oid": "6b056db8d1ebd65453ca5909"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-001-2156e96e",
+    "name": "",
+    "phone": "baseline-auto2-auto2-001-2156e96e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 96
+  },
+  {
+    "_id": {
+      "$oid": "6b056dbad1ebd65453ca590c"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-002-9bfb6089",
+    "name": "",
+    "phone": "baseline-auto2-auto2-002-9bfb6089",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 97
+  },
+  {
+    "_id": {
+      "$oid": "6b056dbed1ebd65453ca590f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-003-7f85607d",
+    "name": "",
+    "phone": "baseline-auto2-auto2-003-7f85607d",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 98
+  },
+  {
+    "_id": {
+      "$oid": "6b056dc2d1ebd65453ca5914"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-004-63c7cb53",
+    "name": "",
+    "phone": "baseline-auto2-auto2-004-63c7cb53",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 99
+  },
+  {
+    "_id": {
+      "$oid": "6b056dc7d1ebd65453ca5917"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-005-a8322a6a",
+    "name": "",
+    "phone": "baseline-auto2-auto2-005-a8322a6a",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 100
+  },
+  {
+    "_id": {
+      "$oid": "6b056ddbd1ebd65453ca591d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-006-2555186e",
+    "name": "",
+    "phone": "baseline-auto2-auto2-006-2555186e",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 101
+  },
+  {
+    "_id": {
+      "$oid": "6b056de1d1ebd65453ca5920"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-007-643a25cb",
+    "name": "",
+    "phone": "baseline-auto2-auto2-007-643a25cb",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 102
+  },
+  {
+    "_id": {
+      "$oid": "6b056df3d1ebd65453ca5926"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-008-95c41baf",
+    "name": "",
+    "phone": "baseline-auto2-auto2-008-95c41baf",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:28",
+    "last_seen": "24-11-2026 16:28",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 103
+  },
+  {
+    "_id": {
+      "$oid": "6b056e17d1ebd65453ca592c"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-009-6faf1cdf",
+    "name": "",
+    "phone": "baseline-auto2-auto2-009-6faf1cdf",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:29",
+    "last_seen": "24-11-2026 16:29",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 104
+  },
+  {
+    "_id": {
+      "$oid": "6b056e3bd1ebd65453ca5932"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-010-78c8bb10",
+    "name": "",
+    "phone": "baseline-auto2-auto2-010-78c8bb10",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:30",
+    "last_seen": "24-11-2026 16:30",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 105
+  },
+  {
+    "_id": {
+      "$oid": "6b056e5dd1ebd65453ca5938"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-011-a98c42d8",
+    "name": "",
+    "phone": "baseline-auto2-auto2-011-a98c42d8",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:30",
+    "last_seen": "24-11-2026 16:30",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 106
+  },
+  {
+    "_id": {
+      "$oid": "6b056e7fd1ebd65453ca593e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-012-cda538ad",
+    "name": "",
+    "phone": "baseline-auto2-auto2-012-cda538ad",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:31",
+    "last_seen": "24-11-2026 16:31",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 107
+  },
+  {
+    "_id": {
+      "$oid": "6b056eb8d1ebd65453ca5942"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-013-3e9793e1",
+    "name": "",
+    "phone": "baseline-auto2-auto2-013-3e9793e1",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:32",
+    "last_seen": "24-11-2026 16:32",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 108
+  },
+  {
+    "_id": {
+      "$oid": "6b056edad1ebd65453ca5948"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-014-aa4ef6cb",
+    "name": "",
+    "phone": "baseline-auto2-auto2-014-aa4ef6cb",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:32",
+    "last_seen": "24-11-2026 16:32",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 109
+  },
+  {
+    "_id": {
+      "$oid": "6b056f00d1ebd65453ca594e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-015-37576d4f",
+    "name": "",
+    "phone": "baseline-auto2-auto2-015-37576d4f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:33",
+    "last_seen": "24-11-2026 16:33",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 110
+  },
+  {
+    "_id": {
+      "$oid": "6b056f22d1ebd65453ca5954"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-016-b3ecd60e",
+    "name": "",
+    "phone": "baseline-auto2-auto2-016-b3ecd60e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:34",
+    "last_seen": "24-11-2026 16:34",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 111
+  },
+  {
+    "_id": {
+      "$oid": "6b056f24d1ebd65453ca5959"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-017-088d353f",
+    "name": "",
+    "phone": "baseline-auto2-auto2-017-088d353f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:34",
+    "last_seen": "24-11-2026 16:34",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 112
+  },
+  {
+    "_id": {
+      "$oid": "6b056f28d1ebd65453ca595c"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-018-207591a9",
+    "name": "",
+    "phone": "baseline-auto2-auto2-018-207591a9",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:34",
+    "last_seen": "24-11-2026 16:34",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 113
+  },
+  {
+    "_id": {
+      "$oid": "6b056f3bd1ebd65453ca5962"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-019-3b3c5ab5",
+    "name": "",
+    "phone": "baseline-auto2-auto2-019-3b3c5ab5",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:34",
+    "last_seen": "24-11-2026 16:34",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 114
+  },
+  {
+    "_id": {
+      "$oid": "6b056f3ed1ebd65453ca5965"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-020-106ddaa0",
+    "name": "",
+    "phone": "baseline-auto2-auto2-020-106ddaa0",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:34",
+    "last_seen": "24-11-2026 16:34",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 115
+  },
+  {
+    "_id": {
+      "$oid": "6b056f41d1ebd65453ca5968"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-021-f2b7c8a0",
+    "name": "",
+    "phone": "baseline-auto2-auto2-021-f2b7c8a0",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:34",
+    "last_seen": "24-11-2026 16:34",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 116
+  },
+  {
+    "_id": {
+      "$oid": "6b056f65d1ebd65453ca596e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-022-39514212",
+    "name": "",
+    "phone": "baseline-auto2-auto2-022-39514212",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:35",
+    "last_seen": "24-11-2026 16:35",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 117
+  },
+  {
+    "_id": {
+      "$oid": "6b056f84d1ebd65453ca5974"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-023-a9e77371",
+    "name": "",
+    "phone": "baseline-auto2-auto2-023-a9e77371",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:35",
+    "last_seen": "24-11-2026 16:35",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 118
+  },
+  {
+    "_id": {
+      "$oid": "6b056fbbd1ebd65453ca597a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-024-63ddf2a9",
+    "name": "",
+    "phone": "baseline-auto2-auto2-024-63ddf2a9",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:36",
+    "last_seen": "24-11-2026 16:36",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 119
+  },
+  {
+    "_id": {
+      "$oid": "6b056ff3d1ebd65453ca5984"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-025-372de2e7",
+    "name": "",
+    "phone": "baseline-auto2-auto2-025-372de2e7",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:37",
+    "last_seen": "24-11-2026 16:37",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 120
+  },
+  {
+    "_id": {
+      "$oid": "6b057014d1ebd65453ca598a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-026-6422a873",
+    "name": "",
+    "phone": "baseline-auto2-auto2-026-6422a873",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:38",
+    "last_seen": "24-11-2026 16:38",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 121
+  },
+  {
+    "_id": {
+      "$oid": "6b057035d1ebd65453ca59c4"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-027-ed174911",
+    "name": "",
+    "phone": "baseline-auto2-auto2-027-ed174911",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:38",
+    "last_seen": "24-11-2026 16:38",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 122
+  },
+  {
+    "_id": {
+      "$oid": "6b05706ed1ebd65453ca59cc"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-028-b892c4c8",
+    "name": "",
+    "phone": "baseline-auto2-auto2-028-b892c4c8",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:39",
+    "last_seen": "24-11-2026 16:39",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 123
+  },
+  {
+    "_id": {
+      "$oid": "6b057073d1ebd65453ca59cf"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-029-6c050d2c",
+    "name": "",
+    "phone": "baseline-auto2-auto2-029-6c050d2c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:39",
+    "last_seen": "24-11-2026 16:39",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 124
+  },
+  {
+    "_id": {
+      "$oid": "6b057075d1ebd65453ca59d2"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto2-auto2-030-f3062562",
+    "name": "",
+    "phone": "baseline-auto2-auto2-030-f3062562",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:39",
+    "last_seen": "24-11-2026 16:39",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 125
+  },
+  {
+    "_id": {
+      "$oid": "6b057078d1ebd65453ca59d5"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-001-2e9b701e",
+    "name": "",
+    "phone": "baseline-auto3-auto3-001-2e9b701e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:39",
+    "last_seen": "24-11-2026 16:39",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 126
+  },
+  {
+    "_id": {
+      "$oid": "6b05707ad1ebd65453ca59d8"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-002-7092cfe6",
+    "name": "",
+    "phone": "baseline-auto3-auto3-002-7092cfe6",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:39",
+    "last_seen": "24-11-2026 16:39",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 127
+  },
+  {
+    "_id": {
+      "$oid": "6b05708dd1ebd65453ca59de"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-003-58960e9f",
+    "name": "",
+    "phone": "baseline-auto3-auto3-003-58960e9f",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:40",
+    "last_seen": "24-11-2026 16:40",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 128
+  },
+  {
+    "_id": {
+      "$oid": "6b057091d1ebd65453ca59e3"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-004-1f648132",
+    "name": "",
+    "phone": "baseline-auto3-auto3-004-1f648132",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:40",
+    "last_seen": "24-11-2026 16:40",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 129
+  },
+  {
+    "_id": {
+      "$oid": "6b057096d1ebd65453ca59e6"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-005-42e8cdba",
+    "name": "",
+    "phone": "baseline-auto3-auto3-005-42e8cdba",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:40",
+    "last_seen": "24-11-2026 16:40",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 130
+  },
+  {
+    "_id": {
+      "$oid": "6b0570a9d1ebd65453ca59ec"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-006-5a0189f3",
+    "name": "",
+    "phone": "baseline-auto3-auto3-006-5a0189f3",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:40",
+    "last_seen": "24-11-2026 16:40",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 131
+  },
+  {
+    "_id": {
+      "$oid": "6b0570b0d1ebd65453ca59ef"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-007-7d183ca5",
+    "name": "",
+    "phone": "baseline-auto3-auto3-007-7d183ca5",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:40",
+    "last_seen": "24-11-2026 16:40",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 132
+  },
+  {
+    "_id": {
+      "$oid": "6b0570c2d1ebd65453ca59f5"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-008-fb20988d",
+    "name": "",
+    "phone": "baseline-auto3-auto3-008-fb20988d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:40",
+    "last_seen": "24-11-2026 16:40",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 133
+  },
+  {
+    "_id": {
+      "$oid": "6b0570e4d1ebd65453ca59fb"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-009-50d25707",
+    "name": "",
+    "phone": "baseline-auto3-auto3-009-50d25707",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:41",
+    "last_seen": "24-11-2026 16:41",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 134
+  },
+  {
+    "_id": {
+      "$oid": "6b057106d1ebd65453ca5a07"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-010-83e045e6",
+    "name": "",
+    "phone": "baseline-auto3-auto3-010-83e045e6",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:42",
+    "last_seen": "24-11-2026 16:42",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 135
+  },
+  {
+    "_id": {
+      "$oid": "6b05712ad1ebd65453ca5a13"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-011-801de385",
+    "name": "",
+    "phone": "baseline-auto3-auto3-011-801de385",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:42",
+    "last_seen": "24-11-2026 16:42",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 136
+  },
+  {
+    "_id": {
+      "$oid": "6b057161d1ebd65453ca5a17"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-012-12638b1f",
+    "name": "",
+    "phone": "baseline-auto3-auto3-012-12638b1f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:43",
+    "last_seen": "24-11-2026 16:43",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 137
+  },
+  {
+    "_id": {
+      "$oid": "6b057182d1ebd65453ca5a1d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-013-9e1b12da",
+    "name": "",
+    "phone": "baseline-auto3-auto3-013-9e1b12da",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:44",
+    "last_seen": "24-11-2026 16:44",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 138
+  },
+  {
+    "_id": {
+      "$oid": "6b0571a4d1ebd65453ca5a29"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-014-92adff67",
+    "name": "",
+    "phone": "baseline-auto3-auto3-014-92adff67",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:44",
+    "last_seen": "24-11-2026 16:44",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 139
+  },
+  {
+    "_id": {
+      "$oid": "6b0571cbd1ebd65453ca5a2f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-015-742df51c",
+    "name": "",
+    "phone": "baseline-auto3-auto3-015-742df51c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:45",
+    "last_seen": "24-11-2026 16:45",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 140
+  },
+  {
+    "_id": {
+      "$oid": "6b0571edd1ebd65453ca5a35"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-016-4cc44eed",
+    "name": "",
+    "phone": "baseline-auto3-auto3-016-4cc44eed",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:45",
+    "last_seen": "24-11-2026 16:45",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 141
+  },
+  {
+    "_id": {
+      "$oid": "6b0571efd1ebd65453ca5a3a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-017-0fb77ac7",
+    "name": "",
+    "phone": "baseline-auto3-auto3-017-0fb77ac7",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:45",
+    "last_seen": "24-11-2026 16:45",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 142
+  },
+  {
+    "_id": {
+      "$oid": "6b0571f3d1ebd65453ca5a3d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-018-4d7c383d",
+    "name": "",
+    "phone": "baseline-auto3-auto3-018-4d7c383d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:46",
+    "last_seen": "24-11-2026 16:46",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 143
+  },
+  {
+    "_id": {
+      "$oid": "6b057204d1ebd65453ca5a43"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-019-b350a83c",
+    "name": "",
+    "phone": "baseline-auto3-auto3-019-b350a83c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:46",
+    "last_seen": "24-11-2026 16:46",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 144
+  },
+  {
+    "_id": {
+      "$oid": "6b057206d1ebd65453ca5a46"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-020-41300ca8",
+    "name": "",
+    "phone": "baseline-auto3-auto3-020-41300ca8",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:46",
+    "last_seen": "24-11-2026 16:46",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 145
+  },
+  {
+    "_id": {
+      "$oid": "6b057209d1ebd65453ca5a49"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-021-4793ca4f",
+    "name": "",
+    "phone": "baseline-auto3-auto3-021-4793ca4f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:46",
+    "last_seen": "24-11-2026 16:46",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 146
+  },
+  {
+    "_id": {
+      "$oid": "6b05722bd1ebd65453ca5a53"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-022-5dd74c5d",
+    "name": "",
+    "phone": "baseline-auto3-auto3-022-5dd74c5d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:46",
+    "last_seen": "24-11-2026 16:46",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 147
+  },
+  {
+    "_id": {
+      "$oid": "6b057260d1ebd65453ca5a57"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-023-82f6e8c0",
+    "name": "",
+    "phone": "baseline-auto3-auto3-023-82f6e8c0",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:47",
+    "last_seen": "24-11-2026 16:47",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 148
+  },
+  {
+    "_id": {
+      "$oid": "6b057297d1ebd65453ca5a5b"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-024-e2b6598e",
+    "name": "",
+    "phone": "baseline-auto3-auto3-024-e2b6598e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:48",
+    "last_seen": "24-11-2026 16:48",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 149
+  },
+  {
+    "_id": {
+      "$oid": "6b0572ccd1ebd65453ca5a5f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-025-c8aa0d68",
+    "name": "",
+    "phone": "baseline-auto3-auto3-025-c8aa0d68",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:49",
+    "last_seen": "24-11-2026 16:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 150
+  },
+  {
+    "_id": {
+      "$oid": "6b0572fdd1ebd65453ca5a63"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-026-a172d340",
+    "name": "",
+    "phone": "baseline-auto3-auto3-026-a172d340",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:50",
+    "last_seen": "24-11-2026 16:50",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 151
+  },
+  {
+    "_id": {
+      "$oid": "6b05731cd1ebd65453ca5a69"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-027-49896fc0",
+    "name": "",
+    "phone": "baseline-auto3-auto3-027-49896fc0",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:51",
+    "last_seen": "24-11-2026 16:51",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 152
+  },
+  {
+    "_id": {
+      "$oid": "6b057351d1ebd65453ca5a6d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-028-a1cbf05c",
+    "name": "",
+    "phone": "baseline-auto3-auto3-028-a1cbf05c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:51",
+    "last_seen": "24-11-2026 16:51",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 153
+  },
+  {
+    "_id": {
+      "$oid": "6b057356d1ebd65453ca5a70"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-029-21003d0d",
+    "name": "",
+    "phone": "baseline-auto3-auto3-029-21003d0d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:51",
+    "last_seen": "24-11-2026 16:51",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 154
+  },
+  {
+    "_id": {
+      "$oid": "6b057358d1ebd65453ca5a73"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-auto3-auto3-030-cd123724",
+    "name": "",
+    "phone": "baseline-auto3-auto3-030-cd123724",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:52",
+    "last_seen": "24-11-2026 16:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 155
+  },
+  {
+    "_id": {
+      "$oid": "6b05735cd1ebd65453ca5a76"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-001-bbd82226",
+    "name": "",
+    "phone": "baseline-c-c-001-bbd82226",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:52",
+    "last_seen": "24-11-2026 16:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 156
+  },
+  {
+    "_id": {
+      "$oid": "6b05735fd1ebd65453ca5a79"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-002-fd5ff89b",
+    "name": "",
+    "phone": "baseline-c-c-002-fd5ff89b",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:52",
+    "last_seen": "24-11-2026 16:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 157
+  },
+  {
+    "_id": {
+      "$oid": "6b057372d1ebd65453ca5a7f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-003-2da9356e",
+    "name": "",
+    "phone": "baseline-c-c-003-2da9356e",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:52",
+    "last_seen": "24-11-2026 16:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 158
+  },
+  {
+    "_id": {
+      "$oid": "6b057388d1ebd65453ca5a85"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-004-19912f3a",
+    "name": "",
+    "phone": "baseline-c-c-004-19912f3a",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:52",
+    "last_seen": "24-11-2026 16:52",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 159
+  },
+  {
+    "_id": {
+      "$oid": "6b05739dd1ebd65453ca5a8b"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-005-758a0f65",
+    "name": "",
+    "phone": "baseline-c-c-005-758a0f65",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:53",
+    "last_seen": "24-11-2026 16:53",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 160
+  },
+  {
+    "_id": {
+      "$oid": "6b0573a5d1ebd65453ca5a8e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-006-ac797b8d",
+    "name": "",
+    "phone": "baseline-c-c-006-ac797b8d",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:53",
+    "last_seen": "24-11-2026 16:53",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 161
+  },
+  {
+    "_id": {
+      "$oid": "6b0573b7d1ebd65453ca5a94"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-007-6229837a",
+    "name": "",
+    "phone": "baseline-c-c-007-6229837a",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 16:53",
+    "last_seen": "24-11-2026 16:53",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 162
+  },
+  {
+    "_id": {
+      "$oid": "6b0573c9d1ebd65453ca5a9a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-008-7ff88908",
+    "name": "",
+    "phone": "baseline-c-c-008-7ff88908",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:53",
+    "last_seen": "24-11-2026 16:53",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 163
+  },
+  {
+    "_id": {
+      "$oid": "6b0573ecd1ebd65453ca5aa8"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-009-27df6ebe",
+    "name": "",
+    "phone": "baseline-c-c-009-27df6ebe",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:54",
+    "last_seen": "24-11-2026 16:54",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 164
+  },
+  {
+    "_id": {
+      "$oid": "6b05740ed1ebd65453ca5ab0"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-010-38311ea8",
+    "name": "",
+    "phone": "baseline-c-c-010-38311ea8",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:55",
+    "last_seen": "24-11-2026 16:55",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 165
+  },
+  {
+    "_id": {
+      "$oid": "6b057432d1ebd65453ca5ab7"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-011-cdcd3bea",
+    "name": "",
+    "phone": "baseline-c-c-011-cdcd3bea",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:55",
+    "last_seen": "24-11-2026 16:55",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 166
+  },
+  {
+    "_id": {
+      "$oid": "6b057463d1ebd65453ca5ac0"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-012-c6326c3f",
+    "name": "",
+    "phone": "baseline-c-c-012-c6326c3f",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:56",
+    "last_seen": "24-11-2026 16:56",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 167
+  },
+  {
+    "_id": {
+      "$oid": "6b05749ad1ebd65453ca5aca"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-013-b48f2eec",
+    "name": "",
+    "phone": "baseline-c-c-013-b48f2eec",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:57",
+    "last_seen": "24-11-2026 16:57",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 168
+  },
+  {
+    "_id": {
+      "$oid": "6b0574acd1ebd65453ca5acd"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-014-ec0b9ff6",
+    "name": "",
+    "phone": "baseline-c-c-014-ec0b9ff6",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:57",
+    "last_seen": "24-11-2026 16:57",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 169
+  },
+  {
+    "_id": {
+      "$oid": "6b0574cfd1ebd65453ca5afa"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-015-8d12e108",
+    "name": "",
+    "phone": "baseline-c-c-015-8d12e108",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:58",
+    "last_seen": "24-11-2026 16:58",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 170
+  },
+  {
+    "_id": {
+      "$oid": "6b0574fed1ebd65453ca5afe"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-016-feccf200",
+    "name": "",
+    "phone": "baseline-c-c-016-feccf200",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:59",
+    "last_seen": "24-11-2026 16:59",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 171
+  },
+  {
+    "_id": {
+      "$oid": "6b05751dd1ebd65453ca5b04"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-017-837e232a",
+    "name": "",
+    "phone": "baseline-c-c-017-837e232a",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:59",
+    "last_seen": "24-11-2026 16:59",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 172
+  },
+  {
+    "_id": {
+      "$oid": "6b057535d1ebd65453ca5b0a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-018-27bb1fcc",
+    "name": "",
+    "phone": "baseline-c-c-018-27bb1fcc",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 16:59",
+    "last_seen": "24-11-2026 16:59",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 173
+  },
+  {
+    "_id": {
+      "$oid": "6b057563d1ebd65453ca5b0e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-019-353a5d2c",
+    "name": "",
+    "phone": "baseline-c-c-019-353a5d2c",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:00",
+    "last_seen": "24-11-2026 17:00",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 174
+  },
+  {
+    "_id": {
+      "$oid": "6b057582d1ebd65453ca5b14"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-020-9356a995",
+    "name": "",
+    "phone": "baseline-c-c-020-9356a995",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:01",
+    "last_seen": "24-11-2026 17:01",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 175
+  },
+  {
+    "_id": {
+      "$oid": "6b05759ed1ebd65453ca5b1a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-021-29a97c32",
+    "name": "",
+    "phone": "baseline-c-c-021-29a97c32",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:01",
+    "last_seen": "24-11-2026 17:01",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 176
+  },
+  {
+    "_id": {
+      "$oid": "6b0575acd1ebd65453ca5b1d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-022-11ea6342",
+    "name": "",
+    "phone": "baseline-c-c-022-11ea6342",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:01",
+    "last_seen": "24-11-2026 17:01",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 177
+  },
+  {
+    "_id": {
+      "$oid": "6b0575c5d1ebd65453ca5b23"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-023-a9a1260d",
+    "name": "",
+    "phone": "baseline-c-c-023-a9a1260d",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:02",
+    "last_seen": "24-11-2026 17:02",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 178
+  },
+  {
+    "_id": {
+      "$oid": "6b0575f5d1ebd65453ca5b27"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-024-b5a41c71",
+    "name": "",
+    "phone": "baseline-c-c-024-b5a41c71",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:03",
+    "last_seen": "24-11-2026 17:03",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 179
+  },
+  {
+    "_id": {
+      "$oid": "6b057627d1ebd65453ca5b2b"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-025-3a2735ce",
+    "name": "",
+    "phone": "baseline-c-c-025-3a2735ce",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:03",
+    "last_seen": "24-11-2026 17:03",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 180
+  },
+  {
+    "_id": {
+      "$oid": "6b057655d1ebd65453ca5b2f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-026-2255641e",
+    "name": "",
+    "phone": "baseline-c-c-026-2255641e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:04",
+    "last_seen": "24-11-2026 17:04",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 181
+  },
+  {
+    "_id": {
+      "$oid": "6b057687d1ebd65453ca5b33"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-027-d87d02f9",
+    "name": "",
+    "phone": "baseline-c-c-027-d87d02f9",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:05",
+    "last_seen": "24-11-2026 17:05",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 182
+  },
+  {
+    "_id": {
+      "$oid": "6b0576afd1ebd65453ca5b39"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-028-7b3a2419",
+    "name": "",
+    "phone": "baseline-c-c-028-7b3a2419",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:06",
+    "last_seen": "24-11-2026 17:06",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 183
+  },
+  {
+    "_id": {
+      "$oid": "6b0576d1d1ebd65453ca5b3f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-029-7adb4753",
+    "name": "",
+    "phone": "baseline-c-c-029-7adb4753",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:06",
+    "last_seen": "24-11-2026 17:06",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 184
+  },
+  {
+    "_id": {
+      "$oid": "6b05770bd1ebd65453ca5b43"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-030-e8fc7d3e",
+    "name": "",
+    "phone": "baseline-c-c-030-e8fc7d3e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:07",
+    "last_seen": "24-11-2026 17:07",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 185
+  },
+  {
+    "_id": {
+      "$oid": "6b057741d1ebd65453ca5b47"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-031-ca1278ff",
+    "name": "",
+    "phone": "baseline-c-c-031-ca1278ff",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:08",
+    "last_seen": "24-11-2026 17:08",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 186
+  },
+  {
+    "_id": {
+      "$oid": "6b057752d1ebd65453ca5b4a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-032-92d76c73",
+    "name": "",
+    "phone": "baseline-c-c-032-92d76c73",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:08",
+    "last_seen": "24-11-2026 17:08",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 187
+  },
+  {
+    "_id": {
+      "$oid": "6b057765d1ebd65453ca5b4d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-033-b4f2cd10",
+    "name": "",
+    "phone": "baseline-c-c-033-b4f2cd10",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:09",
+    "last_seen": "24-11-2026 17:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 188
+  },
+  {
+    "_id": {
+      "$oid": "6b05779bd1ebd65453ca5b53"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-034-e03e9b2b",
+    "name": "",
+    "phone": "baseline-c-c-034-e03e9b2b",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:10",
+    "last_seen": "24-11-2026 17:10",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 189
+  },
+  {
+    "_id": {
+      "$oid": "6b0577dad1ebd65453ca5b5a"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-035-e6e21af0",
+    "name": "",
+    "phone": "baseline-c-c-035-e6e21af0",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:11",
+    "last_seen": "24-11-2026 17:11",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 190
+  },
+  {
+    "_id": {
+      "$oid": "6b057814d1ebd65453ca5b5e"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-036-b811ef76",
+    "name": "",
+    "phone": "baseline-c-c-036-b811ef76",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:12",
+    "last_seen": "24-11-2026 17:12",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 191
+  },
+  {
+    "_id": {
+      "$oid": "6b05784ed1ebd65453ca5b69"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-037-62c6a9be",
+    "name": "",
+    "phone": "baseline-c-c-037-62c6a9be",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:13",
+    "last_seen": "24-11-2026 17:13",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 192
+  },
+  {
+    "_id": {
+      "$oid": "6b057874d1ebd65453ca5b6f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-038-54ed8708",
+    "name": "",
+    "phone": "baseline-c-c-038-54ed8708",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:13",
+    "last_seen": "24-11-2026 17:13",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 193
+  },
+  {
+    "_id": {
+      "$oid": "6b0578a8d1ebd65453ca5b73"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-039-585fc61b",
+    "name": "",
+    "phone": "baseline-c-c-039-585fc61b",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:14",
+    "last_seen": "24-11-2026 17:14",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 194
+  },
+  {
+    "_id": {
+      "$oid": "6b0578f1d1ebd65453ca5b77"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-040-cbf415e2",
+    "name": "",
+    "phone": "baseline-c-c-040-cbf415e2",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:15",
+    "last_seen": "24-11-2026 17:15",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 195
+  },
+  {
+    "_id": {
+      "$oid": "6b057997d1ebd65453ca5b7d"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-041-b8aa6da8",
+    "name": "",
+    "phone": "baseline-c-c-041-b8aa6da8",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:18",
+    "last_seen": "24-11-2026 17:18",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 196
+  },
+  {
+    "_id": {
+      "$oid": "6b057a15d1ebd65453ca5b81"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-c-c-042-69ad1f4b",
+    "name": "",
+    "phone": "baseline-c-c-042-69ad1f4b",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:20",
+    "last_seen": "24-11-2026 17:20",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 197
+  },
+  {
+    "_id": {
+      "$oid": "6b057a67d1ebd65453ca5b85"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-001-b2de4c32",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-001-b2de4c32",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:22",
+    "last_seen": "24-11-2026 17:22",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 198
+  },
+  {
+    "_id": {
+      "$oid": "6b057a69d1ebd65453ca5b88"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-002-f58173ae",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-002-f58173ae",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:22",
+    "last_seen": "24-11-2026 17:22",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 199
+  },
+  {
+    "_id": {
+      "$oid": "6b057a8fd1ebd65453ca5b8c"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-003-b819dc2d",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-003-b819dc2d",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:22",
+    "last_seen": "24-11-2026 17:22",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 200
+  },
+  {
+    "_id": {
+      "$oid": "6b057ab2d1ebd65453ca5b90"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-004-c408dc56",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-004-c408dc56",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:23",
+    "last_seen": "24-11-2026 17:23",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 201
+  },
+  {
+    "_id": {
+      "$oid": "6b057ad8d1ebd65453ca5b9c"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-005-c6055b25",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-005-c6055b25",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:23",
+    "last_seen": "24-11-2026 17:24",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 202
+  },
+  {
+    "_id": {
+      "$oid": "6b057b00d1ebd65453ca5ba8"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-006-8f125c56",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-006-8f125c56",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:24",
+    "last_seen": "24-11-2026 17:24",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 203
+  },
+  {
+    "_id": {
+      "$oid": "6b057b26d1ebd65453ca5bac"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-007-d1fd67d5",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-007-d1fd67d5",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:25",
+    "last_seen": "24-11-2026 17:25",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 204
+  },
+  {
+    "_id": {
+      "$oid": "6b057b4ad1ebd65453ca5bb0"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-008-0e7dd9e1",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-008-0e7dd9e1",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:25",
+    "last_seen": "24-11-2026 17:25",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 205
+  },
+  {
+    "_id": {
+      "$oid": "6b057b6dd1ebd65453ca5bb4"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-009-8ff60639",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-009-8ff60639",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:26",
+    "last_seen": "24-11-2026 17:26",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 206
+  },
+  {
+    "_id": {
+      "$oid": "6b057b8cd1ebd65453ca5bba"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-010-daa31487",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-010-daa31487",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:27",
+    "last_seen": "24-11-2026 17:27",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 207
+  },
+  {
+    "_id": {
+      "$oid": "6b057baed1ebd65453ca5bc0"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-011-d1a59ab0",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-011-d1a59ab0",
+    "language": "en",
+    "message_count": 2,
+    "first_seen": "24-11-2026 17:27",
+    "last_seen": "24-11-2026 17:48",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 208
+  },
+  {
+    "_id": {
+      "$oid": "6b0580b0d1ebd65453ca5bcc"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-012-34f71c12",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-012-34f71c12",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:48",
+    "last_seen": "24-11-2026 17:48",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 209
+  },
+  {
+    "_id": {
+      "$oid": "6b0580e0d1ebd65453ca5bd0"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-013-afec2ce9",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-013-afec2ce9",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:49",
+    "last_seen": "24-11-2026 17:49",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 210
+  },
+  {
+    "_id": {
+      "$oid": "6b05810ed1ebd65453ca5bd4"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-014-0da469f5",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-014-0da469f5",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:50",
+    "last_seen": "24-11-2026 17:50",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 211
+  },
+  {
+    "_id": {
+      "$oid": "6b05812ed1ebd65453ca5be8"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-015-e1423fe4",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-015-e1423fe4",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:51",
+    "last_seen": "24-11-2026 17:51",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 212
+  },
+  {
+    "_id": {
+      "$oid": "6b058241d1ebd65453ca5bfa"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-016-8b3e5d17",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-016-8b3e5d17",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:55",
+    "last_seen": "24-11-2026 17:55",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 213
+  },
+  {
+    "_id": {
+      "$oid": "6b058285d1ebd65453ca5c15"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-017-614b16a0",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-017-614b16a0",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:56",
+    "last_seen": "24-11-2026 17:56",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 214
+  },
+  {
+    "_id": {
+      "$oid": "6b05829ed1ebd65453ca5c18"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-018-4edebc95",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-018-4edebc95",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:57",
+    "last_seen": "24-11-2026 17:57",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 215
+  },
+  {
+    "_id": {
+      "$oid": "6b0582b3d1ebd65453ca5c1b"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-019-20aae3a1",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-019-20aae3a1",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 17:57",
+    "last_seen": "24-11-2026 17:57",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 216
+  },
+  {
+    "_id": {
+      "$oid": "6b058576d1ebd65453ca5c26"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-020-7213fadf",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-020-7213fadf",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 18:09",
+    "last_seen": "24-11-2026 18:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 217
+  },
+  {
+    "_id": {
+      "$oid": "6b058587d1ebd65453ca5c29"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-021-bb43ed1e",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-021-bb43ed1e",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 18:09",
+    "last_seen": "24-11-2026 18:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 218
+  },
+  {
+    "_id": {
+      "$oid": "6b058596d1ebd65453ca5c2c"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-022-0c462097",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-022-0c462097",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 18:09",
+    "last_seen": "24-11-2026 18:09",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 219
+  },
+  {
+    "_id": {
+      "$oid": "6b0585a4d1ebd65453ca5c2f"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-023-383ac4bc",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-023-383ac4bc",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 18:10",
+    "last_seen": "24-11-2026 18:10",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 220
+  },
+  {
+    "_id": {
+      "$oid": "6b0585b2d1ebd65453ca5c32"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-024-12354a00",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-024-12354a00",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 18:10",
+    "last_seen": "24-11-2026 18:10",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 221
+  },
+  {
+    "_id": {
+      "$oid": "6b0585e9d1ebd65453ca5c36"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "baseline-spiritual-spiritual-025-c8562ab2",
+    "name": "",
+    "phone": "baseline-spiritual-spiritual-025-c8562ab2",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "24-11-2026 18:11",
+    "last_seen": "24-11-2026 18:11",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 222
+  },
+  {
+    "_id": {
+      "$oid": "6b068dd271b2c4c5871a6cde"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "9988776655",
+    "name": "",
+    "phone": "9988776655",
+    "language": "",
+    "message_count": 3,
+    "first_seen": "25-11-2026 12:57",
+    "last_seen": "25-11-2026 12:57",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 223
+  },
+  {
+    "_id": {
+      "$oid": "6b06a978d3c98fc9cc22c512"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "9991112222",
+    "name": "",
+    "phone": "9991112222",
+    "language": "",
+    "message_count": 1,
+    "first_seen": "25-11-2026 14:55",
+    "last_seen": "25-11-2026 14:55",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 224
+  },
+  {
+    "_id": {
+      "$oid": "6b06c255f92fe55331b38767"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "917572937937",
+    "name": "Leeway Softech",
+    "phone": "917572937937",
+    "language": "en",
+    "message_count": 1,
+    "first_seen": "25-11-2026 16:41",
+    "last_seen": "25-11-2026 16:41",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 225
+  },
+  {
+    "_id": {
+      "$oid": "6b0804352e105529681b5824"
+    },
+    "tenant_id": "spiritual",
+    "wa_id": "918690983030",
+    "name": "leeway",
+    "phone": "918690983030",
+    "language": "en",
+    "message_count": 10,
+    "first_seen": "26-11-2026 15:34",
+    "last_seen": "26-11-2026 15:39",
+    "email": "",
+    "city": "",
+    "state": "",
+    "company": "",
+    "id": 226
+  }
+]

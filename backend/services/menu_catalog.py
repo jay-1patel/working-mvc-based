@@ -312,22 +312,74 @@ def get_profile_for(wa_id: str = "", tenant_id: Optional[str] = None):
         return None
 
 
+def _button_id(button) -> str:
+    if button is None:
+        return ""
+    if isinstance(button, dict):
+        return str(button.get("id") or "").strip()
+    return str(getattr(button, "id", None) or "").strip()
+
+
+def _button_enabled(button) -> bool:
+    if isinstance(button, dict):
+        return bool(button.get("enabled", True))
+    return bool(getattr(button, "enabled", True))
+
+
+def _button_requires_feature(button):
+    if isinstance(button, dict):
+        return button.get("requires_feature")
+    return getattr(button, "requires_feature", None)
+
+
+def _button_intent(button):
+    if isinstance(button, dict):
+        return button.get("intent")
+    return getattr(button, "intent", None)
+
+
+def _iter_profile_menu_buttons(profile):
+    """Top-level menu.buttons plus every nested submenu row."""
+    menu = getattr(profile, "menu", None)
+    if menu is None:
+        return []
+    out = list(getattr(menu, "buttons", None) or [])
+    submenus = getattr(menu, "submenus", None) or {}
+    if isinstance(submenus, dict):
+        for rows in submenus.values():
+            out.extend(list(rows or []))
+    return out
+
+
 def profile_button_status(button_id: str, wa_id: str = "", tenant_id: Optional[str] = None):
-    """Return (exists, enabled) for a profile menu button and its feature gate."""
+    """Return (exists, enabled) for a profile menu button and its feature gate.
+
+    Nested spiritual rows (e.g. menu_kumbh, topic leaves) live in
+    ``menu.submenus``, not only ``menu.buttons``. Looking at top-level only
+    made every nested tap look "no longer available" in the webhook gate.
+    """
     profile = get_profile_for(wa_id, tenant_id)
     if profile is None:
-        return False, False
-    button = next((b for b in profile.menu.buttons if b.id == button_id), None)
+        # No tenant profile to validate against — do not block the tap
+        # (hard-coded / fallback menus would otherwise look "unavailable").
+        return True, True
+    raw_id = str(button_id or "").strip()
+    button = next(
+        (b for b in _iter_profile_menu_buttons(profile) if _button_id(b) == raw_id),
+        None,
+    )
     if button is None:
         return False, False
-    enabled = button.enabled and (
-        not button.requires_feature or profile.features.is_on(button.requires_feature)
+    req = _button_requires_feature(button)
+    enabled = _button_enabled(button) and (
+        not req or profile.features.is_on(req)
     )
     # Only gate on an intent when it is actually defined. Custom menu rows often
     # name an informational intent before answers are published; a missing intent
     # must not make the live WhatsApp row look "no longer available".
-    if button.intent:
-        intent = profile.intent(button.intent)
+    intent_name = _button_intent(button)
+    if intent_name:
+        intent = profile.intent(intent_name)
         if intent is not None:
             enabled = enabled and bool(
                 intent.enabled

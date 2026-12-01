@@ -24,6 +24,7 @@ from .defaults import (
     get_vertical_defaults,
     scrub_company_info_pages,
     scrub_foreign_vertical_artifacts,
+    scrub_spiritual_main_menu,
     vertical_has_company_info_pages,
 )
 from .merge import collect_strings, merge_layers
@@ -180,6 +181,7 @@ def build_profile(tenant_id: str, *, db_layer: Optional[Dict[str, Any]] = None,
     # Keyed menu/intent merge can leave another vertical's kit rows on this
     # tenant after a bad bifurcate/publish (e.g. Leeway Technologies on MMT).
     scrub_foreign_vertical_artifacts(merged, vertical)
+    scrub_spiritual_main_menu(merged)
 
     # Every tenant (including generic) gets EN/HI/BN + Change Language.
     ensure_language_menu(merged)

@@ -1407,6 +1407,131 @@ def _spiritual_topic_intents(prefix: str, place: str) -> List[Dict[str, Any]]:
     return out
 
 
+# 12 Jyotirlingas — temple list + per-temple topic menus (defaults only; answers
+# come from tenant FAQ/KB via synthesis, same as other spiritual stubs).
+_JYOTIRLING_TEMPLES: List[tuple] = [
+    ("somnath", "Somnath", "Gujarat"),
+    ("mallikarjuna", "Mallikarjuna", "Andhra Pradesh"),
+    ("mahakaleshwar", "Mahakaleshwar", "Madhya Pradesh"),
+    ("omkareshwar", "Omkareshwar", "Madhya Pradesh"),
+    ("kedarnath", "Kedarnath", "Uttarakhand"),
+    ("bhimashankar", "Bhimashankar", "Maharashtra"),
+    ("kashi_vishwanath", "Kashi Vishwanath", "Uttar Pradesh"),
+    ("trimbakeshwar", "Trimbakeshwar", "Maharashtra"),
+    ("vaidyanath", "Vaidyanath", "Jharkhand"),
+    ("nageshwar", "Nageshwar", "Gujarat"),
+    ("ramanathaswamy", "Ramanathaswamy", "Tamil Nadu"),
+    ("grishneshwar", "Grishneshwar", "Maharashtra"),
+]
+
+_JYOTIRLING_TOPIC_SPECS: List[tuple] = [
+    ("overview", "Temple Guide", "Overview & location"),
+    ("reach", "How to Reach", "Airport · rail · road"),
+    ("stay", "Stay", "Nearby accommodation"),
+    ("prasad", "Prasad", "Prasad & portals"),
+    ("nearby", "Nearby Places", "Places to visit"),
+    ("senior", "Senior Help", "Elderly facilities"),
+    ("history", "History", "Legend & history"),
+]
+
+
+def _jyotirling_temple_rows(
+    temples: List[tuple] | None = None,
+    *,
+    sort_start: int = 0,
+) -> List[Dict[str, Any]]:
+    """Temple name rows for one WhatsApp list (max 10 per menu)."""
+    rows: List[Dict[str, Any]] = []
+    for i, (slug, title, state) in enumerate(temples or _JYOTIRLING_TEMPLES):
+        menu_id = f"menu_jy_{slug}"
+        rows.append({
+            "id": menu_id,
+            "title": title[:24],
+            "description": f"{state} · {title} Jyotirlinga"[:72],
+            "section": "Jyotirlingas",
+            "icon": "",
+            "sort_order": sort_start + i,
+            "enabled": True,
+            "opens_submenu": menu_id,
+        })
+    return rows
+
+
+def _jyotirling_topic_rows(slug: str, place: str) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    for i, (suffix, title, desc) in enumerate(_JYOTIRLING_TOPIC_SPECS):
+        intent = f"jy_{slug}_{suffix}"
+        rows.append({
+            "id": f"menu_{intent}",
+            "title": title[:20],
+            "description": desc[:72],
+            "section": "Topics",
+            "icon": "",
+            "sort_order": i,
+            "enabled": True,
+            "intent": intent,
+        })
+    return rows
+
+
+def _jyotirling_submenus() -> Dict[str, List[Dict[str, Any]]]:
+    """12 Jyotirlingas → chooser (2 menus) → temple lists → per-temple topics."""
+    first_ten = _JYOTIRLING_TEMPLES[:10]
+    rest = _JYOTIRLING_TEMPLES[10:]
+    out: Dict[str, List[Dict[str, Any]]] = {
+        # Tap "12 Jyotirlingas" first shows these two menus (WhatsApp 10-row cap).
+        "menu_jyotirling": [
+            {
+                "id": "menu_jyotirling_set1",
+                "title": "Jyotirlingas 1-10",
+                "description": "Somnath to Nageshwar",
+                "section": "Jyotirlingas",
+                "icon": "",
+                "sort_order": 0,
+                "enabled": True,
+                "opens_submenu": "menu_jyotirling_set1",
+            },
+            {
+                "id": "menu_jyotirling_more",
+                "title": "More Jyotirlingas",
+                "description": "Rameswaram · Grishneshwar",
+                "section": "Jyotirlingas",
+                "icon": "",
+                "sort_order": 1,
+                "enabled": True,
+                "opens_submenu": "menu_jyotirling_more",
+            },
+        ],
+        "menu_jyotirling_set1": _jyotirling_temple_rows(first_ten, sort_start=0),
+        "menu_jyotirling_more": _jyotirling_temple_rows(rest, sort_start=10),
+    }
+    for slug, title, _state in _JYOTIRLING_TEMPLES:
+        out[f"menu_jy_{slug}"] = _jyotirling_topic_rows(slug, f"{title} Jyotirlinga")
+    return out
+
+
+def _jyotirling_intents() -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for slug, title, state in _JYOTIRLING_TEMPLES:
+        place = f"{title} Jyotirlinga"
+        for suffix, label, _desc in _JYOTIRLING_TOPIC_SPECS:
+            out.append({
+                "name": f"jy_{slug}_{suffix}",
+                "examples": [f"{title} {label}", f"{place} {suffix}"],
+                "keywords": [
+                    title.lower(), slug.replace("_", " "), suffix,
+                    label.lower(), "jyotirlinga", state.lower(),
+                ],
+                "answer": (
+                    f"*{place} — {label}*\n\n"
+                    f"Ask your question about {label.lower()} at {place}, e.g.\n"
+                    f"_{place} {label.lower()}_ or _{place} how to reach_."
+                ),
+                "enabled": True,
+            })
+    return out
+
+
 _SPIRITUAL = {
     "vertical": "spiritual",
     "display_name": "Universal Spiritual AI",
@@ -1609,7 +1734,8 @@ _SPIRITUAL = {
             "menu_north_temples": _spiritual_topic_rows("north_temples", "North Temples"),
             "menu_south_temples": _spiritual_topic_rows("south_temples", "South Temples"),
             "menu_gujarat": _spiritual_topic_rows("gujarat", "Gujarat Temples"),
-            "menu_jyotirling": _spiritual_topic_rows("jyotirling", "12 Jyotirlingas"),
+            # 12 Jyotirlingas → 2 menus (1-10 / more) → temples (WhatsApp 10-row cap).
+            **_jyotirling_submenus(),
         },
     },
     "intents": _intents(
@@ -1622,7 +1748,7 @@ _SPIRITUAL = {
         *_spiritual_topic_intents("north_temples", "North Temples"),
         *_spiritual_topic_intents("south_temples", "South Temples"),
         *_spiritual_topic_intents("gujarat", "Gujarat Temples"),
-        *_spiritual_topic_intents("jyotirling", "12 Jyotirlingas"),
+        *_jyotirling_intents(),
         _SUPPORT,
         _CONTACT_HUMAN,
     ),

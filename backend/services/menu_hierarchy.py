@@ -223,6 +223,9 @@ def resolve_submenu_id(
     return key
 
 
+_LIST_ROW_LIMIT = 10  # WhatsApp interactive list hard cap
+
+
 async def _deliver_submenu(
     wa_id: str,
     *,
@@ -233,7 +236,7 @@ async def _deliver_submenu(
     tenant_id: str | None,
     sender,
 ) -> bool:
-    """Send submenu choices: buttons (<=3) -> list -> numbered text."""
+    """Send submenu choices: buttons (<=3) -> list (batched by 10) -> text."""
     body = _plain_body(body)
     tid = tenant_id
 
@@ -246,25 +249,49 @@ async def _deliver_submenu(
         except Exception:
             logger.exception("submenu buttons failed | wa=%s", wa_id)
 
-    sections = [{"title": (section_title or "Options")[:24], "rows": list_rows}]
-    try:
-        if await sender.send_list_menu(
-            wa_id, header[:60], body, "Options", sections, tenant_id=tid,
-        ):
-            return True
-    except Exception:
-        logger.exception("submenu list failed | wa=%s", wa_id)
-
-    # Last resort: plain text (titles remain tappable by typing the name).
-    try:
-        return bool(
-            await sender.send_text_message(
-                wa_id, _submenu_as_text(header, list_rows), tenant_id=tid,
+    # WhatsApp allows max 10 rows per list — send remaining in follow-up lists
+    # (e.g. 12 Jyotirlingas → first 10, then last 2).
+    batches = [
+        list_rows[i : i + _LIST_ROW_LIMIT]
+        for i in range(0, len(list_rows), _LIST_ROW_LIMIT)
+    ] or [[]]
+    any_sent = False
+    for index, batch in enumerate(batches):
+        if not batch:
+            continue
+        batch_header = header if index == 0 else f"More · {header}"
+        batch_body = body if index == 0 else f"More options under {header}:"
+        section = (section_title if index == 0 else "More")[:24]
+        sections = [{"title": section or "Options", "rows": batch}]
+        try:
+            ok = await sender.send_list_menu(
+                wa_id,
+                batch_header[:60],
+                batch_body,
+                "Options",
+                sections,
+                tenant_id=tid,
             )
-        )
-    except Exception:
-        logger.exception("submenu text fallback failed | wa=%s", wa_id)
-        return False
+            if ok:
+                any_sent = True
+                continue
+        except Exception:
+            logger.exception(
+                "submenu list failed | wa=%s | batch=%s/%s",
+                wa_id, index + 1, len(batches),
+            )
+
+        # Fall back to text for this batch only.
+        try:
+            label = header if index == 0 else f"More · {header}"
+            if await sender.send_text_message(
+                wa_id, _submenu_as_text(label, batch), tenant_id=tid,
+            ):
+                any_sent = True
+        except Exception:
+            logger.exception("submenu text fallback failed | wa=%s", wa_id)
+
+    return any_sent
 
 
 async def handle_submenu_action(
@@ -333,7 +360,7 @@ async def handle_submenu_action(
             pass
 
     list_rows = []
-    for b in rows[:10]:
+    for b in rows:
         bid = str(getattr(b, "id", "") or "")
         title = str(getattr(b, "title", "") or "")[:24]
         desc = str(getattr(b, "description", "") or "").replace("\u00b7", "-")[:72]

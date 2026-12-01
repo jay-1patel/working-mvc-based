@@ -1951,6 +1951,65 @@ _SPIRITUAL_TOPIC_QUERY = {
     "bathing": "holy bathing snan dates timings ghat place",
     "calendar": "calendar dates panchang schedule muhurat timings window",
     "emergency": "emergency helpline contact phone medical police",
+    # Per-temple Jyotirlinga topics
+    "overview": "temple guide overview region website administration",
+    "reach": "how to reach nearest airport railway road bus connectivity",
+    "prasad": "prasad availability online portal price",
+    "nearby": "nearby places to visit sightseeing",
+    "senior": "senior citizen facilities elderly wheelchair priority darshan",
+    "history": "puranic legend history reconstruction administration",
+}
+
+_JYOTIRLING_TEMPLE_SEARCH = {
+    "somnath": ("Somnath", "Somnath Jyotirlinga", "Prabhas Patan", "Veraval"),
+    "mallikarjuna": ("Mallikarjuna", "Srisailam", "Bhramaramba"),
+    "mahakaleshwar": ("Mahakaleshwar", "Mahakal", "Ujjain"),
+    "omkareshwar": ("Omkareshwar", "Mandhata", "Narmada"),
+    "kedarnath": ("Kedarnath", "Garhwal", "Uttarakhand"),
+    "bhimashankar": ("Bhimashankar", "Pune", "Khed"),
+    "kashi_vishwanath": ("Kashi Vishwanath", "Varanasi", "Kashi"),
+    "trimbakeshwar": ("Trimbakeshwar", "Trimbak", "Nashik"),
+    "vaidyanath": ("Vaidyanath", "Baidyanath", "Deoghar"),
+    "nageshwar": ("Nageshwar", "Nagnath", "Dwarka", "Daarukavanam"),
+    "ramanathaswamy": ("Ramanathaswamy", "Rameswaram", "Rameshwaram"),
+    "grishneshwar": ("Grishneshwar", "Ghrushneshwar", "Ellora", "Verul"),
+}
+
+_JYOTIRLING_TOPIC_FIELDS = {
+    "overview": (
+        "Region:",
+        "Official Website:",
+        "Present Structure, Status & Administration:",
+    ),
+    "reach": (
+        "Nearest Airport:",
+        "Nearest Railway Station:",
+        "Road / Bus Connectivity:",
+        "Local Vehicles for Sightseeing:",
+    ),
+    "stay": ("Nearby Accommodations:",),
+    "prasad": (
+        "Prasad Availability Mode:",
+        "Official Online Prasad Portal:",
+        "Prasad Details & Price (INR):",
+    ),
+    "nearby": ("Nearby Places to Visit:",),
+    "senior": ("Senior Citizen Facilities:",),
+    "history": (
+        "Puranic Legend & Why a Jyotirlinga:",
+        "Documented History — Destruction & Reconstruction (dates CE):",
+        "Present Structure, Status & Administration:",
+    ),
+}
+
+_JYOTIRLING_TOPIC_LABELS = {
+    "overview": "Temple Guide",
+    "reach": "How to Reach",
+    "stay": "Stay",
+    "prasad": "Prasad",
+    "nearby": "Nearby Places",
+    "senior": "Senior Help",
+    "history": "History",
 }
 
 
@@ -1963,7 +2022,243 @@ def _is_placeholder_intent_answer(text: str) -> bool:
     return any(marker in low for marker in _PLACEHOLDER_ANSWER_MARKERS)
 
 
-def _expand_topic_search_query(intent_name: str, user_query: str) -> str:
+def _parse_jyotirling_from_answer(raw_content: str) -> tuple[str, str] | None:
+    """Parse (slug, topic) from stub/profile headers like '*Mahakaleshwar Jyotirlinga — Senior Help*'."""
+    text = str(raw_content or "").strip()
+    if not text:
+        return None
+    inner = ""
+    starred = re.search(r"\*([^*]+)\*", text)
+    if starred:
+        inner = starred.group(1).strip()
+    else:
+        inner = text.splitlines()[0].strip()
+    m = re.match(
+        r"(.+?)\s+Jyotirlinga\s*[—\u2013\-:]\s*(.+)$",
+        inner,
+        re.I,
+    )
+    if not m:
+        return None
+    place = re.sub(r"\s+", " ", m.group(1)).strip().lower()
+    label = re.sub(r"\s+", " ", m.group(2)).strip().lower()
+    slug = ""
+    for key, aliases in _JYOTIRLING_TEMPLE_SEARCH.items():
+        names = (key.replace("_", " "),) + tuple(a.lower() for a in aliases)
+        if place == key.replace("_", " ") or any(place == a or a in place for a in names):
+            slug = key
+            break
+    if not slug:
+        return None
+    topic = ""
+    for key, pretty in _JYOTIRLING_TOPIC_LABELS.items():
+        pretty_l = pretty.lower()
+        if label == pretty_l or label == key or key in label or pretty_l in label:
+            topic = key
+            break
+    if not topic:
+        return None
+    return slug, topic
+
+
+def _parse_jyotirling_intent(
+    intent_name: str,
+    user_query: str = "",
+    raw_content: str = "",
+) -> tuple[str, str] | None:
+    """Return (temple_slug, topic) for jy_* / menu_jy_* taps and title-only list replies."""
+    for raw in (intent_name, user_query):
+        key = str(raw or "").strip().lower()
+        if key.startswith("menu_"):
+            key = key[5:]
+        if key.startswith("jy_"):
+            key = key[3:]
+        elif not key.startswith(tuple(_JYOTIRLING_TEMPLE_SEARCH)):
+            continue
+        for slug in sorted(_JYOTIRLING_TEMPLE_SEARCH, key=len, reverse=True):
+            if key == slug:
+                return slug, "overview"
+            if key.startswith(slug + "_"):
+                topic = key[len(slug) + 1 :]
+                if topic in _JYOTIRLING_TOPIC_LABELS:
+                    return slug, topic
+    # send2 list taps often arrive as title-only ("Senior Help"); recover
+    # temple+topic from the resolved intent stub header when present.
+    return _parse_jyotirling_from_answer(raw_content)
+
+
+def _jyotirling_kb_blobs(tenant_id: str) -> list[str]:
+    """Load 12 Jyotirlingas PDF text/chunks for one tenant from Mongo/SQLite."""
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        return []
+    blobs: list[str] = []
+    try:
+        from db.core import use_mongodb
+        if use_mongodb():
+            from db.mongo import Repository
+            rows = Repository("knowledge_base").find_all(
+                {"tenant_id": tid}, limit=None,
+            ) or []
+            for row in rows:
+                title = str(row.get("title") or row.get("name") or row.get("filename") or "")
+                if "jyotirling" not in title.lower():
+                    continue
+                content = str(row.get("content") or "").strip()
+                if content:
+                    blobs.append(content)
+                chunks = row.get("chunks_json")
+                if isinstance(chunks, list):
+                    blobs.extend(str(c).strip() for c in chunks if str(c or "").strip())
+        else:
+            from database import get_db_context
+            with get_db_context() as conn:
+                rows = conn.execute(
+                    "SELECT title, content, chunks_json FROM knowledge_base WHERE tenant_id=?",
+                    (tid,),
+                ).fetchall()
+            import json as _json
+            for row in rows or []:
+                title = str(row[0] or "")
+                if "jyotirling" not in title.lower():
+                    continue
+                content = str(row[1] or "").strip()
+                if content:
+                    blobs.append(content)
+                raw_chunks = row[2]
+                if raw_chunks:
+                    chunks = raw_chunks if isinstance(raw_chunks, list) else _json.loads(raw_chunks)
+                    if isinstance(chunks, list):
+                        blobs.extend(str(c).strip() for c in chunks if str(c or "").strip())
+    except Exception:
+        logger.debug("jyotirling KB load failed for %s", tid, exc_info=True)
+    return blobs
+
+
+def _jyotirling_profile_block(blobs: list[str], slug: str) -> str:
+    """Join KB text that belongs to one temple profile."""
+    aliases = _JYOTIRLING_TEMPLE_SEARCH.get(slug) or ()
+    if not aliases:
+        return ""
+    # Prefer full document content, then chunks mentioning the temple.
+    full = "\n\n".join(blobs)
+    # Split on numbered temple headers when present.
+    parts = re.split(
+        r"(?m)(?=^\d{1,2}\.\s+(?:Somnath|Mallikarjuna|Mahakaleshwar|Omkareshwar|Kedarnath|"
+        r"Bhimashankar|Kashi Vishwanath|Trimbakeshwar|Vaidyanath|Nageshwar|"
+        r"Ramanathaswamy|Grishneshwar)\b)",
+        full,
+    )
+    # PDF includes a TOC with the same numbered headers; those stubs must not
+    # win over the later labeled profile (Region / Senior Citizen Facilities / …).
+    profile_markers = (
+        "region:",
+        "senior citizen facilities:",
+        "nearest airport:",
+        "puranic legend",
+        "official website:",
+        "nearby accommodations:",
+    )
+
+    def _is_toc_stub(text: str) -> bool:
+        head = text[:220]
+        return bool(re.search(r"\.{4,}\s*\d+\s*$", head, re.M)) or (
+            "--- page" in text[:280].lower() and len(text) < 600
+        )
+
+    candidates: list[str] = []
+    for part in parts:
+        text = (part or "").strip()
+        if not text:
+            continue
+        head = text[:160].lower()
+        if not any(a.lower() in head for a in aliases):
+            continue
+        if _is_toc_stub(text):
+            continue
+        candidates.append(text)
+
+    if candidates:
+        # Prefer the richest labeled profile section for this temple.
+        def _score(text: str) -> tuple[int, int]:
+            low = text.lower()
+            marker_hits = sum(1 for m in profile_markers if m in low)
+            return marker_hits, len(text)
+
+        return max(candidates, key=_score)
+
+    # Fallback: concatenate chunks that mention the temple strongly.
+    picked = []
+    for blob in blobs:
+        low = blob.lower()
+        if any(a.lower() in low for a in aliases):
+            picked.append(blob.strip())
+    return "\n\n".join(picked)
+
+
+def _extract_labeled_field(block: str, label: str) -> str:
+    pat = re.compile(
+        rf"{re.escape(label)}\s*(.*?)(?=\n(?:[A-Z][A-Za-z0-9 /&()'—\-]{{3,90}}:|"
+        rf"\d{{1,2}}\.\s+[A-Z]|History & Legend|Logistics & Travel|History Sources:)|$)",
+        re.S,
+    )
+    m = pat.search(block or "")
+    if not m:
+        return ""
+    val = re.sub(r"\n{3,}", "\n\n", m.group(1)).strip()
+    val = re.sub(r"[ \t]{2,}", " ", val)
+    return val[:1800]
+
+
+def _jyotirling_answer_from_kb(tenant_id: str, slug: str, topic: str) -> str:
+    """Deterministic answer from the uploaded 12 Jyotirlingas PDF in knowledge_base."""
+    blobs = _jyotirling_kb_blobs(tenant_id)
+    if not blobs:
+        return ""
+    block = _jyotirling_profile_block(blobs, slug)
+    if not block:
+        return ""
+    fields = _JYOTIRLING_TOPIC_FIELDS.get(topic) or ()
+    label = _JYOTIRLING_TOPIC_LABELS.get(topic) or topic.replace("_", " ").title()
+    title = (_JYOTIRLING_TEMPLE_SEARCH.get(slug) or (slug,))[0]
+    lines = [f"*{title} Jyotirlinga — {label}*", ""]
+    for field in fields:
+        val = _extract_labeled_field(block, field)
+        if not val:
+            continue
+        lines.append(f"*{field.rstrip(':')}*")
+        lines.append(val)
+        lines.append("")
+    body = "\n".join(lines).strip()
+    if len(body) < 80:
+        # Keyword scrape inside the temple block when labeled fields miss.
+        keys = {
+            "senior": ("senior citizen", "wheelchair", "elderly", "priority"),
+            "reach": ("airport", "railway", "road", "bus"),
+            "stay": ("accommodation", "guest house", "dharamshala", "hotel"),
+            "prasad": ("prasad", "prasadam", "laddu"),
+            "nearby": ("nearby places", "to visit"),
+            "history": ("puranic", "legend", "history"),
+            "overview": ("region:", "official website", "administration"),
+        }.get(topic, ())
+        hits = []
+        for para in re.split(r"\n{2,}", block):
+            low = para.lower()
+            if any(k in low for k in keys) and len(para.strip()) > 40:
+                hits.append(para.strip()[:900])
+            if len(hits) >= 3:
+                break
+        if not hits:
+            return ""
+        body = f"*{title} Jyotirlinga — {label}*\n\n" + "\n\n".join(hits)
+    return body[:4500]
+
+
+def _expand_topic_search_query(
+    intent_name: str,
+    user_query: str,
+    raw_content: str = "",
+) -> str:
     """Build a place+topic retrieval query so menu taps find dates/contacts."""
     parts: list[str] = []
     for raw in (intent_name, user_query):
@@ -1974,21 +2269,29 @@ def _expand_topic_search_query(intent_name: str, user_query: str) -> str:
     key = str(intent_name or user_query or "").strip().lower()
     if key.startswith("menu_"):
         key = key[5:]
-    place = topic = ""
-    for prefix in sorted(_SPIRITUAL_PLACE_QUERY, key=len, reverse=True):
-        if key == prefix or key.startswith(prefix + "_"):
-            place = prefix
-            topic = key[len(prefix) + 1 :] if key.startswith(prefix + "_") else ""
-            break
-    if place:
-        parts.append(_SPIRITUAL_PLACE_QUERY[place])
-    if topic and topic in _SPIRITUAL_TOPIC_QUERY:
-        parts.append(_SPIRITUAL_TOPIC_QUERY[topic])
-    elif any(t in key for t in _SPIRITUAL_TOPIC_QUERY):
-        for t, q in _SPIRITUAL_TOPIC_QUERY.items():
-            if t in key:
-                parts.append(q)
+
+    parsed = _parse_jyotirling_intent(intent_name, user_query, raw_content)
+    if parsed:
+        slug, topic = parsed
+        parts.extend(_JYOTIRLING_TEMPLE_SEARCH.get(slug) or ())
+        parts.append(_SPIRITUAL_TOPIC_QUERY.get(topic, topic))
+        parts.append("12 Jyotirlingas")
+    else:
+        place = topic = ""
+        for prefix in sorted(_SPIRITUAL_PLACE_QUERY, key=len, reverse=True):
+            if key == prefix or key.startswith(prefix + "_"):
+                place = prefix
+                topic = key[len(prefix) + 1 :] if key.startswith(prefix + "_") else ""
                 break
+        if place:
+            parts.append(_SPIRITUAL_PLACE_QUERY[place])
+        if topic and topic in _SPIRITUAL_TOPIC_QUERY:
+            parts.append(_SPIRITUAL_TOPIC_QUERY[topic])
+        elif any(t in key for t in _SPIRITUAL_TOPIC_QUERY):
+            for t, q in _SPIRITUAL_TOPIC_QUERY.items():
+                if t in key:
+                    parts.append(q)
+                    break
     # Always bias retrieval toward concrete pilgrim facts.
     parts.append("dates timings place address contact helpline phone calendar")
     # Preserve order while dropping duplicates / empties.
@@ -2077,7 +2380,17 @@ async def synthesize_intent_answer(
     if len(raw_content) >= 200 and not is_stub:
         return await _finish(_format_answer_lines(raw_content))
 
-    search_query = _expand_topic_search_query(intent_name, user_query)
+    # Jyotirlinga topic taps: answer from the uploaded PDF in knowledge_base
+    # (deterministic DB extract) so Senior Help / How to Reach etc. are never
+    # left as "Ask your question…" stubs when the PDF is present.
+    jy_parsed = _parse_jyotirling_intent(intent_name, user_query, raw_content)
+    if jy_parsed:
+        jy_slug, jy_topic = jy_parsed
+        kb_answer = _jyotirling_answer_from_kb(resolved_tenant, jy_slug, jy_topic)
+        if kb_answer and len(kb_answer.strip()) >= 80:
+            return await _finish(_format_answer_lines(kb_answer))
+
+    search_query = _expand_topic_search_query(intent_name, user_query, raw_content)
     # Placeholder "Ask your question…" stubs must not count as grounded evidence.
     profile_for_retrieval = "" if is_stub else raw_content
 
@@ -2096,6 +2409,12 @@ async def synthesize_intent_answer(
     sources = retrieval_meta.get("sources") or []
     has_corpus = any(src in ("tenant_faq", "tenant_kb") for src in sources)
     if is_stub and not has_corpus:
+        # Last chance: Jyotirlinga PDF lookup again (title may differ slightly).
+        if jy_parsed:
+            jy_slug, jy_topic = jy_parsed
+            kb_answer = _jyotirling_answer_from_kb(resolved_tenant, jy_slug, jy_topic)
+            if kb_answer and len(kb_answer.strip()) >= 80:
+                return await _finish(_format_answer_lines(kb_answer))
         return await _finish(UNKNOWN_ANSWER)
     if not retrieval_meta.get("evidence"):
         return _append_signature(UNKNOWN_ANSWER, resolved_tenant)

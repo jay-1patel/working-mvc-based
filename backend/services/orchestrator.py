@@ -569,9 +569,19 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
             logger.debug("location pin send skipped for %s: %s", wa_id, loc_exc)
         if intent_reply:
             from faq.service import synthesize_intent_answer
+            # Prefer stable menu/intent ids over title-only send2 taps
+            # ("Senior Help") so Jyotirlinga KB lookup can resolve the temple.
+            intent_key = message
+            try:
+                from services.menu_hierarchy import resolve_button_id
+                resolved_id = resolve_button_id(tenant_id, message, wa_id=wa_id)
+                if resolved_id:
+                    intent_key = resolved_id
+            except Exception:
+                pass
             synthesized = await synthesize_intent_answer(
                 raw_content=intent_reply,
-                intent_name=message,
+                intent_name=intent_key,
                 user_query=message,
                 tenant_id=tenant_id,
                 wa_id=wa_id,

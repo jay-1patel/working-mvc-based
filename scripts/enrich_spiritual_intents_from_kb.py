@@ -98,7 +98,6 @@ PLACE_LABELS = {
     "north_temples": "North Temples",
     "south_temples": "South Temples",
     "gujarat": "Gujarat Temples",
-    "jyotirling": "12 Jyotirlingas",
 }
 
 PLACE_DOC_HINTS = {
@@ -110,7 +109,6 @@ PLACE_DOC_HINTS = {
     "north_temples": ("north temple", "north india"),
     "south_temples": ("south temple", "south india"),
     "gujarat": ("gujarat", "somnath", "dwarka"),
-    "jyotirling": ("jyotirling", "jyotirlinga"),
 }
 
 TOPIC_SPECS = {

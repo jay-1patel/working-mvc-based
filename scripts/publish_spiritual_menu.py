@@ -67,12 +67,16 @@ def _merge_intents(default_intents: list, existing_intents: list) -> list:
         prev = existing_by_name.get(name)
         prev_answer = str((prev or {}).get("answer") or "")
         default_answer = str(row.get("answer") or "")
-        if (
-            prev
+        # Jyotirlinga topic answers stay as defaults (FAQ/KB synthesis) —
+        # do not re-attach removed hard-coded PDF bodies from older publishes.
+        keep_prev = (
+            not name.startswith("jy_")
+            and prev
             and prev_answer
             and not _is_placeholder(prev_answer)
             and (_is_placeholder(default_answer) or len(prev_answer) > len(default_answer))
-        ):
+        )
+        if keep_prev:
             row = {**row, "answer": prev_answer}
             for key in ("examples", "keywords", "enabled"):
                 if prev.get(key) not in (None, [], ""):

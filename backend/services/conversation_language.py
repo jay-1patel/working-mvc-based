@@ -103,7 +103,21 @@ _MENU_TITLE_I18N: dict[str, dict[str, str]] = {
     "menu_north_temples": {"en": "North Temples", "hi": "उत्तर मंदिर", "bn": "উত্তর মন্দির"},
     "menu_south_temples": {"en": "South Temples", "hi": "दक्षिण मंदिर", "bn": "দক্ষিণ মন্দির"},
     "menu_gujarat": {"en": "Best of Gujarat", "hi": "गुजरात मंदिर", "bn": "গুজরাট মন্দির"},
-    "menu_jyotirling": {"en": "12 Jyotirlingas", "hi": "१२ ज्योतिर्लिंग", "bn": "১২ জ্যোতির্লিঙ্গ"},
+    "menu_jyotirling": {
+        "en": "12 Jyotirlingas",
+        "hi": "१२ ज्योतिर्लिंग",
+        "bn": "১২ জ্যোতির্লিঙ্গ",
+    },
+    "menu_jyotirling_set1": {
+        "en": "Jyotirlingas 1-10",
+        "hi": "ज्योतिर्लिंग 1-10",
+        "bn": "জ্যোতির্লিঙ্গ ১-১০",
+    },
+    "menu_jyotirling_more": {
+        "en": "More Jyotirlingas",
+        "hi": "और ज्योतिर्लिंग",
+        "bn": "আরও জ্যোতির্লিঙ্গ",
+    },
 }
 
 # Topic-row suffixes (menu_<place>_darshan → localized topic title).
@@ -116,6 +130,13 @@ _TOPIC_SUFFIX_I18N: dict[str, dict[str, str]] = {
     "_bathing": {"en": "Holy Bathing", "hi": "पवित्र स्नान", "bn": "পবিত্র স্নান"},
     "_calendar": {"en": "Calendar", "hi": "पंचांग", "bn": "ক্যালেন্ডার"},
     "_emergency": {"en": "Emergency", "hi": "आपातकाल", "bn": "জরুরি"},
+    # 12 Jyotirlingas per-temple topics (from reference PDF)
+    "_overview": {"en": "Temple Guide", "hi": "मंदिर गाइड", "bn": "মন্দির গাইড"},
+    "_reach": {"en": "How to Reach", "hi": "कैसे पहुँचें", "bn": "কীভাবে যাবেন"},
+    "_prasad": {"en": "Prasad", "hi": "प्रसाद", "bn": "প্রসাদ"},
+    "_nearby": {"en": "Nearby Places", "hi": "नज़दीकी स्थान", "bn": "কাছের স্থান"},
+    "_senior": {"en": "Senior Help", "hi": "वरिष्ठ सहायता", "bn": "বয়স্ক সহায়তা"},
+    "_history": {"en": "History", "hi": "इतिहास", "bn": "ইতিহাস"},
 }
 
 _CTX_KEY = "preferred_lang"

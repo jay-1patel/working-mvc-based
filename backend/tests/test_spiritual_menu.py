@@ -76,6 +76,43 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         self.assertGreaterEqual(len(gs), 5)
         self.assertTrue(all(b.intent for b in gs))
 
+    def test_jyotirling_lists_all_twelve_temples(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        chooser = submenus.get("menu_jyotirling") or []
+        self.assertEqual(
+            [b.get("id") for b in chooser],
+            ["menu_jyotirling_set1", "menu_jyotirling_more"],
+        )
+        part1 = submenus.get("menu_jyotirling_set1") or []
+        part2 = submenus.get("menu_jyotirling_more") or []
+        self.assertEqual(len(part1), 10)
+        self.assertEqual(len(part2), 2)
+        self.assertEqual(part1[0].get("id"), "menu_jy_somnath")
+        self.assertEqual(part1[-1].get("id"), "menu_jy_nageshwar")
+        self.assertEqual(
+            [b.get("id") for b in part2],
+            ["menu_jy_ramanathaswamy", "menu_jy_grishneshwar"],
+        )
+        temple_rows = submenus.get("menu_temples") or []
+        temple_ids = [b.get("id") for b in temple_rows if isinstance(b, dict)]
+        self.assertIn("menu_jyotirling", temple_ids)
+        self.assertNotIn("menu_jyotirling_more", temple_ids)
+        for row in part1 + part2:
+            self.assertTrue(row.get("opens_submenu"))
+            self.assertIn(row["opens_submenu"], submenus)
+            topics = submenus[row["opens_submenu"]]
+            titles = [t.get("title") for t in topics]
+            for needed in ("Temple Guide", "How to Reach", "Prasad", "History"):
+                self.assertIn(needed, titles, row.get("id"))
+        intents = {
+            i.get("name"): i
+            for i in (layer.get("intents") or [])
+            if isinstance(i, dict)
+        }
+        self.assertIn("jy_somnath_reach", intents)
+        self.assertTrue(str((intents["jy_somnath_reach"] or {}).get("answer") or "").strip())
+
 
 
 class SpiritualMenuCatalogStatusTests(unittest.TestCase):
@@ -134,6 +171,68 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 for r in (s.get("rows") or [])
             ]
         self.assertEqual(ids, ["menu_kumbh", "menu_gangasagar"])
+
+    async def test_jyotirling_menus_send_ten_and_two(self):
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_hierarchy, whatsapp_sender as sender
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        menu_hierarchy._profile = lambda tid, wa="": profile
+
+        def _ids(payload):
+            if payload.get("type") == "buttons":
+                return [
+                    b.get("id") or (b.get("reply") or {}).get("id")
+                    for b in payload.get("buttons") or []
+                ]
+            return [
+                r.get("id")
+                for s in (payload.get("sections") or [])
+                for r in (s.get("rows") or [])
+            ]
+
+        tokens = sender.begin_capture(capture_only=True)
+        try:
+            chooser = await menu_hierarchy.handle_submenu_action(
+                "919999999999", "12 Jyotirlingas",
+                tenant_id="spiritual", pressed_id="menu_jyotirling",
+            )
+            msgs0 = sender.drain_captured()
+            first = await menu_hierarchy.handle_submenu_action(
+                "919999999999", "Jyotirlingas 1-10",
+                tenant_id="spiritual", pressed_id="menu_jyotirling_set1",
+            )
+            msgs1 = sender.drain_captured()
+            more = await menu_hierarchy.handle_submenu_action(
+                "919999999999", "More Jyotirlingas",
+                tenant_id="spiritual", pressed_id="menu_jyotirling_more",
+            )
+            msgs2 = sender.drain_captured()
+        finally:
+            sender.end_capture(tokens)
+
+        self.assertTrue(chooser and chooser.get("handled"))
+        self.assertEqual(chooser.get("submenu_id"), "menu_jyotirling")
+        self.assertEqual(
+            _ids(msgs0[0]),
+            ["menu_jyotirling_set1", "menu_jyotirling_more"],
+        )
+
+        self.assertTrue(first and first.get("handled"))
+        self.assertEqual(first.get("submenu_id"), "menu_jyotirling_set1")
+        self.assertEqual(len(_ids(msgs1[0])), 10)
+        self.assertEqual(_ids(msgs1[0])[0], "menu_jy_somnath")
+
+        self.assertTrue(more and more.get("handled"))
+        self.assertEqual(more.get("submenu_id"), "menu_jyotirling_more")
+        self.assertEqual(
+            _ids(msgs2[0]),
+            ["menu_jy_ramanathaswamy", "menu_jy_grishneshwar"],
+        )
 
     async def test_localized_melas_title_opens_submenu_send2(self):
         """Send2 delivers Hindi list title मेले, not menu_melas."""

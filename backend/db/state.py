@@ -45,12 +45,15 @@ def _resolve_tenant_id(wa_id: str, tenant_id: Optional[str] = None) -> str:
 
 
 def get_user_state(wa_id: str, tenant_id: Optional[str] = None) -> dict:
+    explicit_tenant = bool(str(tenant_id or "").strip())
     tid = _resolve_tenant_id(wa_id, tenant_id)
     if use_mongodb():
         from .mongo import Repository
         repo = Repository("user_states")
         row = repo.find_one({"tenant_id": tid, "wa_id": wa_id})
-        if row is None:
+        # Never borrow another tenant's state for the same wa_id when the
+        # caller pinned a tenant (multi-number customers use auto + spiritual).
+        if row is None and not explicit_tenant:
             row = repo.find_one({"wa_id": wa_id})
         if row:
             result = dict(row)
@@ -72,7 +75,7 @@ def get_user_state(wa_id: str, tenant_id: Optional[str] = None) -> dict:
             "SELECT * FROM user_states WHERE tenant_id = ? AND wa_id = ?",
             (tid, wa_id),
         ).fetchone()
-        if row is None:
+        if row is None and not explicit_tenant:
             # Legacy fallback: wa_id-only row before composite migration completed
             row = conn.execute(
                 "SELECT * FROM user_states WHERE wa_id = ? LIMIT 1",

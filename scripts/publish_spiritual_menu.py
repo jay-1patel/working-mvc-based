@@ -33,6 +33,57 @@ from shared.tenancy.loader import reload_profile  # noqa: E402
 
 TENANT_ID = "spiritual"
 
+_PLACEHOLDER_MARKERS = (
+    "will be shared here",
+    "details will be shared",
+    "to be updated",
+    "coming soon",
+    "ask your question about",
+)
+
+
+def _is_placeholder(text: str) -> bool:
+    raw = (text or "").strip()
+    if not raw:
+        return True
+    low = raw.lower()
+    return any(m in low for m in _PLACEHOLDER_MARKERS)
+
+
+def _merge_intents(default_intents: list, existing_intents: list) -> list:
+    """Keep enriched KB answers when menu republish would otherwise stub them."""
+    existing_by_name = {
+        str(i.get("name")): i
+        for i in (existing_intents or [])
+        if isinstance(i, dict) and i.get("name")
+    }
+    merged: list = []
+    seen: set[str] = set()
+    for row in deepcopy(default_intents or []):
+        if not isinstance(row, dict) or not row.get("name"):
+            continue
+        name = str(row["name"])
+        seen.add(name)
+        prev = existing_by_name.get(name)
+        prev_answer = str((prev or {}).get("answer") or "")
+        default_answer = str(row.get("answer") or "")
+        if (
+            prev
+            and prev_answer
+            and not _is_placeholder(prev_answer)
+            and (_is_placeholder(default_answer) or len(prev_answer) > len(default_answer))
+        ):
+            row = {**row, "answer": prev_answer}
+            for key in ("examples", "keywords", "enabled"):
+                if prev.get(key) not in (None, [], ""):
+                    row[key] = prev.get(key)
+        merged.append(row)
+    for name, prev in existing_by_name.items():
+        if name in seen:
+            continue
+        merged.append(deepcopy(prev))
+    return merged
+
 
 def main() -> int:
     defaults = get_vertical_defaults("spiritual")
@@ -65,7 +116,10 @@ def main() -> int:
         "vocabulary": defaults.get("vocabulary") or base.get("vocabulary") or {},
         "prompt": defaults.get("prompt") or base.get("prompt") or {},
         "features": features,
-        "intents": deepcopy(defaults.get("intents") or []),
+        "intents": _merge_intents(
+            defaults.get("intents") or [],
+            base.get("intents") or [],
+        ),
         "menu": deepcopy(defaults.get("menu") or {}),
         "guardrails": defaults.get("guardrails") or base.get("guardrails") or {},
         "business_hours": defaults.get("business_hours") or base.get("business_hours") or {},

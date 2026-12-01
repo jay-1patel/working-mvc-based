@@ -78,31 +78,46 @@ def answer_for_button(wa_id: str, button_id: str, tenant_id=None) -> str | None:
         return None
     raw_id = (button_id or "").strip()
     clean_id = raw_id.replace("intent:", "").replace("menu_", "").strip()
-    for b in profile.menu.buttons:
-        if b.id == raw_id and getattr(b, "intent", None):
-            return answer_for_intent(wa_id, b.intent, tenant_id=tenant_id or profile.tenant_id)
+    tid = tenant_id or profile.tenant_id
+    # Main menu + nested submenu rows (spiritual topic leaves live only in submenus).
+    candidates = list(getattr(profile.menu, "buttons", None) or [])
+    submenus = getattr(profile.menu, "submenus", None) or {}
+    if isinstance(submenus, dict):
+        for rows in submenus.values():
+            candidates.extend(list(rows or []))
+    for b in candidates:
+        if str(getattr(b, "id", "") or "") == raw_id and getattr(b, "intent", None):
+            return answer_for_intent(wa_id, b.intent, tenant_id=tid)
     # Direct intent lookup (e.g. careers, technologies, projects, benefits)
-    ans = answer_for_intent(wa_id, clean_id, tenant_id=tenant_id or profile.tenant_id)
+    ans = answer_for_intent(wa_id, clean_id, tenant_id=tid)
     if ans:
         return ans
-    return answer_for_intent(wa_id, raw_id, tenant_id=tenant_id or profile.tenant_id)
+    return answer_for_intent(wa_id, raw_id, tenant_id=tid)
 
 
 def answer_for_menu_title(wa_id: str, text: str, tenant_id=None) -> str | None:
     """Answer text for a tapped profile menu row, matched by its TITLE.
 
     send2.digital delivers a list-row tap to the poller as plain title text
-    (e.g. ``"💼  Career"``), with no button id. The poller therefore cannot use
-    ``answer_for_button``, so the title is resolved back to the profile row and
-    dispatched on the row's intent — the title never enters an LLM/RAG lookup.
-
-    Exact, emoji/case/space-insensitive match with singular/plural support.
+    (e.g. ``"💼  Career"`` or localized ``"मेले"``), with no button id. Resolve
+    title → row id (incl. i18n aliases), then dispatch on intent.
     """
     if not (text or "").strip():
         return None
     profile = _profile(tenant_id, wa_id)
     if profile is None:
         return None
+    tid = tenant_id or profile.tenant_id
+    try:
+        try:
+            from services.menu_hierarchy import resolve_button_id
+        except ImportError:
+            from backend.services.menu_hierarchy import resolve_button_id
+        resolved = resolve_button_id(tid, text, wa_id=wa_id)
+        if resolved:
+            return answer_for_button(wa_id, resolved, tenant_id=tid)
+    except Exception:
+        pass
     target = _clean_title(text)
     if not target:
         return None
@@ -120,10 +135,10 @@ def answer_for_menu_title(wa_id: str, text: str, tenant_id=None) -> str | None:
         if not matched:
             continue
         if intent:
-            ans = answer_for_intent(wa_id, intent, tenant_id=tenant_id or profile.tenant_id)
+            ans = answer_for_intent(wa_id, intent, tenant_id=tid)
             if ans:
                 return ans
-        return answer_for_button(wa_id, b.id, tenant_id=tenant_id or profile.tenant_id)
+        return answer_for_button(wa_id, b.id, tenant_id=tid)
     return None
 
 

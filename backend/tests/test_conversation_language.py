@@ -33,6 +33,39 @@ class ConversationLanguageTests(unittest.TestCase):
         self.assertEqual(lang.localized_menu_title("menu_temples", "bn"), "মন্দির")
         self.assertEqual(lang.localized_menu_title("menu_yatras", "en"), "Yatras")
 
+    def test_localize_interactive_buttons_uses_preferred_lang(self):
+        with patch.object(lang, "get_preferred_lang", return_value="hi"):
+            out = lang.localize_interactive_buttons(
+                "wa-1",
+                [
+                    {"id": "menu_yatras", "title": "Yatras"},
+                    {"id": "menu_temples", "title": "Temples"},
+                    {"id": "menu_change_language", "title": "Change Language"},
+                ],
+                tenant_id="spiritual",
+            )
+        titles = [b["title"] for b in out]
+        self.assertEqual(titles, ["यात्राएँ", "मंदिर", "भाषा बदलें"])
+
+    def test_localize_list_sections_uses_preferred_lang(self):
+        with patch.object(lang, "get_preferred_lang", return_value="hi"):
+            out = lang.localize_list_sections(
+                "wa-1",
+                [{
+                    "title": "Options",
+                    "rows": [
+                        {"id": "menu_melas", "title": "Melas"},
+                        {"id": "menu_yatras", "title": "Yatras"},
+                    ],
+                }],
+                tenant_id="spiritual",
+            )
+        self.assertEqual(out[0]["title"], "विकल्प")
+        self.assertEqual(
+            [r["title"] for r in out[0]["rows"]],
+            ["मेले", "यात्राएँ"],
+        )
+
     def test_get_preferred_lang_none_until_set(self):
         with patch.object(lang, "_state", return_value={"lang": "en", "context_json": {}}):
             self.assertIsNone(lang.get_preferred_lang("wa-1", "spiritual"))
@@ -101,13 +134,39 @@ class ConversationLanguageTests(unittest.TestCase):
         import asyncio
         asyncio.run(_run())
 
-    def test_free_text_hindi_does_not_set_language_without_menu_tap(self):
+    def test_exact_language_title_sets_when_awaiting_send2(self):
+        """Send2 list taps arrive as title text (Hindi), not lang_hi."""
+        async def _run():
+            menu_text = (
+                "What would you like help with?\n\n"
+                "*Options*\n1. Melas\n2. Yatras\n\nReply with a number (*1*-*2*)"
+            )
+            with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
+                lang, "get_preferred_lang", return_value=None
+            ), patch.object(lang, "set_preferred_lang", return_value=True) as set_lang, patch.object(
+                lang, "_main_menu_stored_text", return_value=menu_text
+            ), patch(
+                "services.whatsapp_sender.send_text_message", return_value=True
+            ), patch(
+                "bots.customer_b2c.workflows._send_main_menu", return_value={"status": "menu_sent"}
+            ):
+                out = await lang.handle_language_action(
+                    "wa-1", "Hindi", tenant_id="spiritual", pressed_id="",
+                )
+                self.assertTrue(out and out.get("handled"))
+                self.assertEqual(out.get("lang"), "hi")
+                set_lang.assert_called_once()
+
+        import asyncio
+        asyncio.run(_run())
+
+    def test_free_text_hindi_sentence_does_not_set_language(self):
         async def _run():
             with patch.object(lang, "tenant_has_language_menu", return_value=True), patch.object(
                 lang, "get_preferred_lang", return_value=None
             ):
                 out = await lang.handle_language_action(
-                    "wa-1", "Hindi", tenant_id="spiritual", pressed_id="",
+                    "wa-1", "Hindi temples near Ganga", tenant_id="spiritual", pressed_id="",
                 )
                 self.assertIsNone(out)
 

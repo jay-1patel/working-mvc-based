@@ -282,11 +282,30 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                 "error": None,
             }
 
-        # If user clicked a menu or action button, clear any stale flow & state first
+        # If user clicked a menu or action button, clear any stale flow & state first.
+        # Keep preferred_lang — wiping it made nested menus fall back to English
+        # after Hindi/Bengali was chosen (Send2 often returns menu_* ids on tap).
         if message and (message.startswith(("menu_", "b2c_", "flow:", "flow_")) or clean_btn.startswith("menu_")):
             flow_runner.clear_flow(wa_id)
-            set_user_state(wa_id, menu_state, {}, tenant_id=tenant_id)
-            user_state = (menu_state, "{}")
+            keep_ctx = {}
+            keep_lang = None
+            try:
+                cur = get_user_state(wa_id, tenant_id=tenant_id) or {}
+                cur_ctx = cur.get("context_json") if isinstance(cur.get("context_json"), dict) else {}
+                for key in (
+                    "preferred_lang",
+                    "preferred_lang_set",
+                    "active_submenu_id",
+                ):
+                    if key in cur_ctx:
+                        keep_ctx[key] = cur_ctx[key]
+                keep_lang = cur.get("lang") or None
+            except Exception:
+                pass
+            set_user_state(
+                wa_id, menu_state, keep_ctx, lang=keep_lang, tenant_id=tenant_id,
+            )
+            user_state = (menu_state, json.dumps(keep_ctx))
 
         # 1. If user is currently running a flow, advance the flow with their reply
         if flow_runner.is_running(wa_id):
@@ -430,6 +449,29 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                 }
         except Exception as exc:
             logger.debug("language gate failed for %s: %s", wa_id, exc)
+
+        # 1b3c. Send2 list taps often arrive as localized titles ("मेले"),
+        # not row ids (menu_melas). Rewrite to the stable id for all handlers.
+        try:
+            try:
+                from services import menu_hierarchy
+            except ImportError:
+                from backend.services import menu_hierarchy
+            resolved_id = menu_hierarchy.resolve_button_id(
+                tenant_id, message, wa_id=wa_id,
+            )
+            if resolved_id:
+                if resolved_id != message:
+                    logger.info(
+                        "MENU_TITLE_RESOLVED | wa_id=%s | from=%r | to=%s | submenu=%s",
+                        wa_id,
+                        (message or "")[:40],
+                        resolved_id,
+                        menu_hierarchy.get_active_submenu(wa_id, tenant_id) or "-",
+                    )
+                message = resolved_id
+        except Exception as exc:
+            logger.debug("menu title resolve failed for %s: %s", wa_id, exc)
 
         # 1b4. Nested profile submenus (e.g. Melas → Gangasagar → topics).
         try:

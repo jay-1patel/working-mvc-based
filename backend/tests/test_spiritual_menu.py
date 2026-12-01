@@ -135,6 +135,193 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
             ]
         self.assertEqual(ids, ["menu_kumbh", "menu_gangasagar"])
 
+    async def test_localized_melas_title_opens_submenu_send2(self):
+        """Send2 delivers Hindi list title मेले, not menu_melas."""
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_hierarchy, whatsapp_sender as sender
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        menu_hierarchy._profile = lambda tid, wa="": profile
+        self.assertEqual(
+            menu_hierarchy.resolve_button_id("spiritual", "मेले"),
+            "menu_melas",
+        )
+        tokens = sender.begin_capture(capture_only=True)
+        try:
+            result = await menu_hierarchy.handle_submenu_action(
+                "919999999999", "मेले",
+                tenant_id="spiritual", pressed_id="",
+            )
+            msgs = sender.drain_captured()
+        finally:
+            sender.end_capture(tokens)
+        self.assertTrue(result and result.get("handled"))
+        self.assertEqual(result.get("submenu_id"), "menu_melas")
+        self.assertTrue(msgs)
+
+    def test_shared_topic_title_uses_active_submenu(self):
+        """Send2 title 'Spiritual Guide' must not always map to Kumbh."""
+        from unittest.mock import patch
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_hierarchy as mh
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        mh._profile = lambda tid, wa="": profile
+        # Without context → first match (Kumbh) — documents the collision.
+        self.assertEqual(
+            mh.resolve_button_id("spiritual", "Spiritual Guide"),
+            "menu_kumbh_guide",
+        )
+        with patch.object(mh, "get_active_submenu", return_value="menu_gangasagar"):
+            self.assertEqual(
+                mh.resolve_button_id(
+                    "spiritual", "Spiritual Guide", wa_id="919512777899",
+                ),
+                "menu_gangasagar_guide",
+            )
+            self.assertEqual(
+                mh.resolve_button_id(
+                    "spiritual", "मार्गदर्शन", wa_id="919512777899",
+                ),
+                "menu_gangasagar_guide",
+            )
+
+    def test_post_answer_contextual_buttons_are_hindi(self):
+        """Temple Arti follow-up chips must use preferred_lang titles."""
+        from unittest.mock import patch
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from shared.tenancy import loader
+        from backend.app.services.whatsapp.button_actions import get_contextual_buttons
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        with patch.object(loader, "get_tenant_profile", return_value=profile), patch(
+            "services.conversation_language.get_preferred_lang", return_value="hi",
+        ):
+            btns = get_contextual_buttons(
+                "menu_gangasagar_arti",
+                tenant_id="spiritual",
+                wa_id="919512777899",
+                limit=3,
+            )
+        titles = [b["title"] for b in btns]
+        self.assertTrue(titles)
+        self.assertTrue(
+            any("यात्रा" in t or "मंदिर" in t or "भाषा" in t or "मेले" in t for t in titles),
+            titles,
+        )
+        self.assertFalse(any(t in {"Yatras", "Temples", "Change Language"} for t in titles), titles)
+
+    async def test_gangasagar_submenu_titles_stay_hindi(self):
+        from unittest.mock import patch
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_hierarchy, whatsapp_sender as sender
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        menu_hierarchy._profile = lambda tid, wa="": profile
+        tokens = sender.begin_capture(capture_only=True)
+        try:
+            with patch(
+                "services.conversation_language.get_preferred_lang",
+                return_value="hi",
+            ):
+                result = await menu_hierarchy.handle_submenu_action(
+                    "919999999999", "menu_gangasagar",
+                    tenant_id="spiritual", pressed_id="menu_gangasagar",
+                )
+            msgs = sender.drain_captured()
+        finally:
+            sender.end_capture(tokens)
+        self.assertTrue(result and result.get("handled"))
+        payload = msgs[0]
+        if payload.get("type") == "buttons":
+            titles = [
+                (b.get("title") or (b.get("reply") or {}).get("title") or "")
+                for b in payload.get("buttons") or []
+            ]
+        else:
+            titles = [
+                r.get("title") or ""
+                for s in (payload.get("sections") or [])
+                for r in (s.get("rows") or [])
+            ]
+        self.assertTrue(titles)
+        self.assertTrue(any("दर्शन" in t or "मार्गदर्शन" in t or "आरती" in t for t in titles), titles)
+
+
+class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
+    def test_expand_topic_search_query_includes_place_and_facts(self):
+        try:
+            from faq.service import _expand_topic_search_query, _is_placeholder_intent_answer
+        except Exception as exc:  # pragma: no cover - local ML asset gaps
+            self.skipTest(f"faq.service unavailable: {exc}")
+
+        q = _expand_topic_search_query("menu_gangasagar_calendar", "Calendar")
+        low = q.lower()
+        self.assertIn("gangasagar", low)
+        self.assertIn("calendar", low)
+        self.assertIn("dates", low)
+        self.assertIn("helpline", low)
+        self.assertTrue(
+            _is_placeholder_intent_answer(
+                "*Gangasagar Mela — Calendar*\n\nAsk your question about calendar at Gangasagar Mela."
+            )
+        )
+        self.assertFalse(
+            _is_placeholder_intent_answer(
+                "*Gangasagar Mela — Calendar*\n\n• Mela period: 09 Jan – 17 Jan 2027\n"
+                "• Primary bathing day: 15 January 2027\n• Helpline: 1070"
+            )
+        )
+
+    def test_menu_republish_keeps_enriched_answers(self):
+        import importlib.util
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parents[2] / "scripts" / "publish_spiritual_menu.py"
+        spec = importlib.util.spec_from_file_location("publish_spiritual_menu", path)
+        mod = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(mod)
+
+        defaults = [
+            {
+                "name": "gangasagar_calendar",
+                "answer": "*Gangasagar Mela — Calendar*\n\nAsk your question about calendar at Gangasagar Mela.",
+            }
+        ]
+        existing = [
+            {
+                "name": "gangasagar_calendar",
+                "answer": (
+                    "*Gangasagar Mela — Calendar*\n\n"
+                    "• Coverage window: 09 Jan – 17 Jan 2027\n"
+                    "• Primary bathing day: 15 January 2027\n"
+                    "• Place: Sagar Island, South 24 Parganas"
+                ),
+                "keywords": ["gangasagar", "calendar"],
+            }
+        ]
+        merged = mod._merge_intents(defaults, existing)
+        by_name = {i["name"]: i for i in merged}
+        self.assertIn("15 January 2027", by_name["gangasagar_calendar"]["answer"])
+        self.assertNotIn("Ask your question", by_name["gangasagar_calendar"]["answer"])
+
 
 if __name__ == "__main__":
     unittest.main()

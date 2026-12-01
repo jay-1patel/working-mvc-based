@@ -22,11 +22,16 @@ def log_webhook(
 ):
     # SECURITY FIX: Store payload hash instead of raw payload to prevent sensitive data leakage
     try:
+        from .timestamps import now_stamp
+
         payload_str = json.dumps(payload) if not isinstance(payload, str) else payload
         # Compute hash of the payload for secure storage
         payload_hash = hashlib.sha256(payload_str.encode('utf-8', errors='replace')).hexdigest()
         payload_size = len(payload_str)
-        created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        # DD-MM-YYYY wall clock — must match other collections. Do NOT use
+        # YYYY-MM-DD here: trim-by-created_at string-sort then deletes "01-…"
+        # days first and today's inbound rows vanish from webhook_logs.
+        created_at = now_stamp()
         if use_mongodb():
             from .mongo import Repository
             Repository("webhook_logs").insert({
@@ -77,7 +82,12 @@ def _trim_webhook_logs(conn, max_rows: int = WEBHOOK_LOG_MAX_ROWS):
             count = repo.count()
             if count > max_rows:
                 excess = count - max_rows
-                oldest = repo.find_all(sort=[("created_at", 1), ("id", 1)], limit=excess)
+                # Trim by insert order (_id), never by created_at strings.
+                # DD-MM-YYYY lexicographic order puts "01-12-…" before
+                # "30-11-…" so day-1 logs were deleted as soon as the
+                # collection hit WEBHOOK_LOG_MAX_ROWS — spiritual/auto
+                # inbound then "vanished" from the webhook_logs table.
+                oldest = repo.find_all(sort=[("_id", 1)], limit=excess)
                 ids = [row["id"] for row in oldest if row.get("id") is not None]
                 if ids:
                     repo.delete_many({"id": {"$in": ids}})
@@ -87,7 +97,7 @@ def _trim_webhook_logs(conn, max_rows: int = WEBHOOK_LOG_MAX_ROWS):
             excess = count - max_rows
             conn.execute(
                 "DELETE FROM webhook_logs WHERE id IN "
-                "(SELECT id FROM webhook_logs ORDER BY created_at ASC, id ASC LIMIT ?)",
+                "(SELECT id FROM webhook_logs ORDER BY id ASC LIMIT ?)",
                 (excess,),
             )
     except Exception as e:

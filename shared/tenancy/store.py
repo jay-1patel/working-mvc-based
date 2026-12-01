@@ -572,15 +572,27 @@ def find_tenant_by_phone_id(phone_id: str) -> Optional[str]:
     if not phone_id:
         return None
 
+    candidates = [phone_id]
+    digits = re.sub(r"\D", "", phone_id)
+    if digits and digits not in candidates:
+        candidates.append(digits)
+
     if use_mongodb():
-        row = _mongo_repo("tenants").find_one({"waba_phone_id": phone_id})
-        return row["id"] if row else None
+        repo = _mongo_repo("tenants")
+        for candidate in candidates:
+            row = repo.find_one({"waba_phone_id": candidate})
+            if row:
+                return row["id"]
+        return None
 
     with _db().get_db_context() as conn:
-        row = conn.execute(
-            "SELECT id FROM tenants WHERE waba_phone_id = ?", (phone_id,)
-        ).fetchone()
-    return row["id"] if row else None
+        for candidate in candidates:
+            row = conn.execute(
+                "SELECT id FROM tenants WHERE waba_phone_id = ?", (candidate,)
+            ).fetchone()
+            if row:
+                return row["id"]
+    return None
 
 
 def tenant_id_for_user(wa_id: str) -> Optional[str]:

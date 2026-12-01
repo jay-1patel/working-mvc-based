@@ -51,7 +51,35 @@ _UI: dict[str, dict[str, str]] = {
         "hi": "भाषा बदलें",
         "bn": "ভাষা বদলান",
     },
+    "options": {
+        "en": "Options",
+        "hi": "विकल्प",
+        "bn": "বিকল্প",
+    },
+    "menu": {
+        "en": "Menu",
+        "hi": "मेनू",
+        "bn": "মেনু",
+    },
+    "languages": {
+        "en": "Languages",
+        "hi": "भाषाएँ",
+        "bn": "ভাষা",
+    },
 }
+
+# Common list/button chrome labels → ui() keys (case-insensitive).
+_CHROME_LABELS = {
+    "options": "options",
+    "option": "options",
+    "menu": "menu",
+    "main menu": "menu",
+    "languages": "languages",
+    "language": "languages",
+    "change language": "change_language",
+}
+
+_INDIC_SCRIPT_RE = re.compile(r"[\u0900-\u097F\u0980-\u09FF]")
 
 _MENU_TITLE_I18N: dict[str, dict[str, str]] = {
     "menu_melas": {"en": "Melas", "hi": "मेले", "bn": "মেলা"},
@@ -66,6 +94,7 @@ _MENU_TITLE_I18N: dict[str, dict[str, str]] = {
     "lang_en": {"en": "English", "hi": "English", "bn": "English"},
     "lang_hi": {"en": "Hindi", "hi": "हिन्दी", "bn": "হিন্দি"},
     "lang_bn": {"en": "Bengali", "hi": "Bengali", "bn": "বাংলা"},
+    "main_menu": {"en": "Main Menu", "hi": "मुख्य मेनू", "bn": "মূল মেনু"},
     "menu_kumbh": {"en": "Kumbh Mela", "hi": "कुंभ मेला", "bn": "কুম্ভ মেলা"},
     "menu_gangasagar": {"en": "Gangasagar Mela", "hi": "गंगासागर मेला", "bn": "গঙ্গাসাগর মেলা"},
     "menu_rath_yatra": {"en": "Jagannath Rath", "hi": "रथ यात्रा", "bn": "রথযাত্রা"},
@@ -266,36 +295,162 @@ def split_menu_buttons(buttons: list) -> tuple[list, list]:
     return lang_btns, content_btns
 
 
+def needs_outbound_translation(text: str, lang: str | None) -> bool:
+    """True when free text still looks English while conversation lang is HI/BN."""
+    code = str(lang or "").strip().lower()
+    raw = str(text or "").strip()
+    if not raw or code not in SUPPORTED_LANGS or code == DEFAULT_LANG:
+        return False
+    if _INDIC_SCRIPT_RE.search(raw):
+        return False
+    return bool(re.search(r"[A-Za-z]{3,}", raw))
+
+
+def localize_chrome_label(text: str, lang: str) -> str:
+    """Map short English chrome labels (Options / Menu / …) into ``lang``."""
+    key = _CHROME_LABELS.get(_norm(text))
+    if not key:
+        return text
+    return ui(key, lang)
+
+
+def localize_interactive_buttons(
+    wa_id: str,
+    buttons: list | None,
+    *,
+    tenant_id: str | None = None,
+) -> list:
+    """Force reply-button titles into the selected conversation language."""
+    lang = get_preferred_lang(wa_id, tenant_id)
+    if not lang or lang == DEFAULT_LANG or not buttons:
+        return list(buttons or [])
+    out: list = []
+    for b in buttons:
+        if not isinstance(b, dict):
+            out.append(b)
+            continue
+        if isinstance(b.get("reply"), dict):
+            nb = dict(b)
+            nr = dict(b["reply"])
+            bid = str(nr.get("id") or "")
+            title = str(nr.get("title") or "")
+            if bid:
+                title = localized_menu_title(bid, lang, title)
+            else:
+                title = localize_chrome_label(title, lang)
+            nr["title"] = str(title)[:20]
+            nb["reply"] = nr
+            out.append(nb)
+            continue
+        nb = dict(b)
+        bid = str(nb.get("id") or "")
+        title = str(nb.get("title") or "")
+        if bid:
+            title = localized_menu_title(bid, lang, title)
+        else:
+            title = localize_chrome_label(title, lang)
+        nb["title"] = str(title)[:20]
+        out.append(nb)
+    return out
+
+
+def localize_list_sections(
+    wa_id: str,
+    sections: list | None,
+    *,
+    tenant_id: str | None = None,
+) -> list:
+    """Force list-row titles into the selected conversation language."""
+    lang = get_preferred_lang(wa_id, tenant_id)
+    if not lang or lang == DEFAULT_LANG or not sections:
+        return list(sections or [])
+    out: list = []
+    for sec in sections:
+        if not isinstance(sec, dict):
+            out.append(sec)
+            continue
+        ns = dict(sec)
+        sec_title = str(ns.get("title") or "")
+        if sec_title:
+            ns["title"] = localize_chrome_label(sec_title, lang)[:24]
+        rows = []
+        for row in ns.get("rows") or []:
+            if not isinstance(row, dict):
+                rows.append(row)
+                continue
+            nr = dict(row)
+            bid = str(nr.get("id") or "")
+            title = str(nr.get("title") or "")
+            if bid:
+                title = localized_menu_title(bid, lang, title)
+            nr["title"] = str(title)[:24]
+            rows.append(nr)
+        ns["rows"] = rows
+        out.append(ns)
+    return out
+
+
+async def localize_outbound_text(
+    wa_id: str,
+    text: str,
+    *,
+    tenant_id: str | None = None,
+) -> str:
+    """Translate outbound free text into the selected language when still English."""
+    lang = get_preferred_lang(wa_id, tenant_id)
+    if not needs_outbound_translation(text, lang):
+        # Still map known chrome one-liners without an LLM round-trip.
+        if lang and lang != DEFAULT_LANG:
+            mapped = localize_chrome_label(text, lang)
+            if mapped != text:
+                return mapped
+        return text
+    return await translate_text(text, lang)
+
+
 def apply_localized_titles(items: list, lang: str) -> list:
     """Return MenuItem-like objects / dicts with titles localized when known."""
     code = lang if lang in SUPPORTED_LANGS else "en"
     out = []
     for it in items or []:
-        if hasattr(it, "id"):
-            title = localized_menu_title(it.id, code, getattr(it, "title", "") or "")
-            # MenuItem is typically a simple object — copy via type if possible
-            try:
-                from services.menu_service import MenuItem
-
-                out.append(
-                    MenuItem(
-                        id=it.id,
-                        title=title[:20],
-                        description=(getattr(it, "description", None) or "")[:72],
-                        section=getattr(it, "section", "Options") or "Options",
-                        icon=getattr(it, "icon", "") or "",
-                    )
-                )
-                continue
-            except Exception:
-                pass
         if isinstance(it, dict):
             bid = str(it.get("id") or "")
             row = dict(it)
             row["title"] = localized_menu_title(bid, code, str(it.get("title") or ""))[:20]
             out.append(row)
             continue
-        out.append(it)
+        bid = str(getattr(it, "id", "") or "")
+        if not bid:
+            out.append(it)
+            continue
+        title = localized_menu_title(bid, code, getattr(it, "title", "") or "")[:20]
+        if hasattr(it, "model_copy"):
+            try:
+                out.append(it.model_copy(update={"title": title}))
+                continue
+            except Exception:
+                pass
+        try:
+            from services.menu_service import MenuItem
+
+            out.append(
+                MenuItem(
+                    id=bid,
+                    title=title,
+                    description=(getattr(it, "description", None) or "")[:72],
+                    section=getattr(it, "section", "Options") or "Options",
+                    icon=getattr(it, "icon", "") or "",
+                )
+            )
+            continue
+        except Exception:
+            pass
+        out.append({
+            "id": bid,
+            "title": title,
+            "description": (getattr(it, "description", None) or "")[:72],
+            "section": getattr(it, "section", "Options") or "Options",
+        })
     return out
 
 
@@ -497,18 +652,31 @@ async def handle_language_action(
     tenant_id: str | None = None,
     pressed_id: str = "",
 ) -> Optional[dict[str, Any]]:
-    """Handle Change Language + lang_* picker taps only (not free-text)."""
+    """Handle Change Language + lang_* picker taps (and exact title labels).
+
+    Meta webhooks send row ids (``lang_hi``). Send2 ``incoming-report`` often
+    only has the row title (``Hindi``). Accept exact language titles while the
+    user still owes a first pick; longer free-text never sets language.
+    """
     pressed = str(pressed_id or "").strip()
     raw_message = str(message or "").strip()
     feature_on = tenant_has_language_menu(tenant_id)
     from_menu = is_language_button_id(pressed) or is_language_button_id(raw_message)
 
-    # Only explicit language / change-language button ids (list row id).
+    # Prefer explicit language / change-language button ids (list row id).
     choice = None
     if is_language_button_id(pressed):
         choice = parse_language_choice(pressed)
     elif is_language_button_id(raw_message):
         choice = parse_language_choice(raw_message)
+    elif feature_on:
+        # Send2 list taps → title only. parse_language_choice matches exact
+        # aliases ("Hindi") and rejects sentences ("Hindi temples near Ganga").
+        title_choice = parse_language_choice(pressed or raw_message)
+        awaiting = get_preferred_lang(wa_id, tenant_id) is None
+        if title_choice == "change" or (title_choice and awaiting):
+            choice = title_choice
+            from_menu = True
 
     if choice is None:
         return None

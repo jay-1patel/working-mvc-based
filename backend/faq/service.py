@@ -1922,6 +1922,88 @@ def _append_signature(text: str, tenant_id: str | None = None) -> str:
 # ---------------------------------------------------------------------------
 # New helper: synthesize raw intent/service answers via the LLM
 # ---------------------------------------------------------------------------
+_PLACEHOLDER_ANSWER_MARKERS = (
+    "will be shared here",
+    "details will be shared",
+    "to be updated",
+    "coming soon",
+    "ask your question about",
+)
+
+_SPIRITUAL_PLACE_QUERY = {
+    "kumbh": "Kumbh Mela Prayagraj Mahakumbh Sangam",
+    "gangasagar": "Gangasagar Mela Sagar Island Kapil Muni",
+    "rath_yatra": "Jagannath Rath Yatra Puri",
+    "char_dham": "Char Dham Yatra",
+    "sapta_puri": "Sapta Puri",
+    "north_temples": "North India temples",
+    "south_temples": "South India temples",
+    "gujarat": "Gujarat temples",
+    "jyotirling": "12 Jyotirlingas",
+}
+
+_SPIRITUAL_TOPIC_QUERY = {
+    "guide": "spiritual guide overview place dates how to visit",
+    "darshan": "temple darshan timings queue place",
+    "arti": "temple arti aarti timings schedule ritual",
+    "stay": "accommodation stay lodging tent dharamshala contact",
+    "travel": "travel how to reach ferry train bus transport timings",
+    "bathing": "holy bathing snan dates timings ghat place",
+    "calendar": "calendar dates panchang schedule muhurat timings window",
+    "emergency": "emergency helpline contact phone medical police",
+}
+
+
+def _is_placeholder_intent_answer(text: str) -> bool:
+    """True for empty / stub profile answers that must not count as evidence."""
+    raw = (text or "").strip()
+    if not raw:
+        return True
+    low = raw.lower()
+    return any(marker in low for marker in _PLACEHOLDER_ANSWER_MARKERS)
+
+
+def _expand_topic_search_query(intent_name: str, user_query: str) -> str:
+    """Build a place+topic retrieval query so menu taps find dates/contacts."""
+    parts: list[str] = []
+    for raw in (intent_name, user_query):
+        token = str(raw or "").strip()
+        if token:
+            parts.append(token)
+
+    key = str(intent_name or user_query or "").strip().lower()
+    if key.startswith("menu_"):
+        key = key[5:]
+    place = topic = ""
+    for prefix in sorted(_SPIRITUAL_PLACE_QUERY, key=len, reverse=True):
+        if key == prefix or key.startswith(prefix + "_"):
+            place = prefix
+            topic = key[len(prefix) + 1 :] if key.startswith(prefix + "_") else ""
+            break
+    if place:
+        parts.append(_SPIRITUAL_PLACE_QUERY[place])
+    if topic and topic in _SPIRITUAL_TOPIC_QUERY:
+        parts.append(_SPIRITUAL_TOPIC_QUERY[topic])
+    elif any(t in key for t in _SPIRITUAL_TOPIC_QUERY):
+        for t, q in _SPIRITUAL_TOPIC_QUERY.items():
+            if t in key:
+                parts.append(q)
+                break
+    # Always bias retrieval toward concrete pilgrim facts.
+    parts.append("dates timings place address contact helpline phone calendar")
+    # Preserve order while dropping duplicates / empties.
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in parts:
+        norm = " ".join(str(part).split())
+        low = norm.lower()
+        if not norm or low in seen:
+            continue
+        seen.add(low)
+        out.append(norm)
+    return " ".join(out)
+
+
 async def synthesize_intent_answer(
     raw_content: str,
     intent_name: str,
@@ -1991,30 +2073,30 @@ async def synthesize_intent_answer(
     # Substantial published profile answers (e.g. spiritual History from the
     # onboarding PDF) must be delivered as-is. Re-running the LLM mixed in
     # unrelated FAQ hits and produced empty WhatsApp bullets.
-    _stub_markers = (
-        "will be shared here",
-        "details will be shared",
-        "to be updated",
-        "coming soon",
-    )
-    if (
-        len(raw_content) >= 200
-        and not any(m in raw_content.lower() for m in _stub_markers)
-    ):
+    is_stub = _is_placeholder_intent_answer(raw_content)
+    if len(raw_content) >= 200 and not is_stub:
         return await _finish(_format_answer_lines(raw_content))
+
+    search_query = _expand_topic_search_query(intent_name, user_query)
+    # Placeholder "Ask your question…" stubs must not count as grounded evidence.
+    profile_for_retrieval = "" if is_stub else raw_content
 
     try:
         from services.unified_retrieval import build_grounded_context
     except ImportError:
         from backend.services.unified_retrieval import build_grounded_context
     combined_context, retrieval_meta = await build_grounded_context(
-        user_query,
+        search_query or user_query,
         resolved_tenant,
-        profile_answer=raw_content,
+        profile_answer=profile_for_retrieval,
         intent_name=intent_name,
-        k=8,
+        k=12 if is_stub else 8,
         wa_id=wa_id,
     )
+    sources = retrieval_meta.get("sources") or []
+    has_corpus = any(src in ("tenant_faq", "tenant_kb") for src in sources)
+    if is_stub and not has_corpus:
+        return await _finish(UNKNOWN_ANSWER)
     if not retrieval_meta.get("evidence"):
         return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
 
@@ -2051,22 +2133,26 @@ async def synthesize_intent_answer(
         f"Using ONLY factual data explicitly provided in the context below (including tenant profile, FAQ, and KB data), "
         f"write a comprehensive, professional, WhatsApp-friendly reply. "
         f"Use bullet points (•) and bold (*text*) for headings. "
-        f"Ensure all important details, features, specifications, and options are fully answered. "
-        f"MANDATORY LENGTH: Keep the entire reply between 100 and 350 words (maximum 2,500 characters) "
-        f"so it fits comfortably within a single WhatsApp message bubble. "
+        f"Preserve every concrete pilgrim fact present in the context: dates, calendar windows, "
+        f"timings/schedules (including AM/PM and muhurat), places/locations/addresses, "
+        f"contact numbers, helplines, URLs, fares, and booking notes. "
+        f"Never drop, round away, or invent numbers, dates, phone numbers, or place names. "
+        f"Prefer completeness of those facts over brevity; keep the reply under 3,500 characters. "
         f"Do NOT add information that is not present in the context. If the context does not clearly answer the question, say you do not have enough information; do not use general knowledge or assumptions. "
         + (
             "If the question is about contact details (helpline, toll-free, phone, email, address), "
             "answer strictly from the contact data in the context. Never invent or substitute phone numbers, "
             "helplines, or email addresses that are not explicitly present in the context."
-            if _is_contact_query(user_query)
+            if _is_contact_query(user_query) or "emergency" in str(intent_name or "").lower()
             else ""
         )
         + lang_instruction
     )
 
+    # Prefer the expanded factual query so the model focuses on dates/contacts.
+    llm_user_query = search_query or user_query
     # Re—use the existing direct—LLM generator — it already handles provider fallback.
-    answer = await _generate_direct_llm_answer(system_prompt, user_query, combined_context)
+    answer = await _generate_direct_llm_answer(system_prompt, llm_user_query, combined_context)
     if answer and len(answer.strip()) > 10:
         # E2E D-E2E-6b / D10 post-check: a price stated in the answer that
         # is not present in the supplied context (incl. the catalogue

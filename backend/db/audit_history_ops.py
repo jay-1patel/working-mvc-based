@@ -105,6 +105,7 @@ def _format_audit_event(row: dict) -> dict:
 def _admin_audit_mongo_filter(
     *,
     actor: Optional[str],
+    actor_id: Optional[int] = None,
     action: Optional[str],
     category_actions: Optional[list[str]],
     tenant_id: Optional[str],
@@ -128,6 +129,8 @@ def _admin_audit_mongo_filter(
         flt["outcome"] = outcome.strip()
     if actor and actor.strip():
         flt["actor_username"] = {"$regex": re.escape(actor.strip()), "$options": "i"}
+    if actor_id is not None:
+        flt["actor_id"] = actor_id
     if actor_roles is not None:
         # Case-insensitive role match without scanning unrelated rows.
         role_regex = [f"^{re.escape(str(r).strip())}$" for r in actor_roles if str(r).strip()]
@@ -151,6 +154,7 @@ def list_admin_audit_events(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     actor: Optional[str] = None,
+    actor_id: Optional[int] = None,
     action: Optional[str] = None,
     category_actions: Optional[list[str]] = None,
     tenant_id: Optional[str] = None,
@@ -168,6 +172,7 @@ def list_admin_audit_events(
 
         flt = _admin_audit_mongo_filter(
             actor=actor,
+            actor_id=actor_id,
             action=action,
             category_actions=category_actions,
             tenant_id=tenant_id,
@@ -218,6 +223,9 @@ def list_admin_audit_events(
     if actor and actor.strip():
         where.append("actor_username LIKE ?")
         params.append(f"%{actor.strip()}%")
+    if actor_id is not None:
+        where.append("actor_id = ?")
+        params.append(actor_id)
     if action:
         where.append("action = ?")
         params.append(action.strip())

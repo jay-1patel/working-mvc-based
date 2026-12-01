@@ -274,15 +274,23 @@ class SignupRouteTests(_ReviewApiCase):
         self.assertEqual(completed_body.get("tenant_id"), tenant_id)
         self.assertFalse(completed_body.get("updated_existing"))
 
-        # Company admin may not re-complete; super admin may update details.
-        blocked = self._complete_setup(
+        # Company admin may re-edit via the same first-login/complete API.
+        admin_updated = self._complete_setup(
             body["username"],
             body["session_id"],
             mobile="+919812345681",
-            display_name="Should Fail",
+            display_name="Admin Re-edit Co",
         )
-        self.assertEqual(blocked.status_code, 409, blocked.text)
+        admin_updated_body = admin_updated.json()
+        self.assertEqual(admin_updated.status_code, 200, admin_updated_body)
+        self.assertTrue(admin_updated_body.get("ok"), admin_updated_body)
+        self.assertTrue(admin_updated_body.get("updated_existing"))
+        self.assertEqual(
+            (admin_updated_body.get("tenant") or {}).get("display_name"),
+            "Admin Re-edit Co",
+        )
 
+        # Super admin may also update details for that tenant.
         updated = self._complete_setup(
             self.root_name,
             self.root_session,

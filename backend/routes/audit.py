@@ -32,6 +32,7 @@ class AuditListRequest(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     actor: Optional[str] = Field(default=None, max_length=100)
+    actor_id: Optional[int] = Field(default=None, ge=1)
     action: Optional[str] = Field(default=None, max_length=80)
     category: Optional[str] = Field(default=None, max_length=30)
     tenant_id: Optional[str] = Field(default=None, max_length=100)
@@ -223,6 +224,7 @@ def list_audit_history_post(
         start_date=req.start_date,
         end_date=req.end_date,
         actor=req.actor,
+        actor_id=req.actor_id,
         action=req.action,
         category=req.category,
         tenant_id=req.tenant_id,
@@ -240,6 +242,7 @@ def _list_audit_history_payload(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     actor: Optional[str] = None,
+    actor_id: Optional[int] = None,
     action: Optional[str] = None,
     category: Optional[str] = None,
     tenant_id: Optional[str] = None,
@@ -277,6 +280,7 @@ def _list_audit_history_payload(
         start_date=start_date,
         end_date=end_date,
         actor=actor,
+        actor_id=actor_id,
         action=action,
         category=category,
         tenant_id=tenant_id,
@@ -298,6 +302,7 @@ def _list_audit_history_payload(
         start_date=start_date,
         end_date=end_date,
         actor=actor,
+        actor_id=actor_id,
         action=action,
         category_actions=category_actions,
         tenant_id=tenant_id,

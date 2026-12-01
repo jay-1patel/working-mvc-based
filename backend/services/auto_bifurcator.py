@@ -2823,6 +2823,25 @@ class AutoBifurcator:
         menu_items_raw = bifurcation.get("menu_items", []) or []
         menu_buttons = _sanitize_menu_buttons(menu_items_raw, vertical=vertical)
 
+        # Keep structured upload records once and build reusable hierarchical
+        # menu links from the AI output. The webhook can resolve these links
+        # without duplicating the underlying record in every submenu.
+        try:
+            from services.ai_dataset_menu_builder import build_hierarchical_menu, infer_menu_fields
+        except ImportError:
+            from backend.services.ai_dataset_menu_builder import build_hierarchical_menu, infer_menu_fields
+        dataset_records = bifurcation.get("records") or bifurcation.get("offerings") or []
+        if isinstance(dataset_records, list) and dataset_records:
+            inferred = infer_menu_fields(dataset_records)
+            hierarchical_menu = build_hierarchical_menu(
+                dataset_records,
+                title_fields=tuple(inferred.get("title_fields") or ("title", "name")),
+                group_fields=tuple(inferred.get("group_fields") or ("category", "group", "tags")),
+            )
+            bifurcation["hierarchical_menu"] = hierarchical_menu
+            summary["hierarchical_menu_groups"] = len(hierarchical_menu["main_menu"])
+            summary["hierarchical_menu_records"] = len(hierarchical_menu["records"])
+
         has_real_menu = len(menu_buttons) > 0
         if not menu_buttons and not careful_brand_merge:
             menu_buttons = [
@@ -3258,6 +3277,10 @@ class AutoBifurcator:
         # publishing first is exactly what stranded sbi on an invalid v2 while
         # the catalog INSERT crashed.
         if should_touch_profile:
+            if isinstance(bifurcation.get("hierarchical_menu"), dict):
+                # Draft-only metadata: menu rows reference these records by id;
+                # the source data remains stored once in the dataset/KB.
+                draft["dataset_menu"] = bifurcation["hierarchical_menu"]
             tenancy_store.save_draft(
                 tenant_id, draft, updated_by=self.actor.get("username", "admin")
             )

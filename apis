@@ -1,7 +1,8 @@
+#SIGNUP
+
   curl --location 'http://localhost:9000/api/auth/signup' \
   --header 'Content-Type: application/json' \
-  --data '{"username":"japan","id":"12234","password":"dshjksjhsbhjsli"}'      FOR SIGNUP DETAILS TAKING 
-
+  --data '{"username":"japan","id":"12234","password":"dshjksjhsbhjsli"}'      
 
 
 # privilage drop-down user
@@ -145,13 +146,14 @@ curl --location 'http://localhost:9000/api/auth/first-login/complete' \
     --header "Content-Type: application/json" ^
     --data "{\"wa_id\":\"919512777899\",\"message\":\"Hello from admin\"}"
 
- #Upload attachment
+ #Upload attachment (multipart preferred; JSON+base64 also works)
 
   curl.exe --location "http://192.168.0.122:9000/api/admin/tenants/inbox/attach" ^
     --header "username: japan" ^
     --header "session_id: YOUR_SESSION" ^
-    --header "Content-Type: application/json" ^
-    --data "{\"filename\":\"file.pdf\",\"content\":\"BASE64_CONTENT\",\"media_type\":\"application/pdf\"}"
+    --form "file=@C:\path\to\file.pdf"
+
+
 
  #Send interactive menu
 
@@ -162,8 +164,8 @@ curl --location 'http://localhost:9000/api/auth/first-login/complete' \
     --data "{\"wa_id\":\"919512777899\"}"
 
 
-
-# 1. List runs
+#website_crawler
+  # 1. List runs
   curl --location 'http://10.100.100.43:9000/api/admin/tenants/crawl-runs' \
     --header 'Content-Type: application/json' \
     --header 'username: japan' --header 'session_id: YOUR_SESSION' \
@@ -214,3 +216,24 @@ curl --location 'http://localhost:9000/api/auth/first-login/complete' \
     --header 'Content-Type: application/json' \
     --header 'username: japan' --header 'session_id: YOUR_SESSION' \
     --data '{"filenames":["note.pdf"],"auto_publish":false}'  
+
+# drop-down
+  
+  curl --location 'http://10.100.100.43:9000/api/auth/admins' \
+    --header 'Content-Type: application/json' \
+    --header 'username: Customercare' \
+    --header 'session_id: YOUR_SESSION_ID' \
+    --data '{}'
+
+# audit history
+  curl --location 'http://10.100.100.43:9000/api/admin/audit-history' \
+  --header 'Content-Type: application/json' \
+  --header 'username: Customercare' \
+  --header 'session_id: YOUR_SESSION_ID' \
+  --data '{
+    "actor_id": 1801,
+    "limit": 50,
+    "offset": 0,
+    "sort_by": "created_at",
+    "sort_order": "desc"
+  }'    

@@ -102,6 +102,7 @@ class TenantCreate(BaseModel):
     tenant_id: str
     slug: str = ""
     vertical: str = "generic"
+    tenant_type: str = ""
     display_name: str = ""
     mobile_number: str = ""
     waba_phone_id: str = ""
@@ -317,51 +318,85 @@ def list_tenants_post(
 
 
 def _tenants_dropdown_payload(current_admin: dict, status: Optional[str] = None) -> dict:
-    """Minimal tenant rows for superadmin page selectors (id / name / admin user_id)."""
-    from database import list_admin_records
-    from routes.auth import _public_username
+    """Page dropdown options driven by the admins table (not the full tenant registry).
 
-    rows = tenancy_store.list_tenants(status=status)
+    One option per company ``admin`` / ``sub_admin`` with a tenant binding.
+    Super admins (e.g. Customercare) are omitted — they are not a business.
+    """
+    from database import list_admin_records
+    from routes.auth import _is_customer_care, _public_username
+
+    # tenant id/slug → registry display fields
+    tenant_meta: dict[str, dict] = {}
+    for r in tenancy_store.list_tenants(status=status):
+        tid = str(r.get("id") or "").strip()
+        slug = str(r.get("slug") or "").strip()
+        meta = {
+            "id": r.get("id"),
+            "slug": slug or None,
+            "display_name": (
+                str(r.get("display_name") or "").strip()
+                or slug
+                or tid
+            ),
+            "tenant_type": (
+                str(r.get("tenant_type") or r.get("vertical") or "").strip()
+                or "generic"
+            ),
+            "vertical": str(r.get("vertical") or "").strip() or "generic",
+        }
+        if tid:
+            tenant_meta[tid] = meta
+        if slug and slug not in tenant_meta:
+            tenant_meta[slug] = meta
+
+    own = ""
     if current_admin.get("role") != "super_admin":
         own = str(current_admin.get("tenant_id") or "").strip()
-        rows = [r for r in rows if own and (str(r.get("id")) == own or str(r.get("slug") or "") == own)]
 
-    # Map tenant id/slug → first company admin (role=admin) for user_id on the option.
-    admin_by_tenant: dict[str, dict] = {}
+    options = []
     for a in list_admin_records():
-        if str(a.get("role") or "").strip() != "admin":
+        role = str(a.get("role") or "").strip()
+        if role not in ("admin", "sub_admin"):
+            continue
+        if _is_customer_care(a):
             continue
         tid = str(a.get("tenant_id") or "").strip()
-        if not tid or tid in admin_by_tenant:
+        if not tid:
+            continue
+        if own and tid != own:
             continue
         try:
             uid = int(a.get("id")) if a.get("id") is not None else None
         except (TypeError, ValueError):
             uid = a.get("id")
-        admin_by_tenant[tid] = {
+        if not uid:
+            continue
+        meta = tenant_meta.get(tid) or {
+            "id": tid,
+            "slug": tid,
+            "display_name": tid,
+            "tenant_type": "generic",
+            "vertical": "generic",
+        }
+        options.append({
+            "id": meta.get("id") or tid,
+            "slug": meta.get("slug"),
+            "display_name": meta.get("display_name") or tid,
+            "tenant_type": meta.get("tenant_type") or "generic",
+            "vertical": meta.get("vertical") or "generic",
             "user_id": uid,
             "username": _public_username(a.get("username")),
-        }
-
-    tenants = []
-    for r in rows:
-        tid = r.get("id")
-        slug = str(r.get("slug") or "").strip() or None
-        name = str(r.get("display_name") or "").strip() or slug or str(tid or "")
-        admin = (
-            admin_by_tenant.get(str(tid or "").strip())
-            or admin_by_tenant.get(str(slug or "").strip())
-            or {}
-        )
-        tenants.append({
-            "id": tid,
-            "slug": slug,
-            "display_name": name,
-            "user_id": admin.get("user_id"),
-            "username": admin.get("username"),
+            "role": role,
         })
-    tenants.sort(key=lambda t: str(t.get("display_name") or "").lower())
-    return {"tenants": tenants, "count": len(tenants)}
+
+    options.sort(
+        key=lambda t: (
+            str(t.get("display_name") or "").lower(),
+            str(t.get("username") or "").lower(),
+        )
+    )
+    return {"tenants": options, "count": len(options)}
 
 
 @router.post("/dropdown")
@@ -505,7 +540,10 @@ def create_tenant(
     from shared.tenancy.schemas import require_known_vertical
 
     try:
-        body.vertical = require_known_vertical(body.vertical)
+        # tenant_type is the signup/business kind; vertical stays the bot pack id.
+        type_raw = (body.tenant_type or body.vertical or "generic").strip()
+        body.tenant_type = type_raw
+        body.vertical = require_known_vertical(type_raw if type_raw else body.vertical)
         # Fail before writing the row if the vertical pack cannot be built.
         _loader.build_profile(tid, db_layer={}, file_layer={}, include_db=False)
     except Exception as exc:
@@ -525,6 +563,7 @@ def create_tenant(
             tid,
             slug=slug,
             vertical=body.vertical,
+            tenant_type=body.tenant_type or body.vertical,
             waba_phone_id=body.waba_phone_id,
             mobile_number=body.mobile_number,
             display_name=body.display_name,
@@ -539,7 +578,12 @@ def create_tenant(
             resource_type="tenant",
             resource_id=tid,
             tenant_id=tid,
-            details={"vertical": body.vertical, "status": body.status, "website": website_clean},
+            details={
+                "vertical": body.vertical,
+                "tenant_type": body.tenant_type or body.vertical,
+                "status": body.status,
+                "website": website_clean,
+            },
         )
     # Unscoped company admins become tenant admins of the company they just registered.
     if (

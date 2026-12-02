@@ -125,6 +125,237 @@ def admin_dropdown(
     return _dropdown_payload(current_admin, body.page, body.status)
 
 
+class PageDataRequest(BaseModel):
+    """After dropdown select: load that page's data for the chosen admin."""
+    page: str
+    user_id: int | None = None  # admins.id from dropdown option
+    id: int | None = None  # alias of user_id
+    limit: int | None = 50
+    q: str | None = None  # search (customers / chats)
+    include_resolved: bool | None = True  # inbox
+
+
+def _resolve_page_target_admin(user_id: int | None) -> dict:
+    """Load the selected company admin; refuse missing / super_admin targets."""
+    from database import get_admin_by_id
+    from routes.auth import _is_customer_care, _public_username
+
+    if user_id is None:
+        raise HTTPException(status_code=400, detail="user_id is required")
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="user_id must be an integer") from exc
+    target = get_admin_by_id(uid)
+    if not target:
+        raise HTTPException(status_code=404, detail=f"Admin user_id={uid} not found")
+    role = str(target.get("role") or "").strip()
+    if role == "super_admin" or _is_customer_care(target):
+        raise HTTPException(status_code=400, detail="Select a company admin, not a platform account")
+    tid = str(target.get("tenant_id") or "").strip()
+    if not tid:
+        raise HTTPException(status_code=400, detail=f"Admin user_id={uid} has no tenant_id")
+    return {
+        "user_id": uid,
+        "username": _public_username(target.get("username")),
+        "role": role,
+        "tenant_id": tid,
+    }
+
+
+def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
+    """Dispatch page data for the admin selected in the dropdown."""
+    if current_admin.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="Super admin access required")
+
+    key = str(body.page or "").strip().lower().replace("_", "-")
+    if not key:
+        raise HTTPException(status_code=400, detail="page is required")
+
+    uid = body.user_id if body.user_id is not None else body.id
+    target = _resolve_page_target_admin(uid)
+    tenant_id = target["tenant_id"]
+    limit = int(body.limit or 50)
+    if limit < 1:
+        limit = 1
+    if limit > 500:
+        limit = 500
+    q = str(body.q or "").strip()
+
+    selection = {
+        "user_id": target["user_id"],
+        "username": target["username"],
+        "role": target["role"],
+        "tenant_id": tenant_id,
+    }
+    data: dict
+
+    # ── privileges: that admin's menu grants ─────────────────────────────
+    if key in ("privileges", "auth", "team", "users", "people", "admins"):
+        from routes.auth import MenuPrivilegeGetRequest, _menu_privileges_get
+        data = _menu_privileges_get(MenuPrivilegeGetRequest(id=target["user_id"]))
+
+    # ── customers ────────────────────────────────────────────────────────
+    elif key in ("customer", "customers"):
+        from db.tenant_operations_ops import tenant_list_customers
+        data = tenant_list_customers(tenant_id=tenant_id, q=q, limit=limit)
+
+    # ── chats / inbox ────────────────────────────────────────────────────
+    elif key in ("chats", "inbox", "chat"):
+        from db.conversations_ops import tenant_inbox_queue
+        payload = tenant_inbox_queue(
+            tenant_id, include_resolved=bool(body.include_resolved if body.include_resolved is not None else True)
+        )
+        queue = [
+            {
+                "wa_id": c["wa_id"],
+                "name": c.get("name") or c["wa_id"],
+                "last_message": c.get("last_message") or "",
+                "last_message_at": c.get("last_message_at"),
+                "turns": c.get("unread_count") or c.get("turns") or 0,
+                "bot_state": c.get("bot_state"),
+                "handover_mode": c.get("handover_mode") or "bot",
+                "assigned_agent_id": c.get("assigned_agent_id"),
+                "resolved": bool(c.get("resolved")),
+            }
+            for c in payload.get("conversations", [])
+        ]
+        handoff = sum(1 for c in queue if c["handover_mode"] == "human")
+        data = {"queue": queue, "count": len(queue), "handoff_count": handoff}
+
+    elif key in ("chat-history",):
+        from db.conversations_ops import tenant_chat_history
+        data = tenant_chat_history(tenant_id=tenant_id, days=7, search=q or None, limit=limit)
+
+    elif key in ("complaints",):
+        from db.conversations_ops import list_tenant_complaints
+        data = list_tenant_complaints(tenant_id, None, limit)
+
+    # ── menu ─────────────────────────────────────────────────────────────
+    elif key in ("menu", "whatsapp", "profile-menu"):
+        from routes.tenants import _menu_shell, _menu_working_payload
+        from shared.tenancy import loader as tenancy_loader
+        from shared.tenancy import store as tenancy_store
+        payload = _menu_working_payload(tenant_id)
+        shell = _menu_shell(payload)
+        live = None
+        try:
+            live = _menu_shell(tenancy_loader.get_tenant_profile(tenant_id).to_payload())
+        except Exception:
+            live = None
+        data = {
+            "ok": True,
+            "tenant_id": tenant_id,
+            "has_draft": bool(tenancy_store.get_draft(tenant_id)),
+            "current_version": tenancy_store.current_version(tenant_id),
+            "menu": shell,
+            "count": len(shell["buttons"]),
+            "live_menu": live,
+        }
+
+    elif key in ("profile", "settings", "overview", "graphic", "dashboard"):
+        from shared.tenancy import loader as tenancy_loader
+        from shared.tenancy import store as tenancy_store
+        profile = tenancy_loader.get_tenant_profile(tenant_id)
+        data = {
+            "tenant_id": tenant_id,
+            "vertical": profile.vertical,
+            "tenant_type": (
+                (tenancy_store.get_tenant(tenant_id) or {}).get("tenant_type")
+                or profile.vertical
+            ),
+            "version": profile.version,
+            "brand": profile.brand.model_dump() if hasattr(profile.brand, "model_dump") else profile.brand,
+            "features": profile.features.model_dump() if hasattr(profile.features, "model_dump") else profile.features,
+            "menu": profile.menu.model_dump() if hasattr(profile.menu, "model_dump") else profile.menu,
+        }
+
+    # ── crawler / files ──────────────────────────────────────────────────
+    elif key in ("crawler", "website-crawler", "crawl", "website-knowledge"):
+        from database import get_crawl_schedule, list_crawl_runs
+        runs = list_crawl_runs(tenant_id, limit=limit)
+        data = {
+            "ok": True,
+            "tenant_id": tenant_id,
+            "latest": runs[0] if runs else None,
+            "history": runs,
+            "schedule": get_crawl_schedule(tenant_id),
+        }
+
+    elif key in ("uploads", "files", "knowledge-gaps"):
+        from routes.tenant_files import _resolve_tenant_db_id
+        db_tid = _resolve_tenant_db_id(tenant_id)
+        files = list_admin_files(tenant_id=db_tid)
+        if key == "knowledge-gaps":
+            from database import get_knowledge_gaps_summary, list_unanswered_queries
+            gaps = list_unanswered_queries(tenant_id=tenant_id, resolved=False, limit=limit)
+            summary = get_knowledge_gaps_summary(tenant_id=tenant_id)
+            data = {"gaps": gaps, "summary": summary, "files": files}
+        else:
+            data = {"files": files, "count": len(files)}
+
+    # ── audit / errors ───────────────────────────────────────────────────
+    elif key in ("audit", "audit-history"):
+        from routes.audit import _list_audit_history_payload
+        data = _list_audit_history_payload(
+            current_admin,
+            tenant_id=tenant_id,
+            search=q or None,
+            limit=limit,
+            offset=0,
+        )
+
+    elif key in ("errors", "error"):
+        from services.error_reporter import count_errors, list_recent_errors
+        filters = dict(tenant_id=tenant_id, search=q or None)
+        rows = list_recent_errors(limit=limit, offset=0, **filters)
+        total = count_errors(**filters)
+        data = {
+            "count": len(rows),
+            "total": total,
+            "offset": 0,
+            "has_more": len(rows) < total,
+            "errors": rows,
+        }
+
+    # ── orders ───────────────────────────────────────────────────────────
+    elif key in ("orders",):
+        from db.tenant_operations_ops import tenant_list_orders
+        data = tenant_list_orders(tenant_id=tenant_id, q=q, limit=limit)
+
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unsupported page '{body.page}'. "
+                "Use chats, customer, menu, crawler, audit, errors, privileges, …"
+            ),
+        )
+
+    return {
+        "page": key,
+        "selection": selection,
+        "data": data,
+    }
+
+
+@router.post("/page-data")
+def admin_page_data(
+    body: PageDataRequest,
+    current_admin: dict = Depends(get_current_admin),
+):
+    """After dropdown select: return that page's data for the chosen admin.
+
+    Body: ``{"page":"customer","user_id":12234}``
+    Auth: ``username`` + ``session_id`` (super admin).
+
+    Flow:
+      1) POST /api/admin/dropdown  {\"page\":\"customer\"}  → pick an option
+      2) POST /api/admin/page-data {\"page\":\"customer\",\"user_id\":…} → page rows
+    """
+    return _page_data_payload(current_admin, body)
+
+
 def _record_audit(**kwargs):
     if use_mongodb():
         record_admin_audit_event(None, **kwargs)

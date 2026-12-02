@@ -41,6 +41,90 @@ from fastapi.concurrency import run_in_threadpool
 logger = logging.getLogger("chiki_webhook")
 router = APIRouter(prefix="/api/admin")
 
+# Pages that pick an *admin* (privileges / people). Everything else that a
+# superadmin opens picks a *tenant/business*.
+_DROPDOWN_ADMIN_PAGES = frozenset({
+    "admins", "auth", "privileges", "team", "users", "people", "onboarding-users",
+})
+
+# Explicit tenant-scoped console + platform pages (aliases included).
+_DROPDOWN_TENANT_PAGES = frozenset({
+    # Platform
+    "tenants", "businesses", "dashboard", "platform", "overview", "graphic",
+    "tenant-requests", "api-requests",
+    "audit", "audit-history", "errors", "error",
+    # Chats
+    "chats", "inbox", "chat-history", "chat", "complaints", "callbacks",
+    # Menu / profile
+    "menu", "profile", "profile-menu", "settings", "whatsapp",
+    # Crawler / knowledge
+    "crawler", "website-crawler", "website-knowledge", "uploads", "crawl", "files",
+    "knowledge-gaps",
+    # Customers / catalogue
+    "customer", "customers", "records", "orders", "distributors", "campaigns",
+    "intents", "versions", "tokens", "setup-chatbot", "register",
+})
+
+
+class DropdownRequest(BaseModel):
+    """Unified dropdown body: which page is asking for its selector options."""
+    page: str
+    status: str | None = None  # optional tenant status filter when kind=tenants
+
+
+def _dropdown_kind_for_page(page: str) -> str:
+    key = str(page or "").strip().lower().replace("_", "-")
+    if not key:
+        raise HTTPException(status_code=400, detail="page is required")
+    if key in _DROPDOWN_ADMIN_PAGES:
+        return "admins"
+    if key in _DROPDOWN_TENANT_PAGES:
+        return "tenants"
+    # Unknown page name: still serve the tenant business list so every
+    # superadmin screen can share this one API without a code change.
+    return "tenants"
+
+
+def _dropdown_payload(current_admin: dict, page: str, status: str | None = None) -> dict:
+    """Return only the options for ``page`` — never a mixed dump."""
+    key = str(page or "").strip().lower().replace("_", "-")
+    kind = _dropdown_kind_for_page(key)
+
+    if kind == "tenants":
+        if current_admin.get("role") != "super_admin" and not has_permission(current_admin, "manage_operations"):
+            raise HTTPException(status_code=403, detail="You do not have permission to list tenants")
+        from routes.tenants import _tenants_dropdown_payload
+        data = _tenants_dropdown_payload(current_admin, status=status)
+        options = data.get("tenants") or []
+        return {"page": key, "kind": kind, "options": options, "count": len(options)}
+
+    if current_admin.get("role") != "super_admin" and not has_permission(current_admin, "manage_admins"):
+        raise HTTPException(status_code=403, detail="You do not have permission to list admins")
+    from routes.auth import _list_admins_payload
+    data = _list_admins_payload(current_admin)
+    options = data.get("admins") or []
+    return {"page": key, "kind": kind, "options": options, "count": len(options)}
+
+
+@router.post("/dropdown")
+def admin_dropdown(
+    body: DropdownRequest,
+    current_admin: dict = Depends(get_current_admin),
+):
+    """One dropdown API for every superadmin page.
+
+    Body: ``{"page":"chats"}`` / ``{"page":"menu"}`` / ``{"page":"crawler"}`` /
+    ``{"page":"customer"}`` / ``{"page":"audit"}`` / ``{"page":"errors"}`` /
+    ``{"page":"privileges"}`` …
+
+    - Most pages → tenant/business options (``id``, ``slug``, ``display_name``)
+    - ``privileges`` / ``team`` / ``auth`` → admin options (no Customercare)
+
+    Auth: ``username`` + ``session_id`` headers.
+    """
+    return _dropdown_payload(current_admin, body.page, body.status)
+
+
 def _record_audit(**kwargs):
     if use_mongodb():
         record_admin_audit_event(None, **kwargs)

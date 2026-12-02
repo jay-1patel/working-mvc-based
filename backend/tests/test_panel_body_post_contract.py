@@ -101,6 +101,32 @@ class PanelBodyPostContractTests(unittest.TestCase):
         self.assertTrue(is_tenant_data_write("POST", "/api/admin/tenants/inbox/reply"))
         self.assertTrue(is_tenant_data_write("POST", "/api/admin/tenants/files/delete"))
 
+    def test_files_delete_is_not_stolen_by_tenant_delete_route(self):
+        """POST /tenants/files/delete must not match /{tenant_id}/delete."""
+        from fastapi import FastAPI
+        from starlette.routing import Match
+
+        app = FastAPI()
+        # Same order as main.py: flat files router before tenants router.
+        app.include_router(tenant_files.flat_router)
+        app.include_router(tenants.router)
+        scope = {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "POST",
+            "path": "/api/admin/tenants/files/delete",
+            "raw_path": b"/api/admin/tenants/files/delete",
+            "query_string": b"",
+            "headers": [],
+        }
+        matched_path = None
+        for route in app.router.routes:
+            match, _child = route.matches(scope)
+            if match == Match.FULL:
+                matched_path = getattr(route, "path", None)
+                break
+        self.assertEqual(matched_path, "/api/admin/tenants/files/delete")
+
     def test_documented_defaults(self):
         self.assertEqual(conversations.ConversationDetailRequest(wa_id="w").limit, 300)
         self.assertEqual(conversations.ConversationsListRequest().limit, 100)

@@ -215,7 +215,9 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 READ_ONLY_POST_PATHS = frozenset({
     "/api/admin/dashboard/overview",
     "/api/admin/errors",
+    "/api/admin/dropdown",
     "/api/admin/tenants/list",
+    "/api/admin/tenants/dropdown",
     "/api/admin/tenants/conversations",
     "/api/admin/tenants/conversations/detail",
     "/api/admin/tenants/chat/thread",
@@ -552,7 +554,9 @@ def _is_customer_care(admin: dict | None) -> bool:
     """True for the dedicated customer-care operator (username or fixed id)."""
     if not admin:
         return False
-    if _public_username(admin.get("username")).strip().lower() == CUSTOMER_CARE_USERNAME:
+    name = _public_username(admin.get("username")).strip().lower().replace("_", "")
+    # Accept customer_care / Customercare / customer-care variants.
+    if name == CUSTOMER_CARE_USERNAME.replace("_", ""):
         return True
     try:
         return int(admin.get("id") or 0) == CUSTOMER_CARE_ADMIN_ID
@@ -1210,31 +1214,45 @@ def _ensure_super_not_touching_tenant_account(current_admin: dict, target: dict)
         )
 
 def _list_admins_payload(current_admin: dict) -> dict:
-    """Build the minimal admin roster payload used by user selectors."""
+    """Build the minimal admin roster for auth-page selectors.
+
+    Returns only identity fields (no permissions / email / timestamps).
+    Super admins see tenant ``admin`` / ``sub_admin`` accounts only — never
+    other super admins (including customer_care). Tenant admins see the same
+    roles scoped to their own tenant.
+    """
     if current_admin.get("role") == "super_admin":
         records = list_admin_records()
     else:
         tenant_id = str(current_admin.get("tenant_id") or "").strip()
         records = list_admin_records(tenant_id=tenant_id, include_all=False)
-        records = [
-            a for a in records
-            if str(a.get("role") or "").strip() in ("admin", "sub_admin")
-        ]
     result = []
     for a in records:
+        role = str(a.get("role") or "").strip()
+        if role not in ("admin", "sub_admin"):
+            continue
+        if _is_customer_care(a):
+            continue
+        try:
+            uid = int(a.get("id")) if a.get("id") is not None else None
+        except (TypeError, ValueError):
+            uid = a.get("id")
         result.append({
-            "id": a.get("id"),
+            "id": uid,
+            "user_id": uid,
             "username": _public_username(a.get("username")),
+            "role": role,
             "tenant_id": a.get("tenant_id"),
         })
     return {"admins": result}
 
 @router.post('/admins')
 def list_admins(current_admin: dict = Depends(require_permission("manage_admins"))):
-    """List the caller's tenant admins; super admins retain the global roster.
+    """List admins for the auth-page dropdown (id / username / role / tenant).
 
-    Super admins see every account. Tenant admins see only ``admin`` and
-    ``sub_admin`` accounts in their tenant — never ``super_admin`` rows.
+    Super admins see every tenant ``admin`` and ``sub_admin``. Other
+    ``super_admin`` rows (including customer_care) are omitted. Tenant admins
+    see only ``admin`` / ``sub_admin`` in their tenant.
 
     Panel clients use ``POST /api/auth/admins`` with plain
     ``username`` + ``session_id`` (same as login).
@@ -2392,12 +2410,14 @@ def _admin_row_flag_on(row: dict) -> bool:
         return bool(row.get("flag"))
 
 def _menu_privileges_users() -> dict:
-    """Dropdown: admin + sub_admin with id and username."""
+    """Dropdown: admin + sub_admin with id and username only."""
     records = list_admin_records()
     users = []
     for a in records:
         role = str(a.get("role") or "").strip()
         if role not in ("admin", "sub_admin"):
+            continue
+        if _is_customer_care(a):
             continue
         if not _admin_row_flag_on(a):
             continue
@@ -2410,8 +2430,6 @@ def _menu_privileges_users() -> dict:
             "user_id": uid,
             "username": _public_username(a.get("username")),
             "role": role,
-            "tenant_id": a.get("tenant_id"),
-            "email": a.get("email"),
         })
     users.sort(key=lambda u: (str(u.get("username") or "").lower(), u.get("id") or 0))
     return {

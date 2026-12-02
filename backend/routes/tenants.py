@@ -5,6 +5,7 @@ versioned and rollbackable:
 
     GET  /api/admin/tenants                        -> legacy list; prefer POST /list
     POST /api/admin/tenants/list                   -> session-auth tenant registry
+    POST /api/admin/tenants/dropdown               -> minimal id/name list for page selectors
     POST /api/admin/tenants
     POST /api/admin/tenants/{tenant_id}/detail     -> layers + effective profile
     POST /api/admin/tenants/{tenant_id}/profile     -> save draft (merged over the pending draft)
@@ -313,6 +314,68 @@ def list_tenants_post(
     """Session-auth tenant registry list for the admin shell (POST)."""
     status = body.status if body is not None else None
     return _list_tenants_payload(current_admin, status)
+
+
+def _tenants_dropdown_payload(current_admin: dict, status: Optional[str] = None) -> dict:
+    """Minimal tenant rows for superadmin page selectors (id / name / admin user_id)."""
+    from database import list_admin_records
+    from routes.auth import _public_username
+
+    rows = tenancy_store.list_tenants(status=status)
+    if current_admin.get("role") != "super_admin":
+        own = str(current_admin.get("tenant_id") or "").strip()
+        rows = [r for r in rows if own and (str(r.get("id")) == own or str(r.get("slug") or "") == own)]
+
+    # Map tenant id/slug → first company admin (role=admin) for user_id on the option.
+    admin_by_tenant: dict[str, dict] = {}
+    for a in list_admin_records():
+        if str(a.get("role") or "").strip() != "admin":
+            continue
+        tid = str(a.get("tenant_id") or "").strip()
+        if not tid or tid in admin_by_tenant:
+            continue
+        try:
+            uid = int(a.get("id")) if a.get("id") is not None else None
+        except (TypeError, ValueError):
+            uid = a.get("id")
+        admin_by_tenant[tid] = {
+            "user_id": uid,
+            "username": _public_username(a.get("username")),
+        }
+
+    tenants = []
+    for r in rows:
+        tid = r.get("id")
+        slug = str(r.get("slug") or "").strip() or None
+        name = str(r.get("display_name") or "").strip() or slug or str(tid or "")
+        admin = (
+            admin_by_tenant.get(str(tid or "").strip())
+            or admin_by_tenant.get(str(slug or "").strip())
+            or {}
+        )
+        tenants.append({
+            "id": tid,
+            "slug": slug,
+            "display_name": name,
+            "user_id": admin.get("user_id"),
+            "username": admin.get("username"),
+        })
+    tenants.sort(key=lambda t: str(t.get("display_name") or "").lower())
+    return {"tenants": tenants, "count": len(tenants)}
+
+
+@router.post("/dropdown")
+def tenants_dropdown_post(
+    body: Optional[TenantsListRequest] = None,
+    current_admin: dict = Depends(get_current_admin),
+):
+    """Alias of ``POST /api/admin/dropdown`` with ``page=tenants``.
+
+    Prefer the unified endpoint: ``POST /api/admin/dropdown`` + ``{"page":"..."}``.
+    """
+    from routes.admin import _dropdown_payload
+    status = body.status if body is not None else None
+    return _dropdown_payload(current_admin, "tenants", status)
 
 def _active_test_tenant_read_payload() -> dict:
     """Deprecated: always null. WhatsApp routes by tenants.waba_phone_id."""
@@ -859,12 +922,23 @@ def menu_delete(
         action="tenant_menu_delete",
     )
 
+# Flat panel segments under /api/admin/tenants/... that must never be treated
+# as a tenant_id by POST /{tenant_id}/delete (route-order footgun).
+_RESERVED_TENANT_PATH_SEGMENTS = frozenset({
+    "files", "menu", "list", "dropdown", "resolved", "conversations", "chat", "chat-history",
+    "inbox", "agents", "complaints", "customers", "crawl", "crawl-runs",
+    "knowledge-gaps", "send2-credentials", "active-test-tenant",
+})
+
+
 @router.post("/{tenant_id}/delete")
 def delete_tenant_post(
     tenant_id: str,
     principal: dict = Depends(require_tenant_access()),
 ):
     """Permanently wipe a tenant (POST twin)."""
+    if str(tenant_id or "").strip().lower() in _RESERVED_TENANT_PATH_SEGMENTS:
+        raise HTTPException(status_code=404, detail="Not found")
     return _delete_tenant_payload(tenant_id, principal)
 
 # ── profile: read ─────────────────────────────────────────────────────────

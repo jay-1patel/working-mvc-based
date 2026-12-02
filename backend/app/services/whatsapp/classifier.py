@@ -483,6 +483,9 @@ def is_meaningless_or_greeting(text) -> bool:
     """
     if not text:
         return True
+    # Non-ASCII alphabet characters (Hindi, Gujarati, Bengali, etc.) are valid languages, NOT noise!
+    if any(ord(c) >= 128 and c.isalpha() for c in text):
+        return False
     lower = text.strip().lower()
     if not lower:
         return True

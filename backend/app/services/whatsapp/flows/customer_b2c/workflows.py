@@ -196,6 +196,9 @@ def _looks_like_keyboard_mash(message: str) -> bool:
 
 def _is_meaningless(message: str) -> bool:
     """True for keyboard-mash / no-query noise (jsdbkop, Hwbsii, emoji-only...)."""
+    # Non-ASCII alphabet characters (Hindi, Gujarati, Bengali, etc.) are valid languages, NOT noise!
+    if any(ord(c) >= 128 and c.isalpha() for c in (message or "")):
+        return False
     if _looks_like_keyboard_mash(message):
         return True
     try:
@@ -426,7 +429,7 @@ async def _maybe_send_brochure(
     return {"status": "brochure_missing", "new_state": cfg.B2C_MAIN_MENU_STATE}
 
 
-async def _llm_synthesize(raw: str, label: str, query: str, tenant_id: str | None = None) -> str:
+async def _llm_synthesize(raw: str, label: str, query: str, tenant_id: str | None = None, wa_id: str | None = None) -> str:
     """Run a raw stored answer through the LLM (Ollama) before sending.
 
     Every informational reply must be model-generated, not echoed verbatim from
@@ -445,6 +448,7 @@ async def _llm_synthesize(raw: str, label: str, query: str, tenant_id: str | Non
             intent_name=label or query,
             user_query=query,
             tenant_id=tenant_id,
+            wa_id=wa_id,
         )
     except Exception as e:
         logger.warning(f"LLM synthesis failed for '{label}': {e}")
@@ -958,7 +962,7 @@ async def _fallback_to_rag(
                     tenant_answer = svc_full
         if tenant_answer:
             tid = tenant_id
-            synthesized = await _llm_synthesize(tenant_answer, message, message, tenant_id=tid)
+            synthesized = await _llm_synthesize(tenant_answer, message, message, tenant_id=tid, wa_id=wa_id)
             from routing.button_actions import get_contextual_buttons
             from services.whatsapp_sender import send_button_message, send_text_message
             buttons = get_contextual_buttons(message, tenant_id=tid, wa_id=wa_id, limit=3)
@@ -983,7 +987,7 @@ async def _fallback_to_rag(
             svc = service_answers.answer_for_text(wa_id, message, tenant_id=tenant_id)
             if svc:
                 tid = tenant_id
-                synthesized = await _llm_synthesize(svc, "Our Services", message, tenant_id=tid)
+                synthesized = await _llm_synthesize(svc, "Our Services", message, tenant_id=tid, wa_id=wa_id)
                 from routing.button_actions import get_contextual_buttons
                 from services.whatsapp_sender import send_button_message, send_text_message
                 buttons = get_contextual_buttons("services", tenant_id=tid, wa_id=wa_id, limit=3)
@@ -1015,7 +1019,7 @@ async def _fallback_to_rag(
             or intent_answers.answer_for_text(wa_id, message, tenant_id=tid)
         )
         if intent_rep:
-            synthesized = await _llm_synthesize(intent_rep, message, message, tenant_id=tid)
+            synthesized = await _llm_synthesize(intent_rep, message, message, tenant_id=tid, wa_id=wa_id)
             from routing.button_actions import get_contextual_buttons
             from services.whatsapp_sender import send_button_message
             buttons = get_contextual_buttons(message, tenant_id=tid, wa_id=wa_id, limit=3)

@@ -14,7 +14,6 @@ from typing import Any, Optional
 logger = logging.getLogger("services.conversation_language")
 
 SUPPORTED_LANGS = ("en", "hi", "bn")
-DEFAULT_LANG = "en"
 LANG_BUTTON_PREFIX = "lang_"
 CHANGE_LANGUAGE_ID = "menu_change_language"
 
@@ -22,6 +21,7 @@ LANG_META: dict[str, dict[str, str]] = {
     "en": {"code": "en", "title": "English", "name": "English"},
     "hi": {"code": "hi", "title": "Hindi", "name": "Hindi"},
     "bn": {"code": "bn", "title": "Bengali", "name": "Bengali"},
+    "gu": {"code": "gu", "title": "Gujarati", "name": "Gujarati"},
 }
 
 # Static UI copy for menus / confirmations (avoid LLM for short fixed labels).
@@ -594,12 +594,38 @@ async def localize_reply(
     return await translate_text(text, lang)
 
 
-def reply_language_instruction(wa_id: str, tenant_id: str | None = None) -> str:
-    """Snippet to append to LLM system prompts so answers stay in the selected language."""
-    lang = effective_reply_lang(wa_id, tenant_id)
-    if lang == DEFAULT_LANG:
+def detect_script_lang(text: str) -> Optional[str]:
+    """Detect language from Unicode script range (Gujarati, Hindi/Devanagari, Bengali)."""
+    for char in (text or ""):
+        if "\u0A80" <= char <= "\u0AFF":
+            return "gu"
+        if "\u0900" <= char <= "\u097F":
+            return "hi"
+        if "\u0980" <= char <= "\u09FF":
+            return "bn"
+    return None
+
+
+def reply_language_instruction(
+    wa_id: str, tenant_id: str | None = None, message: str = ""
+) -> str:
+    """Snippet to append to LLM system prompts so answers are written in-lang."""
+    lang = get_preferred_lang(wa_id, tenant_id)
+    if not lang and message:
+        detected = detect_script_lang(message)
+        if detected:
+            lang = detected
+            if detected in SUPPORTED_LANGS:
+                try:
+                    set_preferred_lang(wa_id, detected, tenant_id=tenant_id)
+                except Exception:
+                    pass
+    if not lang or lang == "en":
         return ""
-    name = LANG_META[lang]["name"]
+    meta = LANG_META.get(lang)
+    if not meta:
+        return ""
+    name = meta["name"]
     return (
         f" CRITICAL: Write the entire reply in {name} only. "
         f"Do not use English except for proper nouns that have no common {name} form."

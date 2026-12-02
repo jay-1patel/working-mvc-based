@@ -16,22 +16,28 @@ logger = logging.getLogger("tenancy.resolver")
 
 
 def _extract_phone_ids(payload: Dict[str, Any]) -> list[str]:
-    """All plausible phone-number identifiers in a WABA webhook, best first."""
+    """All plausible phone-number identifiers in a WABA webhook, best first.
+
+    Prefer the per-line metadata (``display_phone_number`` /
+    ``phone_number_id``). The WABA ``entry.id`` is shared by every number on
+    the same account, so it must be tried last — otherwise a shared account
+    id wrongly binds every inbound to one tenant.
+    """
     out: list[str] = []
     try:
         entry = (payload.get("entry") or [{}])[0] or {}
         changes = (entry.get("changes") or [{}])[0] or {}
         value = changes.get("value") or {}
 
-        raw = entry.get("id")
-        if raw not in (None, ""):
-            out.append(str(raw))
-
         meta = value.get("metadata") or {}
-        for key in ("phone_number_id", "display_phone_number", "display_phone_number_id"):
+        for key in ("display_phone_number", "phone_number_id", "display_phone_number_id"):
             val = meta.get(key)
             if val not in (None, ""):
                 out.append(str(val))
+
+        raw = entry.get("id")
+        if raw not in (None, ""):
+            out.append(str(raw))
     except (AttributeError, IndexError, TypeError) as exc:
         logger.debug("Could not extract phone ids from payload: %s", exc)
     return out

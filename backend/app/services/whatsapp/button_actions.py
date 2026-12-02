@@ -140,6 +140,8 @@ BUTTONS: dict[str, str] = {
     "menu_4_dham": "4 Dham",
     "menu_gujarat": "Best of Gujarat",
     "menu_jyotirling": "12 Jyotirlingas",
+    "menu_jyotirling_set1": "Jyotirlingas 1-10",
+    "menu_jyotirling_more": "More Jyotirlingas",
     "menu_prasad": "Prasad",
     "menu_arti_time": "Arti",
     "menu_how_to_reach": "Reach",
@@ -638,6 +640,8 @@ _SPIRITUAL_MENU_IDS = frozenset({
     "menu_char_dham",
     "menu_sapta_puri",
     "menu_jyotirling",
+    "menu_jyotirling_set1",
+    "menu_jyotirling_more",
     "menu_spiritual_guide",
     "menu_emergency",
     "menu_lost_found",
@@ -918,6 +922,30 @@ def get_contextual_buttons(
     except Exception:
         tenant_registry = None
 
+    # Conversation language (Hindi / Bengali) for follow-up button titles.
+    preferred = None
+    localize_title = None
+    if wa_id:
+        try:
+            try:
+                from services.conversation_language import (
+                    get_preferred_lang,
+                    localized_menu_title,
+                )
+            except ImportError:
+                from backend.services.conversation_language import (
+                    get_preferred_lang,
+                    localized_menu_title,
+                )
+            preferred = get_preferred_lang(wa_id, tid)
+            if preferred:
+                localize_title = localized_menu_title
+        except Exception:
+            logger.debug(
+                "contextual button lang lookup skipped | wa=%s tid=%s",
+                wa_id, tid, exc_info=True,
+            )
+
     # Filter to unique, valid buttons matching enabled features.
     # Prefer tenant registry titles; allow tenant-only menu ids (e.g. spiritual).
     result = []
@@ -939,13 +967,18 @@ def get_contextual_buttons(
         title = BUTTONS.get(bid) or bid
         if tenant_registry and bid in tenant_registry:
             title = tenant_registry[bid].get("title") or title
+        if localize_title and preferred:
+            title = localize_title(bid, preferred, str(title or ""))
         result.append({"id": bid[:50], "title": str(title)[:20]})
         if len(result) >= limit:
             break
 
     # If still fewer than limit, ensure main_menu is present
     if not any(b["id"] == "main_menu" for b in result) and len(result) < limit:
-        result.append({"id": "main_menu", "title": BUTTONS["main_menu"][:20]})
+        mm_title = BUTTONS["main_menu"][:20]
+        if localize_title and preferred:
+            mm_title = str(localize_title("main_menu", preferred, mm_title))[:20]
+        result.append({"id": "main_menu", "title": mm_title})
 
     return result[:limit]
 

@@ -1279,10 +1279,11 @@ def decode_attachment_body(data: dict) -> tuple[str, bytes, str | None]:
     return filename, content, data.get("media_type")
 
 async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
-    """Read an inbox/chat attachment as raw multipart bytes (no base64).
+    """Read an inbox/chat attachment from multipart ``file`` or JSON+base64.
 
-    Files are binary — send ``multipart/form-data`` with field ``file``.
-    JSON+base64 is rejected so clients cannot accidentally encode twice.
+    Preferred: ``multipart/form-data`` with field ``file`` (raw bytes).
+    Also accepted: ``application/json`` body
+    ``{filename, content (base64), media_type?}`` — used by older clients / curl.
     """
     content_type = (request.headers.get("content-type") or "").lower()
     logger.info(
@@ -1290,42 +1291,58 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
         (content_type[:80] or "(missing)"),
         request.headers.get("content-length") or "?",
     )
-    if "multipart/form-data" not in content_type:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Send the file as multipart/form-data field 'file' "
-                f"(got content-type={content_type[:60] or 'missing'}; "
-                "do not JSON-encode or base64-encode the file)"
-            ),
-        )
 
-    form = await request.form()
-    upload = form.get("file") or form.get("attachment")
-    if upload is None or not hasattr(upload, "read"):
-        raise HTTPException(
-            status_code=400,
-            detail="multipart field 'file' is required",
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        upload = form.get("file") or form.get("attachment")
+        if upload is None or not hasattr(upload, "read"):
+            raise HTTPException(
+                status_code=400,
+                detail="multipart field 'file' is required",
+            )
+        content = await upload.read()
+        filename = (
+            str(getattr(upload, "filename", None) or form.get("filename") or "attachment")
+        ).strip() or "attachment"
+        media_type = (
+            getattr(upload, "content_type", None)
+            or form.get("media_type")
+            or None
         )
-    content = await upload.read()
-    filename = (
-        str(getattr(upload, "filename", None) or form.get("filename") or "attachment")
-    ).strip() or "attachment"
-    media_type = (
-        getattr(upload, "content_type", None)
-        or form.get("media_type")
-        or None
+        if isinstance(media_type, str):
+            media_type = media_type.strip() or None
+        if not content:
+            raise HTTPException(status_code=400, detail="The file is empty")
+        if len(content) > MAX_ATTACHMENT_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Attachments must be under {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB",
+            )
+        return filename, content, media_type
+
+    if "application/json" in content_type:
+        try:
+            data = await request.json()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid JSON body ({type(exc).__name__})",
+            ) from exc
+        if not isinstance(data, dict):
+            raise HTTPException(
+                status_code=400,
+                detail="JSON body must be an object with filename and content",
+            )
+        return decode_attachment_body(data)
+
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            "Send multipart/form-data field 'file', or JSON "
+            "{filename, content (base64), media_type?}"
+            f" (got content-type={content_type[:60] or 'missing'})"
+        ),
     )
-    if isinstance(media_type, str):
-        media_type = media_type.strip() or None
-    if not content:
-        raise HTTPException(status_code=400, detail="The file is empty")
-    if len(content) > MAX_ATTACHMENT_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail=f"Attachments must be under {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB",
-        )
-    return filename, content, media_type
 
 async def store_chat_attachment(filename: str, content: bytes, media_type: str | None = None) -> dict:
     """Save a chat/inbox attachment and return a public WhatsApp-ready URL.

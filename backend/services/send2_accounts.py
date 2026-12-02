@@ -82,12 +82,18 @@ def _recover_send2_password(
     return ""
 
 
-def credentials_from_admins(tenant_id: str | None = None) -> Optional[tuple[str, str]]:
+def credentials_from_admins(
+    tenant_id: str | None = None,
+    *,
+    quiet: bool = False,
+) -> Optional[tuple[str, str]]:
     """Load Send2 username/password from the ``admins`` collection.
 
     Username is stored Base64-encoded (Send2 form). Password is recovered from
     ``password`` / ``password_hash`` when it is Base64 or plain text — never
     when it is only a SHA-256 digest.
+
+    ``quiet=True`` skips the per-call INFO log (poller refreshes often).
     """
     tid = str(tenant_id or "").strip()
     try:
@@ -136,11 +142,18 @@ def credentials_from_admins(tenant_id: str | None = None) -> Optional[tuple[str,
             salt=row.get("salt"),
         )
         if plain_user and plain_pass:
-            logger.info(
-                "SEND2_CREDS_FROM_ADMINS | tenant=%s | username=%s",
-                tid or "(any)",
-                plain_user,
-            )
+            if quiet:
+                logger.debug(
+                    "SEND2_CREDS_FROM_ADMINS | tenant=%s | username=%s",
+                    tid or "(any)",
+                    plain_user,
+                )
+            else:
+                logger.info(
+                    "SEND2_CREDS_FROM_ADMINS | tenant=%s | username=%s",
+                    tid or "(any)",
+                    plain_user,
+                )
             return plain_user, plain_pass
 
     logger.warning(
@@ -216,20 +229,104 @@ def list_bound_business_numbers() -> list[dict[str, str]]:
     return out
 
 
-def list_poll_accounts() -> list[dict[str, Any]]:
-    """One shared Send2 login — poll once; route each inbound by business number."""
-    creds = shared_send2_credentials()
-    if not creds:
+_POLL_ACCOUNTS_CACHE: list[dict[str, Any]] | None = None
+_POLL_ACCOUNTS_CACHE_AT = 0.0
+_POLL_ACCOUNTS_CACHE_TTL = 60.0
+
+
+def list_poll_accounts(*, force_refresh: bool = False) -> list[dict[str, Any]]:
+    """Send2 logins to poll for inbound.
+
+    Polls each unique username among active tenants that have a
+    ``waba_phone_id`` and recoverable Send2 credentials (vault/admins).
+
+    Spiritual uses a different CPaaS login than automobile (``Test!ing``).
+    Polling only the shared auto login never returns ``15558072955`` rows.
+    """
+    import time
+
+    global _POLL_ACCOUNTS_CACHE, _POLL_ACCOUNTS_CACHE_AT
+    now = time.time()
+    if (
+        not force_refresh
+        and _POLL_ACCOUNTS_CACHE is not None
+        and (now - _POLL_ACCOUNTS_CACHE_AT) < _POLL_ACCOUNTS_CACHE_TTL
+    ):
+        return list(_POLL_ACCOUNTS_CACHE)
+
+    from shared.tenancy import store as tenancy_store
+
+    seen_users: set[str] = set()
+    out: list[dict[str, Any]] = []
+    try:
+        rows = tenancy_store.list_tenants(status="active") or []
+    except Exception:
+        logger.exception("SEND2_LIST_TENANTS_FAILED")
+        rows = []
+
+    for row in rows:
+        tid = str(row.get("slug") or row.get("id") or "").strip()
+        number = _digits(row.get("waba_phone_id") or "")
+        if not tid or not number:
+            continue
+        pair: Optional[tuple[str, str]] = None
+        try:
+            try:
+                from services.credential_vault import get_send2_credentials, has_vault_record
+            except ImportError:
+                from backend.services.credential_vault import (
+                    get_send2_credentials,
+                    has_vault_record,
+                )
+            if has_vault_record(tid):
+                try:
+                    creds = get_send2_credentials(tid)
+                    pair = (str(creds["username"]), str(creds["password"]))
+                except Exception:
+                    logger.debug("SEND2_POLL_VAULT_SKIP | tenant=%s", tid, exc_info=True)
+        except Exception:
+            logger.debug("SEND2_POLL_VAULT_IMPORT_SKIP | tenant=%s", tid, exc_info=True)
+        if not pair:
+            pair = credentials_from_admins(tid, quiet=True)
+        if not pair:
+            continue
+        username, password = pair
+        key = username.strip().lower()
+        if not key or key in seen_users:
+            continue
+        seen_users.add(key)
+        out.append({
+            "tenant_id": tid,
+            "number": number,
+            "username": username,
+            "password": password,
+            "shared": False,
+        })
+
+    if not out:
+        shared = shared_send2_credentials()
+        if shared:
+            username, password = shared
+            out.append({
+                "tenant_id": "",
+                "number": "",
+                "username": username,
+                "password": password,
+                "shared": True,
+            })
+
+    if not out:
         logger.warning("SEND2_POLL_SKIP | no Send2 credentials in admins/vault")
-        return []
-    username, password = creds
-    return [{
-        "tenant_id": "",  # resolved per message from tenants.waba_phone_id
-        "number": "",
-        "username": username,
-        "password": password,
-        "shared": True,
-    }]
+    else:
+        logger.info(
+            "SEND2_POLL_ACCOUNTS | n=%s | users=%s",
+            len(out),
+            ",".join(a["username"] for a in out),
+        )
+
+    _POLL_ACCOUNTS_CACHE = list(out)
+    _POLL_ACCOUNTS_CACHE_AT = now
+    return list(out)
 
 
 def business_number_from_poll_message(msg: dict) -> str:

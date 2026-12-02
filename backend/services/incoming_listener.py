@@ -84,6 +84,10 @@ _processed_message_ids: set = set()
 _MAX_PROCESSED_IDS = 5000
 # Log-only: unrouted ids we already warned about this process (never treat as processed).
 _unrouted_warned_ids: set = set()
+# Warn once per Send2 user when incoming-report returns a non-list body.
+_bad_format_warned_users: set = set()
+# First poll cycle only seeds dedup (avoids replaying the whole time window).
+_poll_backlog_primed = False
 
 
 def _cleanup_processed_ids() -> None:
@@ -352,6 +356,46 @@ def _poller_interactive_trigger(msg: dict) -> str:
     return ""
 
 
+def _localize_poll_payload(wa_id: str, msg: dict, tenant_id: str | None) -> dict:
+    """Apply selected-language titles to a captured outbound payload."""
+    if not isinstance(msg, dict):
+        return msg
+    out = dict(msg)
+    try:
+        try:
+            from services.conversation_language import (
+                get_preferred_lang,
+                localize_chrome_label,
+                localize_interactive_buttons,
+                localize_list_sections,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                get_preferred_lang,
+                localize_chrome_label,
+                localize_interactive_buttons,
+                localize_list_sections,
+            )
+        mtype = str(out.get("type") or "text")
+        if mtype == "buttons":
+            out["buttons"] = localize_interactive_buttons(
+                wa_id, out.get("buttons") or [], tenant_id=tenant_id,
+            )
+        elif mtype == "list":
+            out["sections"] = localize_list_sections(
+                wa_id, out.get("sections") or [], tenant_id=tenant_id,
+            )
+            lang = get_preferred_lang(wa_id, tenant_id)
+            if lang:
+                for key in ("header", "button_text"):
+                    raw = str(out.get(key) or "")
+                    if raw:
+                        out[key] = localize_chrome_label(raw, lang)
+    except Exception:
+        logger.debug("poll payload localize skipped | wa=%s", wa_id, exc_info=True)
+    return out
+
+
 async def _send_reply(wa_id: str, messages: list, tenant_id: str = None) -> None:
     """Send the orchestrator's captured messages via send2.digital.
 
@@ -368,28 +412,29 @@ async def _send_reply(wa_id: str, messages: list, tenant_id: str = None) -> None
             # Already delivered to WhatsApp by whatsapp_sender during orchestrator run
             logger.info(f"Skipping reply to {wa_id} — already sent live by sender")
             continue
+        msg = _localize_poll_payload(wa_id, msg, tenant_id)
         msg_type = msg.get("type", "text")
         try:
             if msg_type == "text":
                 text = msg.get("text", "")
                 if text:
-                    send_whatsapp_message(wa_id, text)
+                    send_whatsapp_message(wa_id, text, tenant_id=tenant_id)
                     logger.info(f"Sent text reply to {wa_id}: {text[:80]}...")
 
             elif msg_type == "image":
                 url = _resolve_send_url(msg.get("media_url") or "")
                 if url:
-                    send_whatsapp_message(wa_id, url, msg_type="image")
+                    send_whatsapp_message(wa_id, url, msg_type="image", tenant_id=tenant_id)
                     logger.info(f"Sent image reply to {wa_id}: {url[:80]}")
                 caption = (msg.get("caption") or "").strip()
                 if caption:
-                    send_whatsapp_message(wa_id, caption)
+                    send_whatsapp_message(wa_id, caption, tenant_id=tenant_id)
                     logger.info(f"Sent image caption to {wa_id}: {caption[:80]}...")
 
             elif msg_type == "document":
                 url = _resolve_send_url(msg.get("media_url") or "")
                 if url:
-                    send_whatsapp_message(wa_id, url, msg_type="document")
+                    send_whatsapp_message(wa_id, url, msg_type="document", tenant_id=tenant_id)
                     logger.info(
                         f"Sent document reply to {wa_id}: name={msg.get('filename') or ''} url={url[:80]}"
                     )
@@ -416,12 +461,12 @@ async def _send_reply(wa_id: str, messages: list, tenant_id: str = None) -> None
                         wa_id, ok, display, bool(image_url),
                     )
                 elif image_url:
-                    send_whatsapp_message(wa_id, image_url, msg_type="image")
+                    send_whatsapp_message(wa_id, image_url, msg_type="image", tenant_id=tenant_id)
                     if body:
-                        send_whatsapp_message(wa_id, body)
+                        send_whatsapp_message(wa_id, body, tenant_id=tenant_id)
                     logger.info(f"Sent image+text fallback (no cta url) to {wa_id}")
                 elif body:
-                    send_whatsapp_message(wa_id, body)
+                    send_whatsapp_message(wa_id, body, tenant_id=tenant_id)
                     logger.info(f"Sent text fallback (cta_url missing) to {wa_id}")
 
             elif msg_type == "buttons":
@@ -432,7 +477,7 @@ async def _send_reply(wa_id: str, messages: list, tenant_id: str = None) -> None
                 if hm_url:
                     resolved = _resolve_send_url(hm_url)
                     if resolved:
-                        send_whatsapp_message(wa_id, resolved, msg_type=hm_type)
+                        send_whatsapp_message(wa_id, resolved, msg_type=hm_type, tenant_id=tenant_id)
                         logger.info(f"Sent header_media ({hm_type}) to {wa_id}: {resolved[:80]}")
                 # Buttons arrive already nested ({"type":"reply","reply":{...}})
                 # from the workflows; normalize tolerates flat {"id","title"} too.
@@ -454,6 +499,28 @@ async def _send_reply(wa_id: str, messages: list, tenant_id: str = None) -> None
                             })
                     if rows:
                         header_title = "Options"
+                        button_label = "Select Option"
+                        section_title = "Options"
+                        try:
+                            try:
+                                from services.conversation_language import (
+                                    get_preferred_lang,
+                                    localize_chrome_label,
+                                    ui,
+                                )
+                            except ImportError:
+                                from backend.services.conversation_language import (
+                                    get_preferred_lang,
+                                    localize_chrome_label,
+                                    ui,
+                                )
+                            lang = get_preferred_lang(wa_id, tenant_id)
+                            if lang:
+                                header_title = ui("options", lang)
+                                button_label = ui("options", lang)
+                                section_title = ui("options", lang)
+                        except Exception:
+                            pass
                         if tenant_id:
                             try:
                                 from shared.tenancy.loader import get_tenant_profile
@@ -470,15 +537,16 @@ async def _send_reply(wa_id: str, messages: list, tenant_id: str = None) -> None
                             to=wa_id,
                             header_text=header_title,
                             body_text=text,
-                            button_text="Select Option",
-                            sections=[{"title": "Options", "rows": rows}],
+                            button_text=button_label,
+                            sections=[{"title": section_title, "rows": rows}],
+                            tenant_id=tenant_id,
                         )
                         logger.info(f"Sent options list menu to {wa_id}: {len(rows)} options")
                     else:
-                        send_whatsapp_message(wa_id, text)
+                        send_whatsapp_message(wa_id, text, tenant_id=tenant_id)
                         logger.info(f"Sent text reply (no valid buttons) to {wa_id}")
                 elif text:
-                    send_whatsapp_message(wa_id, text)
+                    send_whatsapp_message(wa_id, text, tenant_id=tenant_id)
                     logger.info(f"Sent text reply (no valid buttons) to {wa_id}")
 
             elif msg_type == "list":
@@ -525,8 +593,52 @@ async def _send_reply(wa_id: str, messages: list, tenant_id: str = None) -> None
         logger.exception("SEND_LOG_RECORD_FAILED | wa=%s tenant=%s", wa_id, tenant_id)
 
 
-def _resolve_poll_tenant(msg: dict) -> tuple[Optional[str], str]:
-    """Map a Send2 poll row → (tenant_id, business_number) via tenants.waba_phone_id."""
+def _digits(value: object) -> str:
+    return re.sub(r"\D", "", str(value or ""))
+
+
+def _coerce_poll_rows(payload: object) -> Optional[list]:
+    """Normalize Send2 incoming-report JSON into a list of rows (or [] / None)."""
+    if isinstance(payload, list):
+        return payload
+    if not isinstance(payload, dict):
+        return None
+    for key in (
+        "data", "Data", "messages", "Messages", "result", "Result",
+        "report", "Report", "Records", "records",
+    ):
+        val = payload.get(key)
+        if isinstance(val, list):
+            return val
+    # Common Send2 envelope: {"success": false, "data": null, "message": "..."}
+    if "data" in payload or "success" in payload:
+        data = payload.get("data")
+        if data in (None, "", {}, []):
+            return []
+    note = str(
+        payload.get("Message")
+        or payload.get("message")
+        or payload.get("msg")
+        or payload.get("error")
+        or ""
+    ).strip()
+    if not note or "no data" in note.lower():
+        return []
+    return None
+
+
+def _resolve_poll_tenant(
+    msg: dict,
+    *,
+    fallback_tenant_id: str = "",
+    fallback_number: str = "",
+) -> tuple[Optional[str], str]:
+    """Map a Send2 poll row → (tenant_id, business_number) via tenants.waba_phone_id.
+
+    Send2 often omits the receiving business number on poll rows. When the row
+    has no receiver, fall back to the polled login's bound tenant/number
+    (each dedicated CPaaS user maps to one waba line).
+    """
     try:
         from services.send2_accounts import business_number_from_poll_message
     except ImportError:
@@ -534,18 +646,31 @@ def _resolve_poll_tenant(msg: dict) -> tuple[Optional[str], str]:
     from shared.tenancy.resolver import resolve_tenant_for_phone
 
     business_number = business_number_from_poll_message(msg)
-    # Receiver must be present on the poll row and match tenants.waba_phone_id.
     if not business_number:
-        return None, ""
-    tenant_id = resolve_tenant_for_phone(business_number, allow_test_override=False)
-    return tenant_id, business_number
+        business_number = _digits(fallback_number)
+
+    if business_number:
+        tenant_id = resolve_tenant_for_phone(business_number, allow_test_override=False)
+        if tenant_id:
+            return tenant_id, business_number
+
+    fb_tenant = str(fallback_tenant_id or "").strip()
+    fb_number = _digits(fallback_number)
+    if fb_tenant and fb_number:
+        return fb_tenant, fb_number
+    return None, business_number or ""
 
 
-async def _handle_polled_batch(messages: list) -> int:
-    """Process one inbound-report batch (shared CPaaS login, multi-number).
+async def _handle_polled_batch(
+    messages: list,
+    *,
+    fallback_tenant_id: str = "",
+    fallback_number: str = "",
+) -> int:
+    """Process one inbound-report batch for a single Send2 login.
 
-    Each row is routed by the receiving business number → ``tenants.waba_phone_id``
-    (from DB only).
+    Prefer receiver on the row → ``tenants.waba_phone_id``. If missing (common
+    for Send2), use the polled account's bound tenant/number.
     """
     skipped_known = 0
     for msg in messages:
@@ -562,7 +687,11 @@ async def _handle_polled_batch(messages: list) -> int:
         ):
             continue
 
-        tenant_id, business_number = _resolve_poll_tenant(msg)
+        tenant_id, business_number = _resolve_poll_tenant(
+            msg,
+            fallback_tenant_id=fallback_tenant_id,
+            fallback_number=fallback_number,
+        )
         if not tenant_id:
             if message_id not in _unrouted_warned_ids:
                 logger.warning(
@@ -704,6 +833,7 @@ async def poll_incoming_messages(stop_event: asyncio.Event = None) -> None:
     )
 
     consecutive_failures = 0
+    global _poll_backlog_primed
 
     while True:
         if stop_event is not None and stop_event.is_set():
@@ -718,45 +848,99 @@ async def poll_incoming_messages(stop_event: asyncio.Event = None) -> None:
             accounts = _list_poll_accounts() or accounts
             cycle_ok = False
             skipped_known = 0
-            account = accounts[0]
+            total_rows = 0
+            primed_rows = 0
 
             async with httpx.AsyncClient(trust_env=False, timeout=HTTP_TIMEOUT_SECONDS) as client:
-                payload = {
-                    "user_name": account["username"],
-                    "password": account["password"],
-                    "from_date": from_date,
-                    "to_date": to_date,
-                }
-                response = await client.post(SEND2_INCOMING_URL, json=payload)
-                cycle_ok = True
+                # Poll every distinct Send2 login (auto Test!ing + spiritual, …).
+                for account in accounts:
+                    payload = {
+                        "user_name": account["username"],
+                        "password": account["password"],
+                        "from_date": from_date,
+                        "to_date": to_date,
+                    }
+                    response = await client.post(SEND2_INCOMING_URL, json=payload)
+                    cycle_ok = True
 
-                if response.status_code != 200:
-                    logger.warning(
-                        "Incoming report non-200 | status=%s", response.status_code,
-                    )
-                else:
-                    try:
-                        messages = response.json()
-                    except json.JSONDecodeError:
-                        if "No Data Found" not in (response.text or ""):
-                            logger.warning(
-                                "Incoming report non-JSON | body=%s",
-                                (response.text or "")[:200],
-                            )
-                        messages = None
-
-                    if isinstance(messages, list):
-                        skipped_known += await _handle_polled_batch(messages)
-                    elif messages is not None:
+                    if response.status_code != 200:
                         logger.warning(
-                            "Incoming report unexpected format | type=%s",
-                            type(messages),
+                            "Incoming report non-200 | user=%s | status=%s",
+                            account.get("username"), response.status_code,
                         )
+                        continue
+
+                    try:
+                        payload = response.json()
+                    except json.JSONDecodeError:
+                        body = response.text or ""
+                        if "No Data Found" not in body:
+                            logger.warning(
+                                "Incoming report non-JSON | user=%s | body=%s",
+                                account.get("username"), body[:200],
+                            )
+                        continue
+
+                    messages = _coerce_poll_rows(payload)
+                    if messages is None:
+                        user = str(account.get("username") or "")
+                        if user not in _bad_format_warned_users:
+                            _bad_format_warned_users.add(user)
+                            keys = (
+                                sorted(payload.keys())
+                                if isinstance(payload, dict)
+                                else type(payload).__name__
+                            )
+                            logger.warning(
+                                "Incoming report unexpected format | user=%s | keys=%s",
+                                user, keys,
+                            )
+                        continue
+
+                    if not messages:
+                        continue
+
+                    logger.info(
+                        "POLL_BATCH | user=%s | tenant_hint=%s | rows=%s",
+                        account.get("username"),
+                        account.get("tenant_id") or "(shared)",
+                        len(messages),
+                    )
+                    total_rows += len(messages)
+
+                    # First cycle: mark current window as seen so a restart after
+                    # routing fixes does not blast historical backlog replies.
+                    if not _poll_backlog_primed:
+                        for msg in messages:
+                            mid = str(msg.get("messageid") or "").strip()
+                            wa = str(msg.get("Number") or "").strip()
+                            if mid and wa:
+                                _record_processed(mid, wa)
+                                primed_rows += 1
+                        continue
+
+                    skipped_known += await _handle_polled_batch(
+                        messages,
+                        fallback_tenant_id=str(account.get("tenant_id") or ""),
+                        fallback_number=str(account.get("number") or ""),
+                    )
+
+            if not _poll_backlog_primed and cycle_ok:
+                _poll_backlog_primed = True
+                logger.info(
+                    "POLL_PRIMED | backlog_marked=%s | window=%sm | new messages after this are processed",
+                    primed_rows, POLL_WINDOW_MINUTES,
+                )
 
             if skipped_known:
                 logger.debug(
                     "Poll skipped %d already-seen inbound row(s) in the %d-minute window",
                     skipped_known, POLL_WINDOW_MINUTES,
+                )
+            if total_rows == 0:
+                logger.debug(
+                    "POLL_CYCLE_EMPTY | accounts=%s | window=%sm",
+                    len(accounts), POLL_WINDOW_MINUTES,
                 )
             _cleanup_processed_ids()
 

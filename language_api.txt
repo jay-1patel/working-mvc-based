@@ -1,22 +1,26 @@
   1) Status
 
-  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/status" \
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/spiritual/language-menu/status" \
     -H "Content-Type: application/json" \
-    -H "username: $" \
-    -H "session_id: $SESSION" \
+    -H "username: spiritual" \
+    -H "session_id: 3047_1795513426_b7704aeafa" \
     -d "{}"
 
   2) Set (enable, draft only)
 
-  curl -s -X POST "$BASE/api/admin/tenants/$TENANT/language-menu/set" \
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/spiritual/language-menu/set" \
     -H "Content-Type: application/json" \
-    -H "username: $USER" \
-    -H "session_id: $SESSION" \
+    -H "username: spiritual" \
+    -H "session_id:   curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/status" \
+    -H "Content-Type: application/json" \
+    -H "username: spiritual" \
+    -H "session_id: 3047_1795513426_b7704aeafa" \
+    -d "{}"" \
     -d "{\"enabled\": true, \"publish\": false}"
 
   3) Set (disable, draft only)
 
-  curl -s -X POST "$BASE/api/admin/tenants/$TENANT/language-menu/set" \
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/set" \
     -H "Content-Type: application/json" \
     -H "username: $USER" \
     -H "session_id: $SESSION" \
@@ -24,7 +28,7 @@
 
   4) Enable (+ publish)
 
-  curl -s -X POST "$BASE/api/admin/tenants/$TENANT/language-menu/enable" \
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/enable" \
     -H "Content-Type: application/json" \
     -H "username: $USER" \
     -H "session_id: $SESSION" \
@@ -32,7 +36,7 @@
 
   5) Disable (+ publish)
 
-  curl -s -X POST "$BASE/api/admin/tenants/$TENANT/language-menu/disable" \
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/disable" \
     -H "Content-Type: application/json" \
     -H "username: $USER" \
     -H "session_id: $SESSION" \
@@ -64,25 +68,3 @@
           ▼
   WhatsApp reply in Hindi
   
-  
-  Files
-
-  ┌──────────────────────────────┬────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Role                         │ Path                                                                                                   │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ APIs                         │ backend/routes/language_menu.py                                                                        │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Router mount                 │ backend/main.py                                                                                        │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Menu/intent defaults         │ shared/tenancy/defaults.py (LANGUAGE_MENU_BUTTONS, ensure_language_menu)                               │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Draft/publish/cache          │ shared/tenancy/store.py, loader.py, merge.py, cache.py                                                 │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Runtime lang + translate     │ backend/services/conversation_language.py                                                              │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Webhook / orchestrator hooks │ backend/app/services/whatsapp/webhook.py, backend/services/orchestrator.py                             │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ Menu split / titles          │ backend/app/services/whatsapp/flows/customer_b2c/menus.py                                              │
-  ├──────────────────────────────┼────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-  │ FAQ localize                 │ backend/faq/service.py                                                                                 │
-  ├──────────────────────────────┼──────────────────────────────────────────────────────────────────────

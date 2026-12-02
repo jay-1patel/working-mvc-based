@@ -50,3 +50,6 @@ docs/admin_api_curl_inventory.csv
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local ML weights (too large for GitHub LFS 2GB limit)
+backend/models/BAAI/bge-reranker-v2-m3/model.safetensors

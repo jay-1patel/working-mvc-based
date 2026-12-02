@@ -840,10 +840,11 @@ def _validate_setup_email(raw: str, *, field: str = "support_email") -> str:
 
 
 class FirstLoginCompleteRequest(BaseModel):
-    """Set up chatbot: configure a signup tenant (admin or super_admin).
+    """Set up chatbot / edit brand: configure a signup tenant (admin or super_admin).
 
     Company ``admin``: ``tenant_id`` is taken from the authenticated session
-    (body ``tenant_id`` is ignored).
+    (body ``tenant_id`` is ignored). Re-call this same endpoint to edit after
+    the first publish.
 
     ``super_admin``: pass ``tenant_id`` in the body to configure / update that
     company tenant (including after initial setup).
@@ -1209,7 +1210,7 @@ def _ensure_super_not_touching_tenant_account(current_admin: dict, target: dict)
         )
 
 def _list_admins_payload(current_admin: dict) -> dict:
-    """Build the admin roster payload (plain usernames)."""
+    """Build the minimal admin roster payload used by user selectors."""
     if current_admin.get("role") == "super_admin":
         records = list_admin_records()
     else:
@@ -1223,12 +1224,7 @@ def _list_admins_payload(current_admin: dict) -> dict:
     for a in records:
         result.append({
             "id": a.get("id"),
-            "user_id": a.get("id"),
             "username": _public_username(a.get("username")),
-            "email": a.get("email"),
-            "role": a["role"],
-            "permissions": _effective_permissions(a["role"], a["permissions"]),
-            "created_at": a.get("created_at"),
             "tenant_id": a.get("tenant_id"),
         })
     return {"admins": result}
@@ -1595,10 +1591,7 @@ def list_onboarding_tenants(
     tid = _resolve_first_login_tenant_id(
         current_admin, requested_tenant_id=body.tenant_id
     )
-    # Company admin still cannot re-open the wizard after publish; super admin
-    # may inspect / update an already-published tenant.
-    if role == "admin" and int(tenancy_store.current_version(tid) or 0) >= 1:
-        raise HTTPException(status_code=409, detail="Setup already completed")
+    # Prefill for first setup and later edits (same first-login/complete body).
 
     row = tenancy_store.get_tenant(tid) or {}
     if not row and role == "super_admin":
@@ -1620,7 +1613,8 @@ def first_login_complete(
 ):
     """Set up chatbot: WhatsApp + company/brand on a signup tenant.
 
-    Company ``admin`` configures their own signup ``tenant_id`` once.
+    Company ``admin`` configures their own signup ``tenant_id`` and may
+    re-call this same endpoint to edit published brand/phone details.
     ``super_admin`` may pass ``tenant_id`` to complete or update that
     company's details (and can re-run after publish).
     """
@@ -1637,11 +1631,6 @@ def first_login_complete(
         current_admin, requested_tenant_id=body.tenant_id
     )
     already_published = int(tenancy_store.current_version(tid) or 0) >= 1
-    if already_published and role != "super_admin":
-        raise HTTPException(
-            status_code=409,
-            detail="Setup already completed — chatbot profile is already published",
-        )
 
     existing = tenancy_store.get_tenant(tid)
     if not existing:

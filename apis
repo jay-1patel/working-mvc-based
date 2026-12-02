@@ -5,21 +5,21 @@
   --data '{"username":"japan","id":"12234","password":"dshjksjhsbhjsli"}'      
 
 
-# privilage drop-down user
+#Dropdown (pick admin)
 
-	curl --location 'http://localhost:9000/api/auth/menu-privileges/users' \
-  --header 'Content-Type: application/json' \
-  --header 'username: Customercare' \
-  --header 'session_id: 3042_1794914340_c8f3a72d9e6b' \
-  --data '{}'
+  curl --location "http://192.168.0.122:9000/api/admin/dropdown" ^
+    --header "Content-Type: application/json" ^
+    --header "username: Customercare" ^
+    --header "session_id: YOUR_SESSION" ^
+    --data "{\"page\":\"customer\"}"
 
-#Get
+# Page data (after select — e.g. japan user_id=12234)
 
-  curl --location 'http://localhost:9000/api/auth/menu-privileges/get' \
-  --header 'Content-Type: application/json' \
-  --header 'username: Customercare' \
-  --header 'session_id: 3042_1794914340_c8f3a72d9e6b' \
-  --data '{"id":3518}'
+  curl --location "http://192.168.0.122:9000/api/admin/page-data" ^
+    --header "Content-Type: application/json" ^
+    --header "username: Customercare" ^
+    --header "session_id: YOUR_SESSION" ^
+    --data "{\"page\":\"customer\",\"user_id\":12234}"
 
 #Save
 

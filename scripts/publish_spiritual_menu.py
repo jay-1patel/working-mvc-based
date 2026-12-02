@@ -3,6 +3,8 @@
 Menu 1 (language): English · Hindi · Bengali
 Menu 2 (after pick): Melas · Yatras · Pilgrimages · Temples · Change Language
 Melas → Kumbh / Gangasagar → guide, darshan, arti, stay, travel, …
+Pilgrimages → Char Dham (4 temples) / Sapta Puri (7 cities) →
+  guide / darshan / arti / stay / travel / history / nearby / emergency → FAQ/KB+LLM
 (Language-first UX is enforced in get_main_menu / conversation_language.)
 """
 from __future__ import annotations
@@ -67,10 +69,10 @@ def _merge_intents(default_intents: list, existing_intents: list) -> list:
         prev = existing_by_name.get(name)
         prev_answer = str((prev or {}).get("answer") or "")
         default_answer = str(row.get("answer") or "")
-        # Jyotirlinga topic answers stay as defaults (FAQ/KB synthesis) —
+        # Place/temple topic stubs stay as defaults (FAQ/KB + LLM synthesis) —
         # do not re-attach removed hard-coded PDF bodies from older publishes.
         keep_prev = (
-            not name.startswith("jy_")
+            not name.startswith(("jy_", "cd_", "sp_", "nt_", "st_"))
             and prev
             and prev_answer
             and not _is_placeholder(prev_answer)
@@ -150,6 +152,30 @@ def main() -> int:
     print(
         "menu4 gangasagar topics:",
         [b.title for b in profile.menu.submenu_buttons("menu_gangasagar", profile.features)],
+    )
+    print(
+        "pushkar topics:",
+        [b.title for b in profile.menu.submenu_buttons("menu_pushkar", profile.features)],
+    )
+    print(
+        "char dham temples:",
+        [b.title for b in profile.menu.submenu_buttons("menu_char_dham", profile.features)],
+    )
+    print(
+        "sapta puri cities:",
+        [b.title for b in profile.menu.submenu_buttons("menu_sapta_puri", profile.features)],
+    )
+    print(
+        "ayodhya topics:",
+        [b.title for b in profile.menu.submenu_buttons("menu_sp_ayodhya", profile.features)],
+    )
+    print(
+        "north temples:",
+        [b.title for b in profile.menu.submenu_buttons("menu_north_temples", profile.features)],
+    )
+    print(
+        "south temples:",
+        [b.title for b in profile.menu.submenu_buttons("menu_south_temples", profile.features)],
     )
     return 0
 

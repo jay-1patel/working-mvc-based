@@ -41,8 +41,9 @@ ROWS = [
         "success_response_json": (
             '{"status":"ok","action":"created|updated","user_id":12234,"id":12234,'
             '"username":"japan","tenant_id":"a1b2c3d4e5f6","session_id":"<token>",'
-            '"role":"admin","send2_validated":false}'
+            '"role":"admin"}'
         ),
+
         "error_codes": "400 invalid input / duplicate username | 502 signup failed",
         "frontend_bind_notes": (
             "Not called from admin panel UI normally. After signup store returned "

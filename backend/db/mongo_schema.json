@@ -9397,6 +9397,13 @@
           "default": "generic"
         },
         {
+          "name": "tenant_type",
+          "kind": "scalar",
+          "integer": false,
+          "required": false,
+          "default": "generic"
+        },
+        {
           "name": "status",
           "kind": "scalar",
           "integer": false,

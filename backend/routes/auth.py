@@ -215,7 +215,10 @@ WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 READ_ONLY_POST_PATHS = frozenset({
     "/api/admin/dashboard/overview",
     "/api/admin/errors",
+    "/api/admin/dropdown",
+    "/api/admin/page-data",
     "/api/admin/tenants/list",
+    "/api/admin/tenants/dropdown",
     "/api/admin/tenants/conversations",
     "/api/admin/tenants/conversations/detail",
     "/api/admin/tenants/chat/thread",
@@ -552,7 +555,9 @@ def _is_customer_care(admin: dict | None) -> bool:
     """True for the dedicated customer-care operator (username or fixed id)."""
     if not admin:
         return False
-    if _public_username(admin.get("username")).strip().lower() == CUSTOMER_CARE_USERNAME:
+    name = _public_username(admin.get("username")).strip().lower().replace("_", "")
+    # Accept customer_care / Customercare / customer-care variants.
+    if name == CUSTOMER_CARE_USERNAME.replace("_", ""):
         return True
     try:
         return int(admin.get("id") or 0) == CUSTOMER_CARE_ADMIN_ID
@@ -740,6 +745,10 @@ class SignupRequest(BaseModel):
     ``id`` is the chatbot ``admins.id`` primary key (e.g. 3042), not krt_unique_id.
     ``tenant_id`` optional — omit to auto-create; pass an existing id to link
     another admin to the same tenant.
+
+    Do not pass ``tenant_type`` / vertical here — that is chosen later in
+    Set up chatbot (``POST /api/auth/first-login/complete``) from the
+    selected vertical.
     """
     username: str
     id: str
@@ -962,7 +971,6 @@ async def signup(request: Request, body: SignupRequest):
             "action": result.get("action"),
             "admins_id": result.get("id"),
             "tenant_id": result.get("tenant_id"),
-            "send2_validated": result.get("send2_validated"),
         },
     )
     if use_mongodb():
@@ -1210,31 +1218,45 @@ def _ensure_super_not_touching_tenant_account(current_admin: dict, target: dict)
         )
 
 def _list_admins_payload(current_admin: dict) -> dict:
-    """Build the minimal admin roster payload used by user selectors."""
+    """Build the minimal admin roster for auth-page selectors.
+
+    Returns only identity fields (no permissions / email / timestamps).
+    Super admins see tenant ``admin`` / ``sub_admin`` accounts only — never
+    other super admins (including customer_care). Tenant admins see the same
+    roles scoped to their own tenant.
+    """
     if current_admin.get("role") == "super_admin":
         records = list_admin_records()
     else:
         tenant_id = str(current_admin.get("tenant_id") or "").strip()
         records = list_admin_records(tenant_id=tenant_id, include_all=False)
-        records = [
-            a for a in records
-            if str(a.get("role") or "").strip() in ("admin", "sub_admin")
-        ]
     result = []
     for a in records:
+        role = str(a.get("role") or "").strip()
+        if role not in ("admin", "sub_admin"):
+            continue
+        if _is_customer_care(a):
+            continue
+        try:
+            uid = int(a.get("id")) if a.get("id") is not None else None
+        except (TypeError, ValueError):
+            uid = a.get("id")
         result.append({
-            "id": a.get("id"),
+            "id": uid,
+            "user_id": uid,
             "username": _public_username(a.get("username")),
+            "role": role,
             "tenant_id": a.get("tenant_id"),
         })
     return {"admins": result}
 
 @router.post('/admins')
 def list_admins(current_admin: dict = Depends(require_permission("manage_admins"))):
-    """List the caller's tenant admins; super admins retain the global roster.
+    """List admins for the auth-page dropdown (id / username / role / tenant).
 
-    Super admins see every account. Tenant admins see only ``admin`` and
-    ``sub_admin`` accounts in their tenant — never ``super_admin`` rows.
+    Super admins see every tenant ``admin`` and ``sub_admin``. Other
+    ``super_admin`` rows (including customer_care) are omitted. Tenant admins
+    see only ``admin`` / ``sub_admin`` in their tenant.
 
     Panel clients use ``POST /api/auth/admins`` with plain
     ``username`` + ``session_id`` (same as login).
@@ -1760,11 +1782,13 @@ def first_login_complete(
     except ValueError:
         db_username = str(current_admin.get("username") or by)
 
-    # Update phone on the existing tenant row (no new tenant create).
+    # Update phone + business type on the existing tenant row (no new create).
+    # tenant_type comes from the vertical selected in Set up chatbot — not signup.
     tenancy_store.ensure_tenant(
         tid,
         slug=str(existing.get("slug") or tid),
         vertical=vertical,
+        tenant_type=vertical,
         waba_phone_id=waba_phone_id or str(existing.get("waba_phone_id") or ""),
         mobile_number=mobile_number,
         display_name=display_name,
@@ -2392,12 +2416,14 @@ def _admin_row_flag_on(row: dict) -> bool:
         return bool(row.get("flag"))
 
 def _menu_privileges_users() -> dict:
-    """Dropdown: admin + sub_admin with id and username."""
+    """Dropdown: admin + sub_admin with id and username only."""
     records = list_admin_records()
     users = []
     for a in records:
         role = str(a.get("role") or "").strip()
         if role not in ("admin", "sub_admin"):
+            continue
+        if _is_customer_care(a):
             continue
         if not _admin_row_flag_on(a):
             continue
@@ -2410,8 +2436,6 @@ def _menu_privileges_users() -> dict:
             "user_id": uid,
             "username": _public_username(a.get("username")),
             "role": role,
-            "tenant_id": a.get("tenant_id"),
-            "email": a.get("email"),
         })
     users.sort(key=lambda u: (str(u.get("username") or "").lower(), u.get("id") or 0))
     return {

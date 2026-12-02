@@ -14,6 +14,17 @@ class ConversationLanguageTests(unittest.TestCase):
         self.assertEqual(lang.parse_language_choice("menu_change_language"), "change")
         self.assertIsNone(lang.parse_language_choice("Melas"))
 
+    def test_parse_change_language_indic_titles(self):
+        """Send2 HI/BN Change Language taps must not lose matras in _norm."""
+        self.assertEqual(lang.parse_language_choice("भाषा बदलें"), "change")
+        self.assertEqual(lang.parse_language_choice("ভাষা বদলান"), "change")
+        self.assertEqual(lang.parse_language_choice("Change Language"), "change")
+        self.assertEqual(
+            lang.parse_language_choice("Change Language — Switch EN/HI/BN"),
+            "change",
+        )
+        self.assertEqual(lang._norm("भाषा बदलें"), "भाषा बदलें")
+
     def test_split_menu_buttons(self):
         class B:
             def __init__(self, bid):
@@ -281,9 +292,51 @@ class ConversationLanguageTests(unittest.TestCase):
             for s in (payload.get("sections") or [])
             for r in (s.get("rows") or [])
         ]
+        titles = [
+            r.get("title")
+            for s in (payload.get("sections") or [])
+            for r in (s.get("rows") or [])
+        ]
         self.assertIn("menu_melas", rows)
         self.assertIn("menu_change_language", rows)
         self.assertNotIn("lang_en", rows)
+        # Same numbered-list flow as English, with HI titles/body (not LLM prose).
+        self.assertIn("मेले", titles)
+        self.assertIn("नमस्ते", payload.get("body") or "")
+        self.assertEqual(payload.get("button_text"), lang.ui("show_options", "hi"))
+
+    def test_send_list_menu_does_not_llm_translate_header(self):
+        """Brand header must stay intact for HI — LLM used to turn it into junk bullets."""
+        import asyncio
+        from unittest.mock import AsyncMock
+        from services import whatsapp_sender as sender
+
+        async def _run():
+            with patch.object(
+                sender, "_localize_text", new=AsyncMock(side_effect=AssertionError("no LLM"))
+            ) as llm, patch.object(
+                sender, "_localize_sections", side_effect=lambda wa, secs, tenant_id=None: secs
+            ), patch.object(sender, "_live_sender", return_value=None), patch.object(
+                sender, "_localize_menu_chrome", side_effect=lambda wa, text, tenant_id=None: text
+            ):
+                ok = await sender.send_list_menu(
+                    "919999999991",
+                    header="DIVINE ASSISTANT",
+                    body=lang.ui("choose_path", "hi"),
+                    button_text="Show Options",
+                    sections=[{
+                        "title": "Options",
+                        "rows": [
+                            {"id": "menu_melas", "title": "मेले", "description": ""},
+                            {"id": "menu_yatras", "title": "यात्राएँ", "description": ""},
+                        ],
+                    }],
+                    tenant_id="spiritual",
+                )
+                self.assertTrue(ok)
+                llm.assert_not_called()
+
+        asyncio.run(_run())
 
 if __name__ == "__main__":
     unittest.main()

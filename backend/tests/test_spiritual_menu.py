@@ -38,7 +38,21 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         submenus = (layer.get("menu") or {}).get("submenus") or {}
         melas = submenus.get("menu_melas") or []
         mela_ids = [b.get("id") for b in melas if isinstance(b, dict)]
-        self.assertEqual(mela_ids, ["menu_kumbh", "menu_gangasagar"])
+        self.assertEqual(
+            mela_ids,
+            [
+                "menu_kumbh",
+                "menu_gangasagar",
+                "menu_ardha_kumbh",
+                "menu_purna_kumbh",
+                "menu_magh",
+                "menu_pushkar",
+                "menu_sonepur",
+                "menu_ambubachi",
+                "menu_bhavnath",
+                "menu_nauchandi",
+            ],
+        )
         topics = submenus.get("menu_gangasagar") or []
         titles = [b.get("title") for b in topics if isinstance(b, dict)]
         for needed in (
@@ -49,11 +63,186 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
             "Travel Assist",
         ):
             self.assertIn(needed, titles)
+        # New PDF melas keep the same topic leaves; Kumbh/Gangasagar untouched.
+        pushkar = submenus.get("menu_pushkar") or []
+        self.assertEqual(
+            [b.get("title") for b in pushkar if isinstance(b, dict)][:5],
+            [
+                "Spiritual Guide",
+                "Temple Darshan",
+                "Temple Arti",
+                "Accommodation",
+                "Travel Assist",
+            ],
+        )
+        self.assertIn("Holy Bathing", [b.get("title") for b in pushkar])
+        self.assertIn("Calendar", [b.get("title") for b in pushkar])
 
     def test_yatras_has_rath_yatra(self):
         layer = get_vertical_defaults("spiritual")
         rows = ((layer.get("menu") or {}).get("submenus") or {}).get("menu_yatras") or []
         self.assertEqual([b.get("id") for b in rows], ["menu_rath_yatra"])
+
+    def test_rath_yatra_topics_exclude_holy_bathing(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        topics = submenus.get("menu_rath_yatra") or []
+        titles = [b.get("title") for b in topics if isinstance(b, dict)]
+        ids = [b.get("id") for b in topics if isinstance(b, dict)]
+        self.assertNotIn("Holy Bathing", titles)
+        self.assertNotIn("menu_rath_yatra_bathing", ids)
+        self.assertIn("Temple Darshan", titles)
+        self.assertIn("Travel Assist", titles)
+        intent_names = {
+            i.get("name")
+            for i in (layer.get("intents") or [])
+            if isinstance(i, dict)
+        }
+        self.assertNotIn("rath_yatra_bathing", intent_names)
+
+    def test_north_south_list_ten_temples_then_topics(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        north = submenus.get("menu_north_temples") or []
+        south = submenus.get("menu_south_temples") or []
+        self.assertEqual(len(north), 10)
+        self.assertEqual(len(south), 10)
+        self.assertEqual(north[0].get("id"), "menu_nt_kashi_vishwanath")
+        self.assertEqual(north[-1].get("id"), "menu_nt_brahma_pushkar")
+        self.assertEqual(south[0].get("id"), "menu_st_tirumala")
+        self.assertEqual(south[-1].get("id"), "menu_st_dharmasthala")
+        self.assertEqual(north[0].get("title"), "Kashi Vishwanath")
+        self.assertEqual(south[0].get("title"), "Tirumala Balaji")
+        expected_topics = [
+            "Spiritual Guide",
+            "Darshan & Arti",
+            "Accommodation",
+            "Travel Assist",
+            "Nearby Places",
+            "History",
+            "Emergency",
+        ]
+        for row in north + south:
+            self.assertTrue(row.get("opens_submenu"))
+            topics = submenus.get(row["opens_submenu"]) or []
+            titles = [t.get("title") for t in topics]
+            self.assertEqual(titles, expected_topics)
+            self.assertNotIn("Temple Darshan", titles)
+            self.assertNotIn("Temple Arti", titles)
+            self.assertNotIn("Holy Bathing", titles)
+            self.assertNotIn("Calendar", titles)
+            self.assertTrue(all(t.get("intent") for t in topics))
+        intents = {
+            i.get("name"): i
+            for i in (layer.get("intents") or [])
+            if isinstance(i, dict)
+        }
+        self.assertIn("nt_kashi_vishwanath_darshan_arti", intents)
+        self.assertIn("nt_kashi_vishwanath_nearby", intents)
+        self.assertIn("nt_kashi_vishwanath_history", intents)
+        self.assertNotIn("nt_kashi_vishwanath_darshan", intents)
+        self.assertNotIn("nt_kashi_vishwanath_arti", intents)
+        self.assertNotIn("nt_kashi_vishwanath_bathing", intents)
+        self.assertNotIn("nt_kashi_vishwanath_calendar", intents)
+        self.assertIn("st_tirumala_travel", intents)
+        self.assertIn(
+            "Ask your question",
+            intents["nt_kashi_vishwanath_darshan_arti"].get("answer") or "",
+        )
+
+    def test_char_dham_lists_four_temples_then_topics(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        places = submenus.get("menu_char_dham") or []
+        self.assertEqual(
+            [b.get("id") for b in places],
+            [
+                "menu_cd_badrinath",
+                "menu_cd_dwarkadhish",
+                "menu_cd_jagannath_puri",
+                "menu_cd_rameswaram",
+            ],
+        )
+        titles = [b.get("title") for b in places]
+        self.assertEqual(
+            titles,
+            ["Badrinath", "Dwarkadhish", "Jagannath Puri", "Rameswaram"],
+        )
+        expected_topics = [
+            "Spiritual Guide",
+            "Temple Darshan",
+            "Temple Arti",
+            "Accommodation",
+            "Travel Assist",
+            "History",
+            "Nearby Places",
+            "Emergency Helpline",
+        ]
+        for row in places:
+            self.assertTrue(row.get("opens_submenu"))
+            topics = submenus.get(row["opens_submenu"]) or []
+            topic_titles = [t.get("title") for t in topics]
+            self.assertEqual(topic_titles, expected_topics)
+            self.assertNotIn("Calendar", topic_titles)
+            self.assertNotIn("Holy Bathing", topic_titles)
+            self.assertTrue(all(t.get("intent") for t in topics))
+
+    def test_sapta_puri_lists_seven_cities_then_topics(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        places = submenus.get("menu_sapta_puri") or []
+        self.assertEqual(
+            [b.get("id") for b in places],
+            [
+                "menu_sp_ayodhya",
+                "menu_sp_mathura",
+                "menu_sp_haridwar",
+                "menu_sp_varanasi",
+                "menu_sp_kanchipuram",
+                "menu_sp_ujjain",
+                "menu_sp_dwarka",
+            ],
+        )
+        titles = [b.get("title") for b in places]
+        self.assertEqual(
+            titles,
+            [
+                "Ayodhya",
+                "Mathura",
+                "Haridwar",
+                "Varanasi",
+                "Kanchipuram",
+                "Ujjain",
+                "Dwarka",
+            ],
+        )
+        expected_topics = [
+            "Spiritual Guide",
+            "Temple Darshan",
+            "Temple Arti",
+            "Accommodation",
+            "Travel Assist",
+            "History",
+            "Nearby Places",
+            "Emergency Helpline",
+        ]
+        ayodhya = submenus.get("menu_sp_ayodhya") or []
+        self.assertEqual([b.get("title") for b in ayodhya], expected_topics)
+        self.assertTrue(all(b.get("intent", "").startswith("sp_ayodhya_") for b in ayodhya))
+        intents = {
+            i.get("name"): i
+            for i in (layer.get("intents") or [])
+            if isinstance(i, dict)
+        }
+        self.assertIn("sp_ayodhya_darshan", intents)
+        self.assertIn("sp_ayodhya_history", intents)
+        self.assertIn("sp_ayodhya_nearby", intents)
+        self.assertIn("cd_badrinath_travel", intents)
+        self.assertIn("cd_badrinath_emergency", intents)
+        self.assertNotIn("sp_ayodhya_calendar", intents)
+        self.assertNotIn("sp_ayodhya_bathing", intents)
+        # Stubs only — leaf answers come from DB retrieval + LLM.
+        self.assertIn("Ask your question", intents["sp_ayodhya_darshan"].get("answer") or "")
 
     def test_language_menu_on_by_default(self):
         layer = get_vertical_defaults("spiritual")
@@ -170,7 +359,21 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 for s in (payload.get("sections") or [])
                 for r in (s.get("rows") or [])
             ]
-        self.assertEqual(ids, ["menu_kumbh", "menu_gangasagar"])
+        self.assertEqual(
+            ids,
+            [
+                "menu_kumbh",
+                "menu_gangasagar",
+                "menu_ardha_kumbh",
+                "menu_purna_kumbh",
+                "menu_magh",
+                "menu_pushkar",
+                "menu_sonepur",
+                "menu_ambubachi",
+                "menu_bhavnath",
+                "menu_nauchandi",
+            ],
+        )
 
     async def test_jyotirling_menus_send_ten_and_two(self):
         from shared.tenancy.defaults import get_vertical_defaults
@@ -375,7 +578,18 @@ class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
         self.assertIn("gangasagar", low)
         self.assertIn("calendar", low)
         self.assertIn("dates", low)
-        self.assertIn("helpline", low)
+        # Calendar taps must not always bias toward Kumbh helplines.
+        self.assertNotIn("helpline", low)
+
+        pushkar = _expand_topic_search_query("menu_pushkar_emergency", "Emergency Helpline")
+        plow = pushkar.lower()
+        self.assertIn("pushkar", plow)
+        self.assertIn("helpline", plow)
+        self.assertNotIn("kumbh.gov", plow)
+
+        ayodhya = _expand_topic_search_query("menu_sp_ayodhya_darshan", "Temple Darshan")
+        self.assertIn("ayodhya", ayodhya.lower())
+        self.assertIn("darshan", ayodhya.lower())
         self.assertTrue(
             _is_placeholder_intent_answer(
                 "*Gangasagar Mela — Calendar*\n\nAsk your question about calendar at Gangasagar Mela."
@@ -420,6 +634,70 @@ class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
         by_name = {i["name"]: i for i in merged}
         self.assertIn("15 January 2027", by_name["gangasagar_calendar"]["answer"])
         self.assertNotIn("Ask your question", by_name["gangasagar_calendar"]["answer"])
+
+    def test_substantial_menu_answer_always_calls_llm(self):
+        """Enriched KB page dumps must be rewritten by the LLM, never sent as-is."""
+        import asyncio
+        import sys
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        # Local reranker weights are often missing in CI/dev; stub before import.
+        sys.modules.pop("faq.service", None)
+        mock_embed = MagicMock()
+        mock_embed.get_sentence_embedding_dimension.return_value = 384
+        mock_embed.encode.return_value = MagicMock(
+            __truediv__=MagicMock(return_value=MagicMock(astype=MagicMock(return_value=MagicMock(tobytes=MagicMock(return_value=b"x")))))
+        )
+        with patch("sentence_transformers.SentenceTransformer", return_value=mock_embed), patch(
+            "sentence_transformers.CrossEncoder", return_value=MagicMock()
+        ):
+            try:
+                from faq import service as faq_service
+            except Exception as exc:  # pragma: no cover - local ML asset gaps
+                self.skipTest(f"faq.service unavailable: {exc}")
+
+        raw_dump = (
+            "*Jagannath Rath Yatra — Calendar*\n\n"
+            "--- Page 20 ---\n"
+            "Jagannath Rath Yatra — Pilgrimage Q&A Reference\n"
+            "Reformatted for AI similarity search · Sources: shreejagannatha.in\n"
+            "QA-026 · 2026 & 2027 Rath Yatra Calendar Dates\n"
+            "Main Rath Yatra (Gundicha Yatra): Thursday, 16 July 2026\n"
+            "Bahuda Yatra (Return Pull): Friday, 24 July 2026\n"
+        )
+        llm = AsyncMock(
+            return_value=(
+                "*Jagannath Rath Yatra — Calendar*\n"
+                "• Main Rath Yatra: Thursday, 16 July 2026\n"
+                "• Bahuda Yatra: Friday, 24 July 2026"
+            )
+        )
+        retrieval = AsyncMock(
+            return_value=(
+                "Tenant-provided profile content:\n" + raw_dump,
+                {"evidence": True, "sources": ["tenant_profile"]},
+            )
+        )
+        with patch.object(faq_service, "_generate_direct_llm_answer", llm), patch(
+            "services.unified_retrieval.build_grounded_context", retrieval
+        ), patch.object(faq_service, "_asks_about_price", return_value=False), patch.object(
+            faq_service, "_is_contact_query", return_value=False
+        ), patch.object(faq_service, "_catalogue_product_context", return_value=""), patch.object(
+            faq_service, "_parse_jyotirling_intent", return_value=None
+        ):
+            answer = asyncio.run(
+                faq_service.synthesize_intent_answer(
+                    raw_content=raw_dump,
+                    intent_name="menu_rath_yatra_calendar",
+                    user_query="Calendar",
+                    tenant_id="spiritual",
+                )
+            )
+
+        self.assertEqual(llm.await_count, 1)
+        self.assertNotIn("--- Page 20 ---", answer)
+        self.assertNotIn("Reformatted for AI", answer)
+        self.assertIn("16 July 2026", answer)
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ FAQ_PROMPT_TOKEN_RESERVE = _positive_int_setting("FAQ_PROMPT_TOKEN_RESERVE", 300
 # Confidence thresholds for triggering fallback
 PRIMARY_CONFIDENCE_THRESHOLD = 0.30  # Minimum CE score to consider primary sufficient
 MIN_RESULTS_REQUIRED = 2  # Minimum number of results needed from primary
+<<<<<<< HEAD
 MAX_COMBINED_CONTEXT_CHUNKS = _positive_int_setting(
     "FAQ_MAX_COMBINED_CONTEXT_CHUNKS", FAQ_RETRIEVAL_TOP_K * 2
 )
@@ -76,6 +77,73 @@ def _is_broad_request(query: str) -> bool:
         query or "",
         re.IGNORECASE,
     ))
+=======
+MAX_COMBINED_CONTEXT_CHUNKS = 10  # Max chunks to pass to LLM
+FAQ_CONTEXT_MIN_SCORE = 0.25
+KB_CONTEXT_MIN_SCORE = 0.30  # slightly lower so place-matched KB timings survive
+MAX_GROUNDED_CONTEXT_CHARS = 12000
+KB_NEIGHBOR_OFFSETS = (-1, 0, 1, 2)  # same-doc neighbors often hold hours/contacts
+MAX_FAQ_CONTEXT_CHUNKS = 4
+MAX_KB_CONTEXT_CHUNKS = 6
+
+# Place anchors used to keep calendar/arti hits on the selected shrine/mela.
+# Kept here (not via faq.service) so retrieval tests avoid loading ML models.
+_PLACE_ANCHORS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("gangasagar", ("gangasagar", "ganga sagar", "sagar island", "kapil muni")),
+    ("ardha_kumbh", ("ardha kumbh", "ardh kumbh", "half kumbh")),
+    ("purna_kumbh", ("purna kumbh", "poorna kumbh")),
+    ("magh", ("magh mela",)),
+    ("pushkar", ("pushkar",)),
+    ("sonepur", ("sonepur", "harihar kshetra")),
+    ("ambubachi", ("ambubachi", "kamakhya")),
+    ("bhavnath", ("bhavnath", "girnar")),
+    ("nauchandi", ("nauchandi", "meerut")),
+    # Keep generic kumbh after more-specific kumbh variants so queries can
+    # still demote rival places, but expanded queries should prefer ardha/purna/magh.
+    ("kumbh", ("kumbh", "mahakumbh", "prayagraj", "sangam")),
+    ("rath_yatra", ("rath yatra", "jagannath", "puri")),
+    ("badrinath", ("badrinath",)),
+    ("dwarka", ("dwarka", "dwarkadhish", "jagat mandir")),
+    ("rameswaram", ("rameswaram", "rameshwaram", "ramanathaswamy")),
+    ("ayodhya", ("ayodhya", "ram janmabhoomi")),
+    ("mathura", ("mathura", "vrindavan", "janmasthan", "janmabhoomi")),
+    ("haridwar", ("haridwar", "har ki pauri")),
+    ("varanasi", ("varanasi", "kashi", "vishwanath")),
+    ("kanchipuram", ("kanchipuram", "kanchi")),
+    ("ujjain", ("ujjain", "avantika", "mahakaleshwar")),
+    ("tirumala", ("tirumala", "tirupati", "venkateswara", "balaji")),
+    ("meenakshi", ("meenakshi", "madurai")),
+    ("sabarimala", ("sabarimala",)),
+    ("vaishno_devi", ("vaishno devi", "katra", "trikuta")),
+    ("amarnath", ("amarnath", "pahalgam")),
+    ("somnath", ("somnath",)),
+    ("kedarnath", ("kedarnath",)),
+)
+
+_TOPIC_FACT_RE = {
+    "calendar": re.compile(
+        r"\b20\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|"
+        r"\b(?:am|pm|ist)\b|muhurat|panchang|snan|date",
+        re.I,
+    ),
+    "arti": re.compile(r"\baarti?\b|\b(?:am|pm|ist)\b|schedule|seva|sandhya|mangala", re.I),
+    "darshan": re.compile(r"darshan|\b(?:am|pm|ist)\b|timing|queue|slot", re.I),
+    "travel": re.compile(r"airport|railway|station|bus|ferry|km|road|fare|how to reach", re.I),
+    "emergency": re.compile(r"helpline|toll[\s-]?free|police|medical|ambulance|\b\d{3,}\b|phone|contact", re.I),
+    "stay": re.compile(r"accommodation|dharamshala|guest\s*house|hotel|lodge|stay|booking", re.I),
+    "bathing": re.compile(r"\bsnan\b|bathing|ghat|\b(?:am|pm|ist)\b|muhurat", re.I),
+}
+
+_TOPIC_QUERY_HINTS = {
+    "calendar": ("calendar", "panchang", "muhurat", "dates", "schedule"),
+    "arti": ("arti", "aarti", "seva"),
+    "darshan": ("darshan",),
+    "travel": ("travel", "reach", "airport", "railway", "bus"),
+    "emergency": ("emergency", "helpline", "police", "medical"),
+    "stay": ("stay", "accommodation", "lodge", "hotel"),
+    "bathing": ("bathing", "snan", "holy bath"),
+}
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
 
 
 @dataclass
@@ -155,6 +223,7 @@ async def search_faq_index(
         return RetrievalResult(source="faq", chunks=[], best_score=0.0)
 
 
+<<<<<<< HEAD
 async def search_kb_index(
     query: str,
     k: int = 20,
@@ -163,24 +232,227 @@ async def search_kb_index(
     include_full_documents: bool = False,
 ) -> RetrievalResult:
     """Search KB FAISS index, scoped to one tenant"""
+=======
+def _load_kb_chunks_json(doc_id, tenant_id: str):
+    """Return (chunks_list, row_tenant) for one KB doc, or (None, None)."""
+    import json as _json
+    from db.core import use_mongodb
+    from shared.tenancy import store
+
+    if use_mongodb():
+        from db.mongo import Repository
+        row = Repository("knowledge_base").find_one({"id": doc_id})
+        if not row:
+            return None, None
+        chunks_json = row.get("chunks_json")
+        row_tenant = row.get("tenant_id")
+    else:
+        from database import get_db_context
+        with get_db_context() as conn:
+            row = conn.execute(
+                "SELECT chunks_json, tenant_id FROM knowledge_base WHERE id=?",
+                (doc_id,),
+            ).fetchone()
+        if not row:
+            return None, None
+        chunks_json = row[0]
+        row_tenant = row[1]
+
+    record = store.get_tenant(str(tenant_id)) if tenant_id else None
+    allowed_tenants = {
+        str(tenant_id or ""),
+        str((record or {}).get("id") or ""),
+        str((record or {}).get("slug") or ""),
+    }
+    if str(row_tenant or "") not in allowed_tenants:
+        return None, None
+    if isinstance(chunks_json, list):
+        return chunks_json, row_tenant
+    if chunks_json:
+        return _json.loads(chunks_json), row_tenant
+    return None, None
+
+
+def _detect_query_topic(query: str) -> str:
+    low = (query or "").lower()
+    for topic, hints in _TOPIC_QUERY_HINTS.items():
+        if any(h in low for h in hints):
+            return topic
+    return ""
+
+
+def _query_place_anchors(query: str) -> list[str]:
+    """Return place-key anchors present in the (already expanded) search query."""
+    low = _normalize_match(query)
+    hits: list[str] = []
+    for key, aliases in _PLACE_ANCHORS:
+        if any(_normalize_match(a) and _normalize_match(a) in low for a in aliases):
+            hits.append(key)
+    return hits
+
+
+def _chunk_mentions_place(text: str, place_key: str) -> bool:
+    low = _normalize_match(text)
+    aliases = dict(_PLACE_ANCHORS).get(place_key) or ()
+    return any(_normalize_match(a) and _normalize_match(a) in low for a in aliases)
+
+
+def _adjusted_chunk_score(chunk: dict, query: str, place_anchors: list[str], topic: str) -> float:
+    """Boost place-matched + fact-rich chunks; demote competing-place fragments."""
+    base = float(chunk.get("score") or 0.0)
+    text = str(chunk.get("text") or "")
+    bonus = 0.0
+    if place_anchors:
+        matched = [p for p in place_anchors if _chunk_mentions_place(text, p)]
+        if matched:
+            bonus += 0.12 * len(matched)
+        else:
+            # Competing shrine/mela content for a place-specific query.
+            rivals = [
+                key for key, _aliases in _PLACE_ANCHORS
+                if key not in place_anchors and _chunk_mentions_place(text, key)
+            ]
+            if rivals:
+                bonus -= 0.18
+    if topic:
+        fact_re = _TOPIC_FACT_RE.get(topic)
+        if fact_re and fact_re.search(text):
+            bonus += 0.10
+        elif topic in ("calendar", "arti", "emergency", "travel") and place_anchors:
+            # Prefer staying with the place even when this fragment lacks facts;
+            # neighbors may supply timings after expansion.
+            if any(_chunk_mentions_place(text, p) for p in place_anchors):
+                bonus += 0.04
+    return base + bonus
+
+
+def _expand_kb_neighbors(chunks: List[Dict], tenant_id: str) -> List[Dict]:
+    """Pull adjacent same-doc chunks so hours/contacts next to a hit are not missed."""
+    if not chunks:
+        return []
+    expanded: List[Dict] = []
+    seen: set[tuple] = set()
+    doc_cache: dict = {}
+
+    for hit in chunks:
+        meta = hit.get("metadata") or {}
+        doc_id = meta.get("doc_id")
+        idx = meta.get("chunk_index")
+        if doc_id is None or not isinstance(idx, int):
+            key = ("text", hash(str(hit.get("text") or "")[:200]))
+            if key not in seen:
+                seen.add(key)
+                expanded.append(hit)
+            continue
+        if doc_id not in doc_cache:
+            doc_cache[doc_id] = _load_kb_chunks_json(doc_id, tenant_id)[0] or []
+        chunks_data = doc_cache[doc_id]
+        base_score = float(hit.get("score") or 0.0)
+        for offset in KB_NEIGHBOR_OFFSETS:
+            nidx = idx + offset
+            if not (0 <= nidx < len(chunks_data)):
+                continue
+            key = (doc_id, nidx)
+            if key in seen:
+                continue
+            seen.add(key)
+            text = str(chunks_data[nidx] or "").strip()
+            if not text:
+                continue
+            # Neighbors inherit a slightly lower score so the primary hit ranks first.
+            neighbor_score = base_score if offset == 0 else max(0.0, base_score - 0.03 * abs(offset))
+            expanded.append({
+                "text": text,
+                "metadata": {
+                    "doc_id": doc_id,
+                    "chunk_index": nidx,
+                    "neighbor_of": idx if offset != 0 else None,
+                },
+                "score": neighbor_score,
+            })
+    return expanded
+
+
+def _pack_grounded_chunks(
+    faq_chunks: List[Dict],
+    kb_chunks: List[Dict],
+    *,
+    query: str,
+    place_anchors: list[str],
+    topic: str,
+) -> List[Dict]:
+    """Fair FAQ/KB packing so a strong FAQ hit cannot starve KB timings/contacts."""
+    def _rank(rows: List[Dict]) -> List[Dict]:
+        scored = []
+        for row in rows:
+            adj = _adjusted_chunk_score(row, query, place_anchors, topic)
+            scored.append({**row, "score": adj, "raw_score": float(row.get("score") or 0.0)})
+        scored.sort(key=lambda r: r.get("score", 0.0), reverse=True)
+        return scored
+
+    faq_ranked = _rank(faq_chunks)[:MAX_FAQ_CONTEXT_CHUNKS]
+    kb_ranked = _rank(kb_chunks)[:MAX_KB_CONTEXT_CHUNKS]
+    prefer_kb = topic in ("calendar", "arti", "travel", "emergency", "darshan", "bathing")
+
+    ordered: List[Dict] = []
+    # Seed both sources first so a strong FAQ cannot erase KB timings/contacts.
+    if faq_ranked:
+        ordered.append(faq_ranked[0])
+    if kb_ranked:
+        ordered.append(kb_ranked[0])
+    for i in range(1, max(len(faq_ranked), len(kb_ranked))):
+        if prefer_kb:
+            if i < len(kb_ranked):
+                ordered.append(kb_ranked[i])
+            if i < len(faq_ranked):
+                ordered.append(faq_ranked[i])
+        else:
+            if i < len(faq_ranked):
+                ordered.append(faq_ranked[i])
+            if i < len(kb_ranked):
+                ordered.append(kb_ranked[i])
+
+    packed: List[Dict] = []
+    seen = set()
+    for row in ordered:
+        if len(packed) >= MAX_COMBINED_CONTEXT_CHUNKS:
+            break
+        text = str(row.get("text") or "").strip()
+        if not text:
+            continue
+        key = hash(text[:220])
+        if key in seen:
+            continue
+        seen.add(key)
+        packed.append(row)
+    return packed
+
+
+async def search_kb_index(query: str, k: int = 20, tenant_id: Optional[str] = None) -> RetrievalResult:
+    """Search KB FAISS index, scoped to one tenant, then expand same-doc neighbors."""
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
     try:
         from kb.services.rag import search_kb_faiss
-        from database import get_db_context
 
         if not tenant_id:
             return RetrievalResult(source="kb", chunks=[], best_score=0.0)
-        hits = search_kb_faiss(query, limit=k, tenant_id=tenant_id)
+        # Fetch extra hits so place filtering still has candidates after demotion.
+        hits = search_kb_faiss(query, limit=max(k, 12), tenant_id=tenant_id)
         if not hits:
             return RetrievalResult(source="kb", chunks=[], best_score=0.0)
-        
+
         chunks = []
         best_score = 0.0
+<<<<<<< HEAD
         loaded_doc_ids = set()
         
+=======
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
         for hit in hits:
             score = float(hit.get("score", 0.0))
             doc_id = hit.get("doc_id")
             chunk_index = hit.get("chunk_index")
+<<<<<<< HEAD
             
             from db.core import use_mongodb
             if use_mongodb():
@@ -253,6 +525,27 @@ async def search_kb_index(
                 logger.warning("KB_CHUNKS_MISSING | tenant=%s | doc_id=%s", tenant_id, doc_id)
         
         logger.info(f"KB search: {len(chunks)} results, best_score={best_score:.3f}")
+=======
+            chunks_data, _row_tenant = _load_kb_chunks_json(doc_id, tenant_id)
+            if not chunks_data:
+                continue
+            if isinstance(chunk_index, int) and 0 <= chunk_index < len(chunks_data):
+                chunk_text = str(chunks_data[chunk_index] or "").strip()
+                if not chunk_text:
+                    continue
+                chunks.append({
+                    "text": chunk_text,
+                    "metadata": {"doc_id": doc_id, "chunk_index": chunk_index},
+                    "score": score,
+                })
+                if score > best_score:
+                    best_score = score
+
+        chunks = _expand_kb_neighbors(chunks, tenant_id)
+        if chunks:
+            best_score = max(float(c.get("score") or 0.0) for c in chunks)
+        logger.info(f"KB search: {len(chunks)} results (with neighbors), best_score={best_score:.3f}")
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
         return RetrievalResult(source="kb", chunks=chunks, best_score=best_score)
     except Exception as e:
         logger.error(f"KB search failed: {e}")
@@ -396,6 +689,7 @@ async def build_grounded_context(
         except Exception:
             return "", {"sources": [], "tenant_id": ""}
 
+<<<<<<< HEAD
     retrieval_k = max(k, FAQ_CONTEXT_K, FAQ_RETRIEVAL_TOP_K)
     broad_request = _is_broad_request(query)
     faq_result, kb_result = await asyncio.gather(
@@ -411,6 +705,13 @@ async def build_grounded_context(
             tenant_id=tid,
             include_full_documents=broad_request,
         ),
+=======
+    # Over-fetch a bit; place/topic rerank + neighbor expansion trim later.
+    fetch_k = max(int(k or 5), 8)
+    faq_result, kb_result = await asyncio.gather(
+        search_faq_index(query, k=fetch_k, tenant_id=tid),
+        search_kb_index(query, k=fetch_k, tenant_id=tid),
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
     )
     try:
         from faq.service import _detect_destination, _is_conflicting_dest_chunk
@@ -419,10 +720,17 @@ async def build_grounded_context(
         target_dest = None
         _is_conflicting_dest_chunk = None
 
+<<<<<<< HEAD
     chunks = []
     filtered_empty = 0
     filtered_score = 0
     filtered_destination = 0
+=======
+    place_anchors = _query_place_anchors(f"{query} {intent_name}")
+    topic = _detect_query_topic(f"{query} {intent_name}")
+
+    faq_chunks = []
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
     for chunk in faq_result.chunks:
         text = chunk.get("text", "")
         if not text.strip():
@@ -434,7 +742,9 @@ async def build_grounded_context(
         if target_dest and _is_conflicting_dest_chunk and _is_conflicting_dest_chunk(text, chunk.get("metadata", {}), target_dest):
             filtered_destination += 1
             continue
-        chunks.append({**chunk, "retrieval_source": "tenant_faq"})
+        faq_chunks.append({**chunk, "retrieval_source": "tenant_faq"})
+
+    kb_chunks = []
     for chunk in kb_result.chunks:
         text = chunk.get("text", "")
         if not text.strip():
@@ -446,12 +756,24 @@ async def build_grounded_context(
         if target_dest and _is_conflicting_dest_chunk and _is_conflicting_dest_chunk(text, chunk.get("metadata", {}), target_dest):
             filtered_destination += 1
             continue
+<<<<<<< HEAD
         chunks.append({**chunk, "retrieval_source": "tenant_kb"})
     if filtered_empty or filtered_score or filtered_destination:
         logger.warning(
             "GROUNDED_CONTEXT_FILTERED | empty=%d | score=%d | destination=%d | query=%r",
             filtered_empty, filtered_score, filtered_destination, query[:100],
         )
+=======
+        kb_chunks.append({**chunk, "retrieval_source": "tenant_kb"})
+
+    chunks = _pack_grounded_chunks(
+        faq_chunks,
+        kb_chunks,
+        query=query,
+        place_anchors=place_anchors,
+        topic=topic,
+    )
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
 
     profile_context = _profile_context(query, tid)
     if profile_answer and profile_answer.strip():
@@ -463,6 +785,7 @@ async def build_grounded_context(
     elif not profile_context and intent_name:
         profile_context = _profile_context(intent_name, tid)
 
+<<<<<<< HEAD
     ranked_chunks = sorted(chunks, key=lambda c: c.get("score", 0), reverse=True)
     context_candidates = []
     if profile_context:
@@ -478,6 +801,16 @@ async def build_grounded_context(
     )
     selected_candidates = list(context_candidates)
     dropped_parts = []
+=======
+    # Pack with a reserved budget so profile text cannot erase KB evidence.
+    profile_budget = min(3500, MAX_GROUNDED_CONTEXT_CHARS // 3) if profile_context else 0
+    evidence_budget = MAX_GROUNDED_CONTEXT_CHARS - profile_budget
+    evidence_text = _format_combined_context(chunks)
+    if len(evidence_text) > evidence_budget:
+        evidence_text = evidence_text[:evidence_budget]
+    profile_text = (profile_context or "")[:profile_budget] if profile_context else ""
+    context = "\n\n---\n\n".join(part for part in (profile_text, evidence_text) if part)
+>>>>>>> fdb998a1a9a5315eed091f768dd0457fd477c008
 
     def candidate_context(items):
         return _CONTEXT_SEPARATOR.join(item[1] for item in items)
@@ -545,6 +878,8 @@ async def build_grounded_context(
         "faq_best_score": max((c.get("score", 0) for c in accepted_faq), default=0.0),
         "kb_best_score": max((c.get("score", 0) for c in accepted_kb), default=0.0),
         "faq_best_metadata": accepted_faq[0].get("metadata", {}) if accepted_faq else {},
+        "place_anchors": place_anchors,
+        "topic": topic,
         "source_hits": [
             {"source": c["retrieval_source"], "score": c.get("score", 0), "metadata": c.get("metadata", {})}
             for c in selected_chunks

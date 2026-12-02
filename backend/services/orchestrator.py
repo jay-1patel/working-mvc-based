@@ -470,6 +470,25 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                         menu_hierarchy.get_active_submenu(wa_id, tenant_id) or "-",
                     )
                 message = resolved_id
+                # Title→id resolve can surface menu_change_language / lang_* after
+                # the earlier title-only language pass missed (e.g. old _norm bug).
+                try:
+                    from services import conversation_language
+                except ImportError:
+                    from backend.services import conversation_language
+                if conversation_language.is_language_button_id(resolved_id):
+                    lang_result = await conversation_language.handle_language_action(
+                        wa_id, message, tenant_id=tenant_id, pressed_id=resolved_id,
+                    )
+                    if lang_result and lang_result.get("handled"):
+                        return {
+                            "status": "processed",
+                            "messages": drain_captured(),
+                            "new_state": "B2C_MAIN_MENU",
+                            "human_handover": False,
+                            "user_type": "b2c",
+                            "error": None,
+                        }
         except Exception as exc:
             logger.debug("menu title resolve failed for %s: %s", wa_id, exc)
 

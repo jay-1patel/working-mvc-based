@@ -128,6 +128,8 @@ def get_main_menu(wa_id: str = "", tenant_id: Optional[str] = None) -> dict:
                     body_text = ui("choose_path", preferred)
                 else:
                     body_text = ui("choose_option", preferred)
+                # Same list-drawer flow as English: localized chrome, brand header kept.
+                button_text = ui("show_options", preferred)
     except Exception as e:
         logger.debug("language-aware main menu skipped: %s", e)
 

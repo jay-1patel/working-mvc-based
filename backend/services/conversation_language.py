@@ -22,6 +22,7 @@ LANG_META: dict[str, dict[str, str]] = {
     "en": {"code": "en", "title": "English", "name": "English"},
     "hi": {"code": "hi", "title": "Hindi", "name": "Hindi"},
     "bn": {"code": "bn", "title": "Bengali", "name": "Bengali"},
+    "gu": {"code": "gu", "title": "Gujarati", "name": "Gujarati"},
 }
 
 # Static UI copy for menus / confirmations (avoid LLM for short fixed labels).
@@ -66,6 +67,21 @@ _UI: dict[str, dict[str, str]] = {
         "hi": "भाषाएँ",
         "bn": "ভাষা",
     },
+    "show_options": {
+        "en": "Show Options",
+        "hi": "विकल्प देखें",
+        "bn": "বিকল্প দেখুন",
+    },
+    "select_option": {
+        "en": "Select Option",
+        "hi": "विकल्प चुनें",
+        "bn": "বিকল্প বেছে নিন",
+    },
+    "reply_with_number": {
+        "en": "Reply with a number (*{lo}*-*{hi}*)",
+        "hi": "एक नंबर से जवाब दें (*{lo}*-*{hi}*)",
+        "bn": "একটি নম্বর দিয়ে উত্তর দিন (*{lo}*-*{hi}*)",
+    },
 }
 
 # Common list/button chrome labels → ui() keys (case-insensitive).
@@ -77,6 +93,9 @@ _CHROME_LABELS = {
     "languages": "languages",
     "language": "languages",
     "change language": "change_language",
+    "show options": "show_options",
+    "select option": "select_option",
+    "select options": "show_options",
 }
 
 _INDIC_SCRIPT_RE = re.compile(r"[\u0900-\u097F\u0980-\u09FF]")
@@ -97,12 +116,19 @@ _MENU_TITLE_I18N: dict[str, dict[str, str]] = {
     "main_menu": {"en": "Main Menu", "hi": "मुख्य मेनू", "bn": "মূল মেনু"},
     "menu_kumbh": {"en": "Kumbh Mela", "hi": "कुंभ मेला", "bn": "কুম্ভ মেলা"},
     "menu_gangasagar": {"en": "Gangasagar Mela", "hi": "गंगासागर मेला", "bn": "গঙ্গাসাগর মেলা"},
+    "menu_ardha_kumbh": {"en": "Ardha Kumbh Mela", "hi": "अर्ध कुंभ मेला", "bn": "অর্ধ কুম্ভ মেলা"},
+    "menu_purna_kumbh": {"en": "Purna Kumbh Mela", "hi": "पूर्ण कुंभ मेला", "bn": "পূর্ণ কুম্ভ মেলা"},
+    "menu_magh": {"en": "Magh Mela", "hi": "माघ मेला", "bn": "মাঘ মেলা"},
+    "menu_pushkar": {"en": "Pushkar Mela", "hi": "पुष्कर मेला", "bn": "পুষ্কর মেলা"},
+    "menu_sonepur": {"en": "Sonepur Mela", "hi": "सोनपुर मेला", "bn": "সোনপুর মেলা"},
+    "menu_ambubachi": {"en": "Ambubachi Mela", "hi": "अम्बुबाची मेला", "bn": "অম্বুবাচী মেলা"},
+    "menu_bhavnath": {"en": "Bhavnath Mela", "hi": "भावनाथ मेला", "bn": "ভাবনাথ মেলা"},
+    "menu_nauchandi": {"en": "Nauchandi Mela", "hi": "नौचंदी मेला", "bn": "নৌচন্দী মেলা"},
     "menu_rath_yatra": {"en": "Jagannath Rath", "hi": "रथ यात्रा", "bn": "রথযাত্রা"},
     "menu_char_dham": {"en": "Char Dham", "hi": "चार धाम", "bn": "চার ধাম"},
     "menu_sapta_puri": {"en": "Sapta Puri", "hi": "सप्त पुरी", "bn": "সপ্ত পুরী"},
     "menu_north_temples": {"en": "North Temples", "hi": "उत्तर मंदिर", "bn": "উত্তর মন্দির"},
     "menu_south_temples": {"en": "South Temples", "hi": "दक्षिण मंदिर", "bn": "দক্ষিণ মন্দির"},
-    "menu_gujarat": {"en": "Best of Gujarat", "hi": "गुजरात मंदिर", "bn": "গুজরাট মন্দির"},
     "menu_jyotirling": {
         "en": "12 Jyotirlingas",
         "hi": "१२ ज्योतिर्लिंग",
@@ -123,13 +149,15 @@ _MENU_TITLE_I18N: dict[str, dict[str, str]] = {
 # Topic-row suffixes (menu_<place>_darshan → localized topic title).
 _TOPIC_SUFFIX_I18N: dict[str, dict[str, str]] = {
     "_guide": {"en": "Spiritual Guide", "hi": "मार्गदर्शन", "bn": "নির্দেশনা"},
+    # Longer merged suffix must precede `_darshan` / `_arti` (endswith match).
+    "_darshan_arti": {"en": "Darshan & Arti", "hi": "दर्शन व आरती", "bn": "দর্শন ও আরতি"},
     "_darshan": {"en": "Temple Darshan", "hi": "मंदिर दर्शन", "bn": "মন্দির দর্শন"},
     "_arti": {"en": "Temple Arti", "hi": "मंदिर आरती", "bn": "মন্দির আরতি"},
     "_stay": {"en": "Accommodation", "hi": "आवास", "bn": "বাসস্থান"},
     "_travel": {"en": "Travel Assist", "hi": "यात्रा सहायता", "bn": "ভ্রমণ সহায়তা"},
     "_bathing": {"en": "Holy Bathing", "hi": "पवित्र स्नान", "bn": "পবিত্র স্নান"},
     "_calendar": {"en": "Calendar", "hi": "पंचांग", "bn": "ক্যালেন্ডার"},
-    "_emergency": {"en": "Emergency", "hi": "आपातकाल", "bn": "জরুরি"},
+    "_emergency": {"en": "Emergency Helpline", "hi": "आपातकाल", "bn": "জরুরি"},
     # 12 Jyotirlingas per-temple topics (from reference PDF)
     "_overview": {"en": "Temple Guide", "hi": "मंदिर गाइड", "bn": "মন্দির গাইড"},
     "_reach": {"en": "How to Reach", "hi": "कैसे पहुँचें", "bn": "কীভাবে যাবেন"},
@@ -143,8 +171,28 @@ _CTX_KEY = "preferred_lang"
 
 
 def _norm(text: str) -> str:
-    cleaned = re.sub(r"[\W_]+", " ", str(text or "")).strip().lower()
-    return re.sub(r"\s+", " ", cleaned)
+    """Normalize labels for matching without destroying Indic scripts.
+
+    Python's ``\\W`` treats Devanagari/Bengali matras as non-word, which used to
+    turn ``भाषा बदलें`` into ``भ ष बदल`` and break Change Language taps.
+    """
+    raw = str(text or "")
+    # Keep letters/digits/underscore + full Devanagari + Bengali blocks (incl. matras).
+    cleaned = re.sub(
+        r"[^\w\s\u0900-\u097F\u0980-\u09FF]+",
+        " ",
+        raw,
+        flags=re.UNICODE,
+    )
+    return re.sub(r"\s+", " ", cleaned).strip().lower()
+
+
+def _title_head(text: str) -> str:
+    """First segment of a list title, ignoring description tails after — / -."""
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    return re.split(r"\s*[—\-–|]\s*", raw, maxsplit=1)[0].strip()
 
 
 def is_language_button_id(button_id: str | None) -> bool:
@@ -161,15 +209,21 @@ def parse_language_choice(text: str | None) -> Optional[str]:
     raw = str(text or "").strip()
     if not raw:
         return None
-    low = raw.lower()
-    if low == CHANGE_LANGUAGE_ID or _norm(raw) in {
-        "change language", "change lang", "भाषा बदलें", "ভাষা বদলান",
-    }:
+    head = _title_head(raw)
+    low = head.lower()
+    change_aliases = {
+        "change language",
+        "change lang",
+        "menu change language",
+        "भाषा बदलें",
+        "ভাষা বদলান",
+    }
+    if low == CHANGE_LANGUAGE_ID or _norm(head) in change_aliases:
         return "change"
     if low.startswith(LANG_BUTTON_PREFIX):
         code = low[len(LANG_BUTTON_PREFIX) :]
         return code if code in SUPPORTED_LANGS else None
-    key = _norm(raw)
+    key = _norm(head)
     aliases = {
         "english": "en",
         "en": "en",
@@ -576,12 +630,38 @@ async def localize_reply(
     return await translate_text(text, lang)
 
 
-def reply_language_instruction(wa_id: str, tenant_id: str | None = None) -> str:
-    """Snippet to append to LLM system prompts so answers stay in the selected language."""
-    lang = effective_reply_lang(wa_id, tenant_id)
-    if lang == DEFAULT_LANG:
+def detect_script_lang(text: str) -> Optional[str]:
+    """Detect language from Unicode script range (Gujarati, Hindi/Devanagari, Bengali)."""
+    for char in (text or ""):
+        if "\u0A80" <= char <= "\u0AFF":
+            return "gu"
+        if "\u0900" <= char <= "\u097F":
+            return "hi"
+        if "\u0980" <= char <= "\u09FF":
+            return "bn"
+    return None
+
+
+def reply_language_instruction(
+    wa_id: str, tenant_id: str | None = None, message: str = ""
+) -> str:
+    """Snippet to append to LLM system prompts so answers are written in-lang."""
+    lang = get_preferred_lang(wa_id, tenant_id)
+    if not lang and message:
+        detected = detect_script_lang(message)
+        if detected:
+            lang = detected
+            if detected in SUPPORTED_LANGS:
+                try:
+                    set_preferred_lang(wa_id, detected, tenant_id=tenant_id)
+                except Exception:
+                    pass
+    if not lang or lang == "en":
         return ""
-    name = LANG_META[lang]["name"]
+    meta = LANG_META.get(lang)
+    if not meta:
+        return ""
+    name = meta["name"]
     return (
         f" CRITICAL: Write the entire reply in {name} only. "
         f"Do not use English except for proper nouns that have no common {name} form."

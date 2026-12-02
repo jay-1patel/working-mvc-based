@@ -299,6 +299,28 @@ async def auto_bifurcate_tenant_files(
         raise HTTPException(status_code=500, detail=f"Auto-bifurcation failed: {exc}")
 
 
+@flat_router.post("/files/auto-bifurcate")
+async def auto_bifurcate_session_files(
+    request: Request,
+    auto_publish: bool = Query(False),
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+):
+    """Session-scoped auto-bifurcation.
+
+    Resolve the tenant from username/session_id, so callers do not need to
+    provide a tenant_id in the URL. Reuse the tenant-scoped implementation so
+    both entry points have identical extraction and publishing behavior.
+    """
+    principal, tenant_id = _flat_require(request, credentials, "upload_kb")
+    return await auto_bifurcate_tenant_files(
+        request=request,
+        tenant_id=tenant_id,
+        auto_publish=auto_publish,
+        principal=principal,
+        credentials=credentials,
+    )
+
+
 @flat_router.post("/files/bifurcate-existing")
 async def auto_bifurcate_existing_files(
     request: Request,
@@ -375,9 +397,10 @@ def preview_tenant_file(
     tenant_id = session_tenant_id(request=request)
     filename = body.filename
     principal, tenant_id = _flat_require(request, credentials, "view_files")
+    db_tenant_id = _resolve_tenant_db_id(tenant_id)
     # The metadata row is the tenancy check: a filename that exists on disk but
     # belongs to another tenant must not be readable through this path.
-    if not get_admin_file(filename, tenant_id=tenant_id):
+    if not get_admin_file(filename, tenant_id=db_tenant_id):
         raise HTTPException(status_code=404, detail="File not found for this tenant")
     filepath = _find_uploaded_file(filename)
     if not filepath:
@@ -399,7 +422,8 @@ def download_tenant_file(
     tenant_id = session_tenant_id(request=request)
     filename = body.filename
     principal, tenant_id = _flat_require(request, credentials, "view_files")
-    if not get_admin_file(filename, tenant_id=tenant_id):
+    db_tenant_id = _resolve_tenant_db_id(tenant_id)
+    if not get_admin_file(filename, tenant_id=db_tenant_id):
         raise HTTPException(status_code=404, detail="File not found for this tenant")
     filepath = _find_uploaded_file(filename)
     if not filepath:
@@ -422,16 +446,17 @@ def delete_tenant_file(
     tenant_id = session_tenant_id(request=request)
     filename = body.filename
     principal, tenant_id = _flat_require(request, credentials, "delete_files")
-    if not get_admin_file(filename, tenant_id=tenant_id):
+    db_tenant_id = _resolve_tenant_db_id(tenant_id)
+    if not get_admin_file(filename, tenant_id=db_tenant_id):
         raise HTTPException(status_code=404, detail="File not found for this tenant")
     actor = {
         **principal,
         "username": principal.get("username") or principal.get("label") or "tenant",
         "tenant_id": tenant_id,
     }
-    deleted_faq = delete_file_chunks(filename, tenant_id=tenant_id)
-    deleted_kb = delete_knowledge_base_file(filename, tenant_id=tenant_id)
-    delete_admin_file(filename, tenant_id=tenant_id, actor=actor)
+    deleted_faq = delete_file_chunks(filename, tenant_id=db_tenant_id)
+    deleted_kb = delete_knowledge_base_file(filename, tenant_id=db_tenant_id)
+    delete_admin_file(filename, tenant_id=db_tenant_id, actor=actor)
     filepath = _find_uploaded_file(filename)
     if filepath:
         try:

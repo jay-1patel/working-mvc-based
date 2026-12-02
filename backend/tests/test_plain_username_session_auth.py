@@ -113,17 +113,32 @@ class UsernameSessionAuthTests(unittest.TestCase):
             "list_admin_records",
             return_value=[
                 {
+                    "id": 10,
                     "username": encoded,
                     "email": None,
                     "role": "admin",
                     "permissions": {},
                     "created_at": None,
                     "tenant_id": "c",
-                }
+                },
+                {
+                    "id": 3042,
+                    "username": "Customercare",
+                    "email": None,
+                    "role": "super_admin",
+                    "permissions": {},
+                    "created_at": None,
+                    "tenant_id": None,
+                },
             ],
         ):
             result = auth_routes.list_admins(current_admin={"role": "super_admin"})
+        self.assertEqual(len(result["admins"]), 1)
         self.assertEqual(result["admins"][0]["username"], "campaign")
+        self.assertEqual(
+            set(result["admins"][0].keys()),
+            {"id", "user_id", "username", "role", "tenant_id"},
+        )
 
     def test_public_username_helper(self):
         self.assertEqual(auth_routes._public_username("dGVzdF9zdXBwb3J0Xw=="), "test_support_")

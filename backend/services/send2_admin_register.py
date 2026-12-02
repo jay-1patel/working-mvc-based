@@ -83,13 +83,22 @@ def _allocate_tenant_id() -> str:
     raise Send2RegisterError("Could not allocate a unique tenant_id")
 
 
-def _ensure_signup_tenant(tenant_id: str, *, username: str) -> str:
-    """Create/refresh the tenant shell for this signup."""
+def _ensure_signup_tenant(
+    tenant_id: str,
+    *,
+    username: str,
+) -> str:
+    """Create the tenant shell for signup.
+
+    ``tenant_type`` / ``vertical`` stay as placeholder ``generic`` until
+    Set up chatbot selects a vertical and copies it onto the tenants row.
+    """
     from shared.tenancy import store as tenancy_store
 
     tenancy_store.ensure_tenant(
         tenant_id,
         slug=tenant_id,
+        tenant_type="generic",
         vertical="generic",
         display_name=username,
         status="active",
@@ -218,7 +227,8 @@ def register_send2_admin(
     (e.g. 3042), not ``krt_unique_id``.
 
     Pass ``tenant_id`` to attach this admin to an existing company tenant;
-    omit it to auto-create a new one.
+    omit it to auto-create a new one. Business ``tenant_type`` / vertical is
+    not set here — Set up chatbot writes it from the selected vertical.
     """
     try:
         plain_username = normalize_login_username(username)
@@ -256,7 +266,10 @@ def register_send2_admin(
         existing_admin=None,
         requested_tenant_id=tenant_id,
     )
-    _ensure_signup_tenant(tenant_id, username=plain_username)
+    _ensure_signup_tenant(
+        tenant_id,
+        username=plain_username,
+    )
 
     try:
         password_hash = _encrypt_password(
@@ -339,5 +352,4 @@ def register_send2_admin(
         "tenant_id": tenant_id,
         "session_id": session_id,
         "role": result_role,
-        "send2_validated": not bool(send2_result.get("skipped")),
     }

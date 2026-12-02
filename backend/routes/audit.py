@@ -172,6 +172,7 @@ def _append_audit_filters(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     actor: Optional[str] = None,
+    actor_id: Optional[int] = None,
     action: Optional[str] = None,
     category: Optional[str] = None,
     tenant_id: Optional[str] = None,
@@ -192,6 +193,9 @@ def _append_audit_filters(
     if actor and actor.strip():
         where.append("actor_username LIKE ?")
         params.append(f"%{actor.strip()}%")
+    if actor_id is not None:
+        where.append("actor_id = ?")
+        params.append(int(actor_id))
     for column, value in (("action", action), ("tenant_id", tenant_id), ("outcome", outcome)):
         if value:
             where.append(f"{column} = ?")

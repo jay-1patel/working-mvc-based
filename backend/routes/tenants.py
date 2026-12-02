@@ -404,13 +404,27 @@ def tenants_dropdown_post(
     body: Optional[TenantsListRequest] = None,
     current_admin: dict = Depends(get_current_admin),
 ):
-    """Alias of ``POST /api/admin/dropdown`` with ``page=tenants``.
+    """Legacy tenant-registry dropdown (not a unified Super Admin page).
 
-    Prefer the unified endpoint: ``POST /api/admin/dropdown`` + ``{"page":"..."}``.
+    Prefer ``POST /api/admin/dropdown`` with a registered page such as
+    ``customer`` / ``chat`` / ``menu``.
     """
-    from routes.admin import _dropdown_payload
     status = body.status if body is not None else None
-    return _dropdown_payload(current_admin, "tenants", status)
+    if current_admin.get("role") != "super_admin" and not has_permission(
+        current_admin, "manage_operations"
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have permission to list tenants",
+        )
+    data = _tenants_dropdown_payload(current_admin, status=status)
+    options = data.get("tenants") or []
+    return {
+        "page": "tenants",
+        "kind": "tenants",
+        "options": options,
+        "count": len(options),
+    }
 
 def _active_test_tenant_read_payload() -> dict:
     """Deprecated: always null. WhatsApp routes by tenants.waba_phone_id."""

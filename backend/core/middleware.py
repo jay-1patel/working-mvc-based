@@ -40,6 +40,25 @@ except ImportError:  # imported as part of the `backend` package
 
 logger = logging.getLogger("router")
 
+# Unified Super Admin APIs use real HTTP status codes (401/403/400/404)
+# instead of the project-wide HTTP-200 envelope.
+try:
+    from routes.admin_super_pages import UNIFIED_ADMIN_API_PATHS as _UNIFIED_ADMIN_API_PATHS
+except ImportError:
+    try:
+        from backend.routes.admin_super_pages import UNIFIED_ADMIN_API_PATHS as _UNIFIED_ADMIN_API_PATHS
+    except ImportError:
+        _UNIFIED_ADMIN_API_PATHS = frozenset({
+            "/api/admin/dropdown",
+            "/api/admin/page-data",
+        })
+
+
+def _unified_transport_status(path: str, code: int):
+    if path in _UNIFIED_ADMIN_API_PATHS:
+        return int(code)
+    return None
+
 
 class NormalizePathMiddleware:
     """Strip accidental whitespace from the request path (common Postman typo)."""
@@ -216,7 +235,11 @@ async def admin_session_auth_middleware(request: Request, call_next):
 
     if header_session and body_session and body_session != header_session:
         request.state.api_code = 401
-        return json_fail("Invalid credentials", 401)
+        return json_fail(
+            "Invalid credentials",
+            401,
+            transport_status=_unified_transport_status(path, 401),
+        )
     if (
         header_username
         and body_username
@@ -224,7 +247,11 @@ async def admin_session_auth_middleware(request: Request, call_next):
         and not username_is_target
     ):
         request.state.api_code = 401
-        return json_fail("Invalid credentials", 401)
+        return json_fail(
+            "Invalid credentials",
+            401,
+            transport_status=_unified_transport_status(path, 401),
+        )
 
     try:
         try:
@@ -238,6 +265,7 @@ async def admin_session_auth_middleware(request: Request, call_next):
             exc.detail,
             exc.status_code,
             headers=getattr(exc, "headers", None),
+            transport_status=_unified_transport_status(path, exc.status_code),
         )
 
     # Optional password: when the client sends one, it must be correct.
@@ -245,7 +273,11 @@ async def admin_session_auth_middleware(request: Request, call_next):
     supplied_password = header_password or body_password
     if supplied_password and not _admin_password_matches(admin, supplied_password):
         request.state.api_code = 401
-        return json_fail("Invalid credentials", 401)
+        return json_fail(
+            "Invalid credentials",
+            401,
+            transport_status=_unified_transport_status(path, 401),
+        )
     return await call_next(request)
 
 
@@ -443,9 +475,10 @@ async def request_id_middleware(request: Request, call_next):
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    """Always HTTP 200; failure is ``success: 0`` + logical ``code`` in the body."""
+    """Failure envelope: HTTP 200 by default; real status for unified admin APIs."""
     rid = _request_id_for(request)
-    api = f"{request.method} {request.url.path}"
+    path = request.url.path
+    api = f"{request.method} {path}"
     detail = exc.detail
     request.state.api_code = exc.status_code
     request.state.api_success = 0
@@ -460,26 +493,31 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         request_id=rid,
         api=api,
         headers=headers,
+        transport_status=_unified_transport_status(path, exc.status_code),
     )
 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     rid = _request_id_for(request)
+    path = request.url.path
     # Validation inputs can contain passwords/files. Persist only field names,
     # validation types and messages, never the submitted values or request body.
     errors = [{key: error[key] for key in ('loc', 'msg', 'type') if key in error}
               for error in exc.errors()]
-    request.state.api_code = 422
+    # Unified Super Admin APIs: treat bad request bodies as HTTP 400.
+    logical = 400 if path in _UNIFIED_ADMIN_API_PATHS else 422
+    request.state.api_code = logical
     request.state.api_success = 0
     request.state.error_message = 'Request validation failed'
     request.state.error_detail = json.dumps(errors, default=str)
     return json_fail(
         jsonable_encoder(errors),
-        422,
+        logical,
         request_id=rid,
-        api=f'{request.method} {request.url.path}',
+        api=f'{request.method} {path}',
         error='Request validation failed',
-        headers={'X-Request-Id': rid, 'X-Api-Code': '422'},
+        headers={'X-Request-Id': rid, 'X-Api-Code': str(logical)},
+        transport_status=_unified_transport_status(path, logical),
     )
 
 

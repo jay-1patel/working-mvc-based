@@ -41,69 +41,52 @@ from fastapi.concurrency import run_in_threadpool
 logger = logging.getLogger("chiki_webhook")
 router = APIRouter(prefix="/api/admin")
 
-# Pages that pick an *admin* (privileges / people). Everything else that a
-# superadmin opens picks a *tenant/business*.
-_DROPDOWN_ADMIN_PAGES = frozenset({
-    "admins", "auth", "privileges", "team", "users", "people", "onboarding-users",
-})
-
-# Explicit tenant-scoped console + platform pages (aliases included).
-_DROPDOWN_TENANT_PAGES = frozenset({
-    # Platform
-    "tenants", "businesses", "dashboard", "platform", "overview", "graphic",
-    "tenant-requests", "api-requests",
-    "audit", "audit-history", "errors", "error",
-    # Chats
-    "chats", "inbox", "chat-history", "chat", "complaints", "callbacks",
-    # Menu / profile
-    "menu", "profile", "profile-menu", "settings", "whatsapp",
-    # Crawler / knowledge
-    "crawler", "website-crawler", "website-knowledge", "uploads", "crawl", "files",
-    "knowledge-gaps",
-    # Customers / catalogue
-    "customer", "customers", "records", "orders", "distributors", "campaigns",
-    "intents", "versions", "tokens", "setup-chatbot", "register",
-})
+from routes.admin_super_pages import (
+    CANONICAL_PAGE_NAMES,
+    page_kind,
+    resolve_canonical_page,
+)
 
 
 class DropdownRequest(BaseModel):
-    """Unified dropdown body: which page is asking for its selector options."""
-    page: str
+    """Unified dropdown body: which Super Admin page needs selector options."""
+    page: str | None = None
     status: str | None = None  # optional tenant status filter when kind=tenants
 
 
-def _dropdown_kind_for_page(page: str) -> str:
-    key = str(page or "").strip().lower().replace("_", "-")
-    if not key:
+def _require_canonical_page(page: str | None) -> str:
+    raw = str(page or "").strip()
+    if not raw:
         raise HTTPException(status_code=400, detail="page is required")
-    if key in _DROPDOWN_ADMIN_PAGES:
-        return "admins"
-    if key in _DROPDOWN_TENANT_PAGES:
-        return "tenants"
-    # Unknown page name: still serve the tenant business list so every
-    # superadmin screen can share this one API without a code change.
-    return "tenants"
+    canonical = resolve_canonical_page(raw)
+    if not canonical:
+        supported = ", ".join(sorted(CANONICAL_PAGE_NAMES))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported page '{page}'. Supported: {supported}",
+        )
+    return canonical
 
 
 def _dropdown_payload(current_admin: dict, page: str, status: str | None = None) -> dict:
-    """Return only the options for ``page`` — never a mixed dump."""
-    key = str(page or "").strip().lower().replace("_", "-")
-    kind = _dropdown_kind_for_page(key)
+    """Return options for one registered Super Admin page — no silent fallback."""
+    canonical = _require_canonical_page(page)
+    kind = page_kind(canonical)
 
     if kind == "tenants":
-        if current_admin.get("role") != "super_admin" and not has_permission(current_admin, "manage_operations"):
-            raise HTTPException(status_code=403, detail="You do not have permission to list tenants")
+        if current_admin.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super admin access required")
         from routes.tenants import _tenants_dropdown_payload
         data = _tenants_dropdown_payload(current_admin, status=status)
         options = data.get("tenants") or []
-        return {"page": key, "kind": kind, "options": options, "count": len(options)}
+        return {"page": canonical, "kind": kind, "options": options, "count": len(options)}
 
-    if current_admin.get("role") != "super_admin" and not has_permission(current_admin, "manage_admins"):
-        raise HTTPException(status_code=403, detail="You do not have permission to list admins")
+    if current_admin.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="Super admin access required")
     from routes.auth import _list_admins_payload
     data = _list_admins_payload(current_admin)
     options = data.get("admins") or []
-    return {"page": key, "kind": kind, "options": options, "count": len(options)}
+    return {"page": canonical, "kind": kind, "options": options, "count": len(options)}
 
 
 @router.post("/dropdown")
@@ -111,32 +94,33 @@ def admin_dropdown(
     body: DropdownRequest,
     current_admin: dict = Depends(get_current_admin),
 ):
-    """One dropdown API for every superadmin page.
+    """Dropdown options for one registered Super Admin page.
 
-    Body: ``{"page":"chats"}`` / ``{"page":"menu"}`` / ``{"page":"crawler"}`` /
-    ``{"page":"customer"}`` / ``{"page":"audit"}`` / ``{"page":"errors"}`` /
-    ``{"page":"privileges"}`` …
+    Body: ``{"page":"customer"}`` (canonical names or documented aliases).
+    Supported pages (exact product ids): customer, chats, website_crawler,
+    menu, profile-menu, setup_chatbot, audit-history, errors, privileges.
 
-    - Most pages → tenant/business options (``id``, ``slug``, ``display_name``)
-    - ``privileges`` / ``team`` / ``auth`` → admin options (no Customercare)
+    - Most pages → tenant/business options (include ``user_id``)
+    - ``privileges`` → company admin options (no Customercare)
 
-    Auth: ``username`` + ``session_id`` headers.
+    Auth: ``username`` + ``session_id`` headers (super_admin).
     """
     return _dropdown_payload(current_admin, body.page, body.status)
 
 
 class PageDataRequest(BaseModel):
     """After dropdown select: load that page's data for the chosen admin."""
-    page: str
+    page: str | None = None
     user_id: int | None = None  # admins.id from dropdown option
     id: int | None = None  # alias of user_id
     limit: int | None = 50
-    q: str | None = None  # search (customers / chats)
+    q: str | None = None  # search (customers / chat)
     include_resolved: bool | None = True  # inbox
+    wa_id: str | None = None  # optional conversation filter for chat history helpers
 
 
 def _resolve_page_target_admin(user_id: int | None) -> dict:
-    """Load the selected company admin; refuse missing / super_admin targets."""
+    """Load the selected company admin; refuse missing / platform targets."""
     from database import get_admin_by_id
     from routes.auth import _is_customer_care, _public_username
 
@@ -163,15 +147,73 @@ def _resolve_page_target_admin(user_id: int | None) -> dict:
     }
 
 
+def _menu_page_data(tenant_id: str) -> dict:
+    """WhatsApp ``menu`` / ``profile-menu`` payload (stable shape)."""
+    from routes.tenants import _menu_shell, _menu_working_payload
+    from shared.tenancy import loader as tenancy_loader
+    from shared.tenancy import store as tenancy_store
+
+    payload = _menu_working_payload(tenant_id)
+    shell = _menu_shell(payload)
+    live = None
+    try:
+        live = _menu_shell(tenancy_loader.get_tenant_profile(tenant_id).to_payload())
+    except Exception:
+        live = None
+    return {
+        "ok": True,
+        "tenant_id": tenant_id,
+        "has_draft": bool(tenancy_store.get_draft(tenant_id)),
+        "current_version": tenancy_store.current_version(tenant_id),
+        "menu": shell,
+        "count": len(shell.get("buttons") or []),
+        "live_menu": live,
+    }
+
+
+def _setup_chatbot_page_data(tenant_id: str) -> dict:
+    """``setup_chatbot`` onboarding/profile payload (not a generic tenant list)."""
+    from shared.tenancy import loader as tenancy_loader
+    from shared.tenancy import store as tenancy_store
+
+    tenant_row = tenancy_store.get_tenant(tenant_id) or {}
+    try:
+        profile = tenancy_loader.get_tenant_profile(tenant_id)
+        brand = profile.brand.model_dump() if hasattr(profile.brand, "model_dump") else profile.brand
+        features = (
+            profile.features.model_dump()
+            if hasattr(profile.features, "model_dump")
+            else profile.features
+        )
+        menu = profile.menu.model_dump() if hasattr(profile.menu, "model_dump") else profile.menu
+        vertical = profile.vertical
+        version = profile.version
+    except Exception:
+        brand, features, menu = {}, {}, {}
+        vertical = tenant_row.get("vertical") or "generic"
+        version = int(tenancy_store.current_version(tenant_id) or 0)
+    return {
+        "tenant_id": tenant_id,
+        "vertical": vertical,
+        "tenant_type": str(tenant_row.get("tenant_type") or vertical or "generic"),
+        "version": version,
+        "display_name": tenant_row.get("display_name") or "",
+        "waba_phone_id": tenant_row.get("waba_phone_id") or "",
+        "mobile_number": tenant_row.get("mobile_number") or "",
+        "status": tenant_row.get("status") or "active",
+        "brand": brand,
+        "features": features,
+        "menu": menu,
+        "onboarding_complete": int(version or 0) >= 1,
+    }
+
+
 def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
     """Dispatch page data for the admin selected in the dropdown."""
     if current_admin.get("role") != "super_admin":
         raise HTTPException(status_code=403, detail="Super admin access required")
 
-    key = str(body.page or "").strip().lower().replace("_", "-")
-    if not key:
-        raise HTTPException(status_code=400, detail="page is required")
-
+    canonical = _require_canonical_page(body.page)
     uid = body.user_id if body.user_id is not None else body.id
     target = _resolve_page_target_admin(uid)
     tenant_id = target["tenant_id"]
@@ -190,21 +232,21 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
     }
     data: dict
 
-    # ── privileges: that admin's menu grants ─────────────────────────────
-    if key in ("privileges", "auth", "team", "users", "people", "admins"):
+    if canonical == "privileges":
         from routes.auth import MenuPrivilegeGetRequest, _menu_privileges_get
         data = _menu_privileges_get(MenuPrivilegeGetRequest(id=target["user_id"]))
 
-    # ── customers ────────────────────────────────────────────────────────
-    elif key in ("customer", "customers"):
+    elif canonical == "customer":
         from db.tenant_operations_ops import tenant_list_customers
         data = tenant_list_customers(tenant_id=tenant_id, q=q, limit=limit)
 
-    # ── chats / inbox ────────────────────────────────────────────────────
-    elif key in ("chats", "inbox", "chat"):
+    elif canonical == "chats":
         from db.conversations_ops import tenant_inbox_queue
         payload = tenant_inbox_queue(
-            tenant_id, include_resolved=bool(body.include_resolved if body.include_resolved is not None else True)
+            tenant_id,
+            include_resolved=bool(
+                body.include_resolved if body.include_resolved is not None else True
+            ),
         )
         queue = [
             {
@@ -223,79 +265,44 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
         handoff = sum(1 for c in queue if c["handover_mode"] == "human")
         data = {"queue": queue, "count": len(queue), "handoff_count": handoff}
 
-    elif key in ("chat-history",):
-        from db.conversations_ops import tenant_chat_history
-        data = tenant_chat_history(tenant_id=tenant_id, days=7, search=q or None, limit=limit)
+    elif canonical == "menu":
+        data = _menu_page_data(tenant_id)
 
-    elif key in ("complaints",):
-        from db.conversations_ops import list_tenant_complaints
-        data = list_tenant_complaints(tenant_id, None, limit)
-
-    # ── menu ─────────────────────────────────────────────────────────────
-    elif key in ("menu", "whatsapp", "profile-menu"):
-        from routes.tenants import _menu_shell, _menu_working_payload
-        from shared.tenancy import loader as tenancy_loader
-        from shared.tenancy import store as tenancy_store
-        payload = _menu_working_payload(tenant_id)
-        shell = _menu_shell(payload)
-        live = None
-        try:
-            live = _menu_shell(tenancy_loader.get_tenant_profile(tenant_id).to_payload())
-        except Exception:
-            live = None
+    elif canonical == "profile-menu":
+        # Menu-setup screen: WhatsApp profile-menu / menu editor configuration.
+        data = _menu_page_data(tenant_id)
         data = {
-            "ok": True,
-            "tenant_id": tenant_id,
-            "has_draft": bool(tenancy_store.get_draft(tenant_id)),
-            "current_version": tenancy_store.current_version(tenant_id),
-            "menu": shell,
-            "count": len(shell["buttons"]),
-            "live_menu": live,
+            **data,
+            "config": {
+                "tenant_id": tenant_id,
+                "has_draft": data.get("has_draft"),
+                "current_version": data.get("current_version"),
+            },
         }
 
-    elif key in ("profile", "settings", "overview", "graphic", "dashboard"):
-        from shared.tenancy import loader as tenancy_loader
-        from shared.tenancy import store as tenancy_store
-        profile = tenancy_loader.get_tenant_profile(tenant_id)
-        data = {
-            "tenant_id": tenant_id,
-            "vertical": profile.vertical,
-            "tenant_type": (
-                (tenancy_store.get_tenant(tenant_id) or {}).get("tenant_type")
-                or profile.vertical
-            ),
-            "version": profile.version,
-            "brand": profile.brand.model_dump() if hasattr(profile.brand, "model_dump") else profile.brand,
-            "features": profile.features.model_dump() if hasattr(profile.features, "model_dump") else profile.features,
-            "menu": profile.menu.model_dump() if hasattr(profile.menu, "model_dump") else profile.menu,
-        }
+    elif canonical == "setup_chatbot":
+        data = _setup_chatbot_page_data(tenant_id)
 
-    # ── crawler / files ──────────────────────────────────────────────────
-    elif key in ("crawler", "website-crawler", "crawl", "website-knowledge"):
-        from database import get_crawl_schedule, list_crawl_runs
+    elif canonical == "website_crawler":
+        from database import get_crawl_schedule, get_crawl_staged, list_crawl_runs
         runs = list_crawl_runs(tenant_id, limit=limit)
+        latest = runs[0] if runs else None
+        staged = None
+        if latest and latest.get("id") is not None:
+            try:
+                staged = get_crawl_staged(int(latest["id"]), tenant_id=tenant_id)
+            except Exception:
+                staged = None
         data = {
             "ok": True,
             "tenant_id": tenant_id,
-            "latest": runs[0] if runs else None,
+            "latest": latest,
             "history": runs,
+            "staged": staged,
             "schedule": get_crawl_schedule(tenant_id),
         }
 
-    elif key in ("uploads", "files", "knowledge-gaps"):
-        from routes.tenant_files import _resolve_tenant_db_id
-        db_tid = _resolve_tenant_db_id(tenant_id)
-        files = list_admin_files(tenant_id=db_tid)
-        if key == "knowledge-gaps":
-            from database import get_knowledge_gaps_summary, list_unanswered_queries
-            gaps = list_unanswered_queries(tenant_id=tenant_id, resolved=False, limit=limit)
-            summary = get_knowledge_gaps_summary(tenant_id=tenant_id)
-            data = {"gaps": gaps, "summary": summary, "files": files}
-        else:
-            data = {"files": files, "count": len(files)}
-
-    # ── audit / errors ───────────────────────────────────────────────────
-    elif key in ("audit", "audit-history"):
+    elif canonical == "audit-history":
         from routes.audit import _list_audit_history_payload
         data = _list_audit_history_payload(
             current_admin,
@@ -305,7 +312,7 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
             offset=0,
         )
 
-    elif key in ("errors", "error"):
+    elif canonical == "errors":
         from services.error_reporter import count_errors, list_recent_errors
         filters = dict(tenant_id=tenant_id, search=q or None)
         rows = list_recent_errors(limit=limit, offset=0, **filters)
@@ -318,22 +325,14 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
             "errors": rows,
         }
 
-    # ── orders ───────────────────────────────────────────────────────────
-    elif key in ("orders",):
-        from db.tenant_operations_ops import tenant_list_orders
-        data = tenant_list_orders(tenant_id=tenant_id, q=q, limit=limit)
-
     else:
         raise HTTPException(
             status_code=400,
-            detail=(
-                f"Unsupported page '{body.page}'. "
-                "Use chats, customer, menu, crawler, audit, errors, privileges, …"
-            ),
+            detail=f"Unsupported page '{body.page}'",
         )
 
     return {
-        "page": key,
+        "page": canonical,
         "selection": selection,
         "data": data,
     }

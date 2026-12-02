@@ -40,20 +40,43 @@ _local_ce_candidates = (
     os.path.join(_models_root, "BAAI", "bge-reranker-v2-m3"),
     os.path.join(_models_root, "bge-reranker-v2-m3"),
 )
+
+
+def _has_local_cross_encoder_weights(model_dir: str) -> bool:
+    weight_files = (
+        "model.safetensors",
+        "pytorch_model.bin",
+        "tf_model.h5",
+        "model.ckpt.index",
+        "flax_model.msgpack",
+    )
+    if any(os.path.isfile(os.path.join(model_dir, name)) for name in weight_files):
+        return True
+
+    for index_name in ("model.safetensors.index.json", "pytorch_model.bin.index.json"):
+        index_path = os.path.join(model_dir, index_name)
+        if not os.path.isfile(index_path):
+            continue
+        with open(index_path, encoding="utf-8") as index_file:
+            weight_map = json.load(index_file).get("weight_map", {})
+        shard_files = set(weight_map.values()) if isinstance(weight_map, dict) else set()
+        if shard_files and all(os.path.isfile(os.path.join(model_dir, name)) for name in shard_files):
+            return True
+    return False
+
+
 _local_ce_path = next(
     (
         p for p in _local_ce_candidates
-        if os.path.isdir(p) and (
-            os.path.exists(os.path.join(p, "config.json"))
-            or os.path.exists(os.path.join(p, "model.safetensors"))
-            or os.path.exists(os.path.join(p, "pytorch_model.bin"))
-        )
+        if os.path.isdir(p)
+        and os.path.isfile(os.path.join(p, "config.json"))
+        and _has_local_cross_encoder_weights(p)
     ),
     "",
 )
 CROSS_ENCODER_MODEL = (
     os.getenv("CROSS_ENCODER_MODEL")
-    or (_local_ce_path if _local_ce_path else _CE_HF_ID)
+    or (_local_ce_path if _local_ce_path else None)
 )
 
 _model_cfg_path = os.path.join(EMBEDDING_MODEL, "config.json")
@@ -480,8 +503,15 @@ if hasattr(embedding_model, "get_sentence_embedding_dimension"):
     EMBEDDING_DIM = embedding_model.get_sentence_embedding_dimension()
 elif hasattr(embedding_model, "get_embedding_dimension"):
     EMBEDDING_DIM = embedding_model.get_embedding_dimension()
-logger.info("Loading cross-encoder reranker from %s", CROSS_ENCODER_MODEL)
-cross_encoder   = CrossEncoder(CROSS_ENCODER_MODEL)
+if CROSS_ENCODER_MODEL:
+    logger.info("Loading cross-encoder reranker from %s", CROSS_ENCODER_MODEL)
+    cross_encoder = CrossEncoder(CROSS_ENCODER_MODEL)
+else:
+    logger.warning(
+        "No complete local cross-encoder model found; reranking is disabled. "
+        "Set CROSS_ENCODER_MODEL to load a local or Hugging Face model."
+    )
+    cross_encoder = None
 
 
 @lru_cache(maxsize=2048)
@@ -1067,6 +1097,12 @@ class FAQIndex:
     ) -> list[tuple[str, dict, float]]:
         if not candidates:
             return []
+
+        if cross_encoder is None:
+            return [
+                (self.chunks[idx], self.metadata[idx], float(score))
+                for idx, score in candidates[:top_k]
+            ]
 
         # Cap candidates to rerank to top 8 for fast, real-time evaluation
         candidates = candidates[:8]

@@ -72,7 +72,24 @@ def tenant_id_from_scope(scope: str) -> Optional[str]:
 
 # ── tenants ───────────────────────────────────────────────────────────────
 
+def _normalize_tenant_type(tenant_type: str | None, vertical: str | None = None) -> tuple[str, str]:
+    """Return ``(tenant_type, vertical)`` for registry writes.
+
+    Signup now assigns ``tenant_id`` up front; business kind lives in
+    ``tenant_type``. Known types also drive ``vertical`` so bot packs still load.
+    """
+    raw = str(tenant_type or vertical or "").strip() or "generic"
+    try:
+        from shared.tenancy.schemas import require_known_vertical
+        vertical_v = require_known_vertical(raw)
+        return vertical_v, vertical_v
+    except Exception:
+        # Unknown label still stored on tenant_type; bot pack falls back to generic.
+        return raw, str(vertical or "generic").strip() or "generic"
+
+
 def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
+                  tenant_type: str = "",
                   waba_phone_id: str = "", mobile_number: str = "",
                   display_name: str = "",
                   status: str = "active", conn=None) -> bool:
@@ -83,6 +100,7 @@ def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
     (digits); blanks are not written on update.
     """
     slug_v = slug or tenant_id
+    type_v, vertical_v = _normalize_tenant_type(tenant_type or vertical, vertical)
 
     if use_mongodb():
         tenants = _mongo_repo("tenants")
@@ -99,7 +117,8 @@ def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
         now = datetime.now(timezone.utc)
         if row:
             changes: Dict[str, Any] = {
-                "vertical": vertical,
+                "vertical": vertical_v,
+                "tenant_type": type_v,
                 "status": status,
                 "updated_at": now,
             }
@@ -116,7 +135,8 @@ def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
             doc: Dict[str, Any] = {
                 "id": str(tenant_id),
                 "slug": slug_v,
-                "vertical": vertical,
+                "vertical": vertical_v,
+                "tenant_type": type_v,
                 "status": status,
                 "display_name": display_name or "",
             }
@@ -129,6 +149,19 @@ def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
         return True
 
     def _write(connection):
+        # Best-effort column for SQLite installs that predate tenant_type.
+        try:
+            cols = {
+                (c["name"] if hasattr(c, "keys") else c[1])
+                for c in connection.execute("PRAGMA table_info(tenants)").fetchall()
+            }
+            if "tenant_type" not in cols:
+                connection.execute(
+                    "ALTER TABLE tenants ADD COLUMN tenant_type TEXT DEFAULT 'generic'"
+                )
+        except Exception:
+            logger.debug("TENANT_TYPE_COLUMN_ENSURE_SKIPPED", exc_info=True)
+
         row = connection.execute(
             "SELECT id FROM tenants WHERE id = ? OR slug = ? OR lower(slug) = lower(?)",
             (tenant_id, slug_v, slug_v.lower()),
@@ -141,6 +174,7 @@ def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
                        waba_phone_id = CASE WHEN ? != '' THEN ? ELSE waba_phone_id END,
                        mobile_number = CASE WHEN ? != '' THEN ? ELSE mobile_number END,
                        vertical = ?,
+                       tenant_type = ?,
                        status = ?,
                        display_name = CASE WHEN ? != '' THEN ? ELSE display_name END,
                        updated_at = CURRENT_TIMESTAMP
@@ -149,7 +183,7 @@ def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
                     slug_v, slug_v,
                     waba_phone_id or '', waba_phone_id or None,
                     mobile_number or '', mobile_number or None,
-                    vertical, status,
+                    vertical_v, type_v, status,
                     display_name, display_name,
                     row["id"] if isinstance(row, dict) or hasattr(row, "keys") else row[0],
                 ),
@@ -165,17 +199,17 @@ def ensure_tenant(tenant_id: str, *, slug: str = "", vertical: str = "generic",
 
             if "INT" in col_type and not str(tenant_id).isdigit():
                 connection.execute(
-                    """INSERT INTO tenants (company_name, slug, waba_phone_id, mobile_number, vertical, status, display_name)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    """INSERT INTO tenants (company_name, slug, waba_phone_id, mobile_number, vertical, tenant_type, status, display_name)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                     (display_name or slug_v, slug_v, waba_phone_id or None,
-                     mobile_number or None, vertical, status, display_name),
+                     mobile_number or None, vertical_v, type_v, status, display_name),
                 )
             else:
                 connection.execute(
-                    """INSERT INTO tenants (id, slug, waba_phone_id, mobile_number, vertical, status, display_name)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    """INSERT INTO tenants (id, slug, waba_phone_id, mobile_number, vertical, tenant_type, status, display_name)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                     (tenant_id, slug_v, waba_phone_id or None,
-                     mobile_number or None, vertical, status, display_name),
+                     mobile_number or None, vertical_v, type_v, status, display_name),
                 )
 
     if conn is None:

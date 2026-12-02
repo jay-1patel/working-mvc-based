@@ -83,14 +83,20 @@ def _allocate_tenant_id() -> str:
     raise Send2RegisterError("Could not allocate a unique tenant_id")
 
 
-def _ensure_signup_tenant(tenant_id: str, *, username: str) -> str:
-    """Create/refresh the tenant shell for this signup."""
+def _ensure_signup_tenant(
+    tenant_id: str,
+    *,
+    username: str,
+    tenant_type: str | None = None,
+) -> str:
+    """Create/refresh the tenant shell for this signup (stores tenant_type)."""
     from shared.tenancy import store as tenancy_store
 
     tenancy_store.ensure_tenant(
         tenant_id,
         slug=tenant_id,
-        vertical="generic",
+        tenant_type=tenant_type or "generic",
+        vertical=tenant_type or "generic",
         display_name=username,
         status="active",
     )
@@ -207,6 +213,7 @@ def register_send2_admin(
     password: str,
     role: str = "admin",
     tenant_id: str | None = None,
+    tenant_type: str | None = None,
 ) -> dict[str, Any]:
     """Validate with Send2 (when configured), create/link tenant, create admin, encrypt password.
 
@@ -218,7 +225,9 @@ def register_send2_admin(
     (e.g. 3042), not ``krt_unique_id``.
 
     Pass ``tenant_id`` to attach this admin to an existing company tenant;
-    omit it to auto-create a new one.
+    omit it to auto-create a new one. ``tenant_type`` is the business kind
+    (e.g. spiritual, automotive) stored on the tenants row — independent of
+    ``tenant_id``, which is assigned at signup.
     """
     try:
         plain_username = normalize_login_username(username)
@@ -252,11 +261,16 @@ def register_send2_admin(
     send2_result = call_send2_login_api(plain_username, str(admin_id), plain_password)
     session_id = secrets.token_urlsafe(32)
 
+    resolved_type = str(tenant_type or "").strip() or "generic"
     tenant_id = _resolve_signup_tenant_id(
         existing_admin=None,
         requested_tenant_id=tenant_id,
     )
-    _ensure_signup_tenant(tenant_id, username=plain_username)
+    _ensure_signup_tenant(
+        tenant_id,
+        username=plain_username,
+        tenant_type=resolved_type,
+    )
 
     try:
         password_hash = _encrypt_password(
@@ -337,6 +351,7 @@ def register_send2_admin(
         "id": admin_id,
         "username": plain_username,
         "tenant_id": tenant_id,
+        "tenant_type": resolved_type,
         "session_id": session_id,
         "role": result_role,
         "send2_validated": not bool(send2_result.get("skipped")),

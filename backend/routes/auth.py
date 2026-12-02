@@ -216,6 +216,7 @@ READ_ONLY_POST_PATHS = frozenset({
     "/api/admin/dashboard/overview",
     "/api/admin/errors",
     "/api/admin/dropdown",
+    "/api/admin/page-data",
     "/api/admin/tenants/list",
     "/api/admin/tenants/dropdown",
     "/api/admin/tenants/conversations",
@@ -744,11 +745,14 @@ class SignupRequest(BaseModel):
     ``id`` is the chatbot ``admins.id`` primary key (e.g. 3042), not krt_unique_id.
     ``tenant_id`` optional — omit to auto-create; pass an existing id to link
     another admin to the same tenant.
+    ``tenant_type`` is the business kind (spiritual, automotive, …) stored on
+    the tenants row — separate from ``tenant_id`` which is assigned at signup.
     """
     username: str
     id: str
     password: str
     tenant_id: Optional[str] = None
+    tenant_type: Optional[str] = None
 
 class CreateAdminRequest(BaseModel):
     username: str
@@ -948,6 +952,7 @@ async def signup(request: Request, body: SignupRequest):
             customer_id=body.id,
             password=body.password,
             tenant_id=body.tenant_id,
+            tenant_type=body.tenant_type,
         )
     except Send2RegisterError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -966,6 +971,7 @@ async def signup(request: Request, body: SignupRequest):
             "action": result.get("action"),
             "admins_id": result.get("id"),
             "tenant_id": result.get("tenant_id"),
+            "tenant_type": result.get("tenant_type"),
             "send2_validated": result.get("send2_validated"),
         },
     )
@@ -1783,6 +1789,7 @@ def first_login_complete(
         tid,
         slug=str(existing.get("slug") or tid),
         vertical=vertical,
+        tenant_type=str(existing.get("tenant_type") or vertical),
         waba_phone_id=waba_phone_id or str(existing.get("waba_phone_id") or ""),
         mobile_number=mobile_number,
         display_name=display_name,

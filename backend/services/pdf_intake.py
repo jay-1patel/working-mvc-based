@@ -748,38 +748,17 @@ def _extract_guardrails(section_lines: List[str]) -> Dict[str, Any]:
     return {"tone": tone, "never_state": never[:25], "escalation_triggers": escalations[:15]}
 
 
-def _extract_articles(faq_lines: List[str], catalog_lines: List[str],
-                      brand_lines: List[str], full_text: str) -> List[Dict[str, Any]]:
-    """Long-form prose, minus the lines already placed elsewhere."""
-    claimed = set()
-    for group in (faq_lines, catalog_lines, brand_lines):
-        for line in group:
-            claimed.add(line.strip())
-
-    paragraphs, buf = [], []
-    for line in full_text.split("\n"):
-        stripped = line.strip()
-        if not stripped:
-            if len(" ".join(buf)) > 200:
-                paragraphs.append(" ".join(buf))
-            buf = []
-            continue
-        if stripped in claimed or _NOISE_RE.search(stripped):
-            continue
-        if re.match(r"\[SECTION:", stripped, re.IGNORECASE):
-            continue
-        buf.append(stripped)
-    if len(" ".join(buf)) > 200:
-        paragraphs.append(" ".join(buf))
-
-    articles: List[Dict[str, Any]] = []
-    for i, para in enumerate(paragraphs[:12]):
-        articles.append({
-            "title": _truncate(para.split(".")[0], 80) or f"Article {i + 1}",
-            "category": "Company",
-            "markdown_content": para,
-        })
-    return articles
+def _extract_articles(full_text: str) -> List[Dict[str, Any]]:
+    """Keep the complete extracted document available to the KB index."""
+    content = (full_text or "").strip()
+    if not content:
+        return []
+    title = next((line.strip("# ").strip() for line in content.splitlines() if line.strip()), "")
+    return [{
+        "title": _truncate(title or "Extracted document", 80),
+        "category": "Company",
+        "markdown_content": content,
+    }]
 
 
 def _infer_vertical(text: str) -> str:
@@ -912,10 +891,32 @@ class PdfIntakeService:
         for doc in docs:
             warnings.extend(doc.get("warnings") or [])
 
-        full_text = _clean("\n\n".join(
-            "\n".join(p.get("text") or "" for p in doc.get("pages") or [])
-            for doc in docs
-        ))
+        document_parts = []
+        for doc in docs:
+            for page in doc.get("pages") or []:
+                page_text = (page.get("text") or "").strip()
+                if page_text:
+                    document_parts.append(f"--- Page {page.get('page', '')} ---\n{page_text}")
+            for paragraph in doc.get("paragraphs") or []:
+                if str(paragraph).strip():
+                    document_parts.append(str(paragraph).strip())
+            for table_idx, table in enumerate(doc.get("tables") or [], start=1):
+                table_rows = table.get("data") if isinstance(table, dict) else table
+                table_text = "\n".join(
+                    " | ".join(str(cell or "").strip() for cell in row)
+                    for row in (table_rows or [])
+                ).strip()
+                if table_text:
+                    document_parts.append(f"--- Table {table_idx} ---\n{table_text}")
+            for sheet in doc.get("sheets") or []:
+                sheet_rows = sheet.get("data") or []
+                sheet_text = "\n".join(
+                    " | ".join(str(cell or "").strip() for cell in row)
+                    for row in sheet_rows
+                ).strip()
+                if sheet_text:
+                    document_parts.append(f"--- Sheet {sheet.get('sheet_name', '')} ---\n{sheet_text}")
+        full_text = _clean("\n\n".join(document_parts))
         tables: List[List[List[str]]] = []
         for doc in docs:
             for table in doc.get("tables") or []:
@@ -931,8 +932,7 @@ class PdfIntakeService:
         offerings = _extract_offerings(sections["catalog"], tables)
         faqs = _extract_faqs(sections["faqs"], tables)
         guardrails = _extract_guardrails(sections["guardrails"])
-        articles = _extract_articles(sections["faqs"], sections["catalog"],
-                                     sections["brand"], full_text)
+        articles = _extract_articles(full_text)
 
         products = [o for o in offerings if (o.get("category") or "").lower() != "services"]
         services = [o for o in offerings if (o.get("category") or "").lower() == "services"]

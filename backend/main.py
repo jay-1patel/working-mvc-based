@@ -294,8 +294,6 @@ else:
     ADMIN_BUILD_DIR = os.path.join(_backend_dir, "admin_build")
 
 
-
-
 app.include_router(root_router)
 
 

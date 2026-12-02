@@ -29,6 +29,18 @@ from services.response_formatters import WhatsAppFormatter, MessageType, smart_f
 # shared setup (core/logging.py) owns configuration.
 logger = logging.getLogger("faq_bot")
 
+
+def _float_env_setting(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        logger.warning("INVALID_FLOAT_SETTING | name=%s | value=%r | default=%s", name, raw, default)
+        return default
+
+
 # ─────────────────────────────────────────────
 # Constants
 # ─────────────────────────────────────────────
@@ -86,8 +98,8 @@ if os.path.exists(_model_cfg_path):
 else:
     EMBEDDING_DIM = 1024
 
-SIMILARITY_THRESHOLD        = 0.30
-CE_SCORE_THRESHOLD          = 0.00
+SIMILARITY_THRESHOLD        = _float_env_setting("FAQ_SIMILARITY_THRESHOLD", 0.0)
+CE_SCORE_THRESHOLD          = _float_env_setting("FAQ_CE_SCORE_THRESHOLD", -100.0)
 HIGH_CONFIDENCE_THRESHOLD   = 0.60
 MEDIUM_CONFIDENCE_THRESHOLD = 0.25
 UNKNOWN_ANSWER = "I don't have enough information in this tenant's provided menu, FAQ, or knowledge base to answer that accurately."
@@ -127,7 +139,7 @@ def _catalogue_product_context(message: str, tenant_id, extra_text: str = "") ->
         return ""
     try:
         from database import list_products
-        products = list_products(active_only=True, limit=100, tenant_id=tenant_id)
+        products = list_products(active_only=True, limit=1000, tenant_id=tenant_id)
     except Exception:
         logger.debug("CATALOGUE_GROUNDING_LOOKUP_FAILED | tenant=%s", tenant_id, exc_info=True)
         return ""
@@ -148,17 +160,15 @@ def _catalogue_product_context(message: str, tenant_id, extra_text: str = "") ->
             continue
         price = (p.get("price") or "").strip()
         mrp = (p.get("mrp") or "").strip()
-        desc = (p.get("short_description") or p.get("description") or "").strip()
+        desc = (p.get("description") or p.get("short_description") or "").strip()
         parts = [name]
         if price:
             parts.append(f"Price: {price}")
         if mrp and mrp != price:
             parts.append(f"MRP: {mrp}")
         if desc:
-            parts.append(desc[:160])
+            parts.append(desc)
         lines.append("- " + " | ".join(parts))
-        if len(lines) >= 10:
-            break
     return "\n".join(lines)
 
 
@@ -211,6 +221,44 @@ def _prices_grounded(answer: str, context: str) -> tuple[bool, str | None]:
     return True, None
 
 
+_REQUESTED_TIME_RE = re.compile(
+    r"\b(?:[01]?\d|2[0-3])(?::[0-5]\d(?:\s*(?:a\.?m\.?|p\.?m\.?))?|\s*(?:a\.?m\.?|p\.?m\.?))\b",
+    re.IGNORECASE,
+)
+_REQUESTED_PHONE_RE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)")
+
+
+def _preserve_requested_critical_facts(answer: str, context: str, query: str) -> str:
+    """Warn and append context-backed times, contact numbers, or prices omitted by the model."""
+    query_lower = (query or "").lower()
+    facts = []
+    if any(word in query_lower for word in ("time", "timing", "hours", "open", "close", "schedule")):
+        facts.extend(match.group(0).strip() for match in _REQUESTED_TIME_RE.finditer(context or ""))
+    if any(word in query_lower for word in ("phone", "call", "contact", "helpline", "mobile", "number")):
+        for match in _REQUESTED_PHONE_RE.finditer(context or ""):
+            value = match.group(0).strip()
+            if len(re.sub(r"\D", "", value)) >= 8:
+                facts.append(value)
+    if _asks_about_price(query):
+        facts.extend(match.group(0).strip() for match in _AMOUNT_IN_TEXT_RE.finditer(context or ""))
+
+    answer_normalized = re.sub(r"\s+", " ", (answer or "").casefold())
+    missing = []
+    for fact in facts:
+        if fact.casefold() not in answer_normalized and fact not in missing:
+            missing.append(fact)
+    if not missing:
+        return answer
+
+    logger.warning(
+        "ANSWER_CRITICAL_FACTS_OMITTED | query=%r | facts=%s",
+        query,
+        missing,
+    )
+    return (answer.rstrip() + "\n• Additional details from the provided information: "
+            + "; ".join(missing))
+
+
 def _deterministic_price_answer(message: str, tenant_id) -> str:
     """Authoritative price reply for a direct price question (D-E2E-6b).
 
@@ -260,7 +308,7 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
             faq_index.build(block=False)
         if not faq_index.is_built:
             return ""
-        results = faq_index.search(message, k=6, tenant_id=tenant_id) or []
+        results = faq_index.search(message, k=FAQ_RETRIEVAL_TOP_K, tenant_id=tenant_id) or []
         hits: list[tuple[float, str, dict]] = []
         for chunk_text, metadata, score in results:
             text = (chunk_text or "").strip()
@@ -271,15 +319,95 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
         if not hits:
             return ""
         hits.sort(key=lambda h: h[0], reverse=True)
-        lines = [f"- {text}" for _, text, _ in hits[:3]]
+        lines = [f"- {text}" for _, text, _ in hits]
         return "Here are the contact details from the available information:\n" + "\n".join(lines)
     except Exception as exc:
         logger.debug(f"CONTACT_GROUNDING_LOOKUP_FAILED | tenant=%s", tenant_id, exc_info=True)
         return ""
 
-SEMANTIC_CANDIDATE_K = 10
-BM25_CANDIDATE_K     = 10
-RERANK_TOP_K         = 5
+def _positive_int_setting(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning("INVALID_INTEGER_SETTING | name=%s | value=%r | default=%s", name, raw, default)
+        return default
+    if value < 1:
+        logger.warning("INVALID_INTEGER_SETTING | name=%s | value=%r | default=%s", name, raw, default)
+        return default
+    return value
+
+
+def _estimate_tokens(text: str) -> int:
+    value = text or ""
+    ascii_chars = sum(ord(char) < 128 for char in value)
+    non_ascii_chars = len(value) - ascii_chars
+    return (ascii_chars + 2) // 3 + non_ascii_chars
+
+
+def _fit_listing_context(content: str, query: str) -> str:
+    """Keep complete source lines within the configured approximate prompt budget."""
+    char_limit = _positive_int_setting("FAQ_CONTEXT_MAX_CHARS", 12000)
+    prompt_reserve = _positive_int_setting("FAQ_PROMPT_TOKEN_RESERVE", 2000)
+    available_tokens = max(
+        0,
+        OLLAMA_NUM_CTX - OLLAMA_NUM_PREDICT - prompt_reserve - _estimate_tokens(query),
+    )
+    lines = (content or "").splitlines()
+    selected = []
+    selected_chars = 0
+    for index, line in enumerate(lines):
+        candidate = "\n".join(selected + [line])
+        if len(candidate) > char_limit or _estimate_tokens(candidate) > available_tokens:
+            dropped = lines[index:]
+            logger.warning(
+                "LISTING_CONTEXT_BUDGET_DROPPED | dropped_chunks=%d | dropped_chars=%d | "
+                "kept_chunks=0 | limit_chars=%d | estimated_token_budget=%d | "
+                "full_listing_not_sent=true",
+                len(lines),
+                sum(len(item) for item in lines),
+                char_limit,
+                available_tokens,
+            )
+            logger.info(
+                "FAQ_CONTEXT_REQUEST | source=listing | retrieved_chunks=%d | sent_chunks=0 | "
+                "context_chars=0 | estimated_prompt_tokens=%d | num_ctx=%d",
+                len(lines),
+                _estimate_tokens(query) + prompt_reserve + OLLAMA_NUM_PREDICT,
+                OLLAMA_NUM_CTX,
+            )
+            return ""
+        selected.append(line)
+        selected_chars += len(line)
+    logger.info(
+        "FAQ_CONTEXT_REQUEST | source=listing | retrieved_chunks=%d | sent_chunks=%d | "
+        "context_chars=%d | estimated_prompt_tokens=%d | num_ctx=%d",
+        len(lines),
+        len(selected),
+        selected_chars + max(0, len(selected) - 1),
+        _estimate_tokens("\n".join(selected)) + _estimate_tokens(query) + prompt_reserve + OLLAMA_NUM_PREDICT,
+        OLLAMA_NUM_CTX,
+    )
+    return "\n".join(selected)
+
+
+FAQ_RETRIEVAL_TOP_K = _positive_int_setting("FAQ_RETRIEVAL_TOP_K", 50)
+FAQ_CONTEXT_K = _positive_int_setting("FAQ_CONTEXT_K", 50)
+SEMANTIC_CANDIDATE_K = _positive_int_setting(
+    "FAQ_SEMANTIC_CANDIDATE_K", max(50, FAQ_RETRIEVAL_TOP_K)
+)
+BM25_CANDIDATE_K = _positive_int_setting(
+    "FAQ_BM25_CANDIDATE_K", max(50, FAQ_RETRIEVAL_TOP_K)
+)
+RERANK_CANDIDATE_K = _positive_int_setting(
+    "FAQ_RERANK_CANDIDATE_K", max(400, FAQ_RETRIEVAL_TOP_K)
+)
+RERANK_TOP_K = FAQ_RETRIEVAL_TOP_K
+OLLAMA_NUM_CTX = _positive_int_setting("OLLAMA_NUM_CTX", 8192)
+OLLAMA_NUM_PREDICT = _positive_int_setting("OLLAMA_NUM_PREDICT", 1500)
+FAQ_PROMPT_TOKEN_RESERVE = _positive_int_setting("FAQ_PROMPT_TOKEN_RESERVE", 3000)
 RRF_K                = 60
 RRF_WEIGHTS          = {"dense": 0.6, "sparse": 0.4}
 
@@ -574,7 +702,7 @@ async def _generate_ollama_dynamic_response(
             if u:
                 formatted.append(f"User: {u}")
             if a:
-                formatted.append(f"Assistant: {a[:300]}")
+                formatted.append(f"Assistant: {a}")
         if formatted:
             history_str = "\n".join(formatted)
     elif isinstance(conversation_history, str):
@@ -609,10 +737,12 @@ Rules for next_actions:
 - Maximum 3 next_actions allowed. NEVER invent new ids or titles outside the registry.
 
 Rules for answer:
-- Keep the "answer" field between 100 and 350 words (maximum 2,500 characters) so it fits in a single WhatsApp chat bubble without overflowing.
+- Answer every part of the user's question and include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details.
+- Do not summarize away relevant facts. Preserve requested numbers, phone numbers, timings, prices, addresses, conditions, list items, and table rows exactly as supplied.
+- Be concise when possible, but do not omit a requested detail.
 
 Context to use for your answer:
-{context[:4000] if context else "No additional context provided."}
+{context if context else "No additional context provided."}
 
 Remember: You must output ONLY valid JSON. No markdown, no code blocks, no explanations outside the JSON structure."""
 
@@ -711,7 +841,7 @@ async def _generate_direct_llm_answer(
             if u:
                 formatted.append(f"User: {u}")
             if a:
-                formatted.append(f"Assistant: {a[:300]}")
+                formatted.append(f"Assistant: {a}")
         if formatted:
             history_str = "\n".join(formatted)
     elif isinstance(conversation_history, str):
@@ -728,10 +858,9 @@ async def _generate_direct_llm_answer(
     direct_prompt = f"""{system_prompt}
 {history_block}
 Context to use for your answer:
-{context[:4000] if context else "No additional context provided."}
+{context if context else "No additional context provided."}
 
-Please answer the user's question directly, clearly, helpfully, and comprehensively using bullet points.
-MANDATORY LENGTH: Keep the entire response between 100 and 350 words (maximum 2,500 characters) so that the entire response fits cleanly inside a single WhatsApp message bubble."""
+Please answer every part of the user's question directly, clearly, and comprehensively using bullet points. Include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details. Do not summarize away relevant facts, list items, or table rows. Be concise when possible, but do not omit a requested detail."""
 
     providers = _get_ordered_providers()
     for name, url, model, api_key, api_type in providers:
@@ -755,6 +884,29 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
     client_timeout = httpx.Timeout(connect=1.0, read=read_s, write=30.0, pool=1.0)
     async with httpx.AsyncClient(trust_env=False, timeout=client_timeout) as client:
         if api_type == "ollama":
+            estimated_prompt_tokens = (len(system_prompt) + len(user_query) + 2) // 3
+            available_prompt_tokens = max(0, OLLAMA_NUM_CTX - OLLAMA_NUM_PREDICT)
+            logger.info(
+                "FAQ_LLM_PROMPT_SIZE | provider=%s | chunks=%d | prompt_chars=%d | "
+                "estimated_prompt_tokens=%d | num_ctx=%d | num_predict=%d",
+                name,
+                system_prompt.count("[source="),
+                len(system_prompt) + len(user_query),
+                estimated_prompt_tokens,
+                OLLAMA_NUM_CTX,
+                OLLAMA_NUM_PREDICT,
+            )
+            if estimated_prompt_tokens > available_prompt_tokens:
+                logger.warning(
+                    "OLLAMA_PROMPT_ESTIMATE_OVER_CONTEXT | estimated_prompt_tokens=%d | "
+                    "available_prompt_tokens=%d | refusing_to_send=true",
+                    estimated_prompt_tokens,
+                    available_prompt_tokens,
+                )
+                raise ValueError(
+                    "Estimated Ollama prompt exceeds num_ctx after reserving num_predict; "
+                    "reduce whole context chunks or increase OLLAMA_NUM_CTX."
+                )
             payload = {
                 "model": model,
                 "stream": True,
@@ -765,8 +917,8 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
                 "keep_alive": "30m",
                 "think": False,
                 "options": {
-                    "num_ctx": 8192,
-                    "num_predict": 1024,
+                    "num_ctx": OLLAMA_NUM_CTX,
+                    "num_predict": OLLAMA_NUM_PREDICT,
                     "temperature": 0.2,
                     "top_p": 0.9,
                     "repeat_penalty": 1.0,
@@ -899,7 +1051,7 @@ def _validate_faq_dynamic_result(parsed: dict, user_query: str = "", tenant_id: 
         except Exception as exc:
             logger.debug(f"get_contextual_buttons failed: {exc}")
 
-    return {"answer": answer[:10000], "next_actions": validated[:3]}
+    return {"answer": answer, "next_actions": validated[:3]}
 
 
 def _fallback_dynamic_buttons(raw_text: str, user_query: str, source_file: str = "", tenant_id: str | None = None) -> dict:
@@ -914,7 +1066,7 @@ def _fallback_dynamic_buttons(raw_text: str, user_query: str, source_file: str =
         logger.warning(f"Contextual button suggestion failed: {exc}")
         next_actions = []
 
-    return {"answer": raw_text[:4000], "next_actions": next_actions[:3]}
+    return {"answer": raw_text, "next_actions": next_actions[:3]}
 
 
 def _build_interactive(next_actions: list[dict]) -> dict | None:
@@ -1058,6 +1210,11 @@ class FAQIndex:
 
     def _dense_search(self, query: str, k: int) -> list[tuple[int, float]]:
         """Return (chunk_index, cosine_score) pairs."""
+        if self.index.ntotal > k:
+            logger.warning(
+                "FAQ_DENSE_CANDIDATES_CAPPED | requested=%d | available=%d | dropped=%d",
+                k, self.index.ntotal, self.index.ntotal - k,
+            )
         q_emb = np.frombuffer(_encode_query_cached(query), dtype=np.float32).reshape(1, -1)
         distances, indices = self.index.search(q_emb, k)
         return [
@@ -1070,6 +1227,11 @@ class FAQIndex:
         """Return (chunk_index, bm25_score) pairs with filtered tokenization."""
         tokens = simple_tokenize(query)
         scores = self.bm25.get_scores(tokens)
+        if len(scores) > k:
+            logger.warning(
+                "FAQ_BM25_CANDIDATES_CAPPED | requested=%d | available=%d | dropped=%d",
+                k, len(scores), len(scores) - k,
+            )
         top_k  = np.argsort(scores)[::-1][:k]
         return [(int(i), float(scores[i])) for i in top_k if scores[i] > 0]
 
@@ -1098,14 +1260,26 @@ class FAQIndex:
         if not candidates:
             return []
 
+        if len(candidates) > RERANK_CANDIDATE_K:
+            logger.warning(
+                "FAQ_RERANK_CANDIDATES_CAPPED | limit=%d | available=%d | dropped=%d",
+                RERANK_CANDIDATE_K,
+                len(candidates),
+                len(candidates) - RERANK_CANDIDATE_K,
+            )
+            candidates = candidates[:RERANK_CANDIDATE_K]
+
         if cross_encoder is None:
+            if len(candidates) > top_k:
+                logger.warning(
+                    "FAQ_RESULTS_CAPPED | limit=%d | available=%d | dropped=%d",
+                    top_k, len(candidates), len(candidates) - top_k,
+                )
             return [
                 (self.chunks[idx], self.metadata[idx], float(score))
                 for idx, score in candidates[:top_k]
             ]
 
-        # Cap candidates to rerank to top 8 for fast, real-time evaluation
-        candidates = candidates[:8]
         texts = [self.chunks[idx] for idx, _ in candidates]
         pairs = [[query, t] for t in texts]
         scores = cross_encoder.predict(pairs)
@@ -1116,10 +1290,15 @@ class FAQIndex:
             reverse=True,
         )[:top_k]
 
+        accepted = [item for item in ranked if item[1] >= CE_SCORE_THRESHOLD]
+        if len(ranked) > len(accepted):
+            logger.warning(
+                "FAQ_RERANK_SCORE_FILTER | threshold=%s | dropped=%d",
+                CE_SCORE_THRESHOLD, len(ranked) - len(accepted),
+            )
         return [
             (self.chunks[idx], self.metadata[idx], float(ce_score))
-            for (idx, _), ce_score in ranked
-            if ce_score >= CE_SCORE_THRESHOLD
+            for (idx, _), ce_score in accepted
         ]
 
     # ── public search ─────────────────────────
@@ -1162,6 +1341,11 @@ class FAQIndex:
             for idx, rrf_score in fused
             if dense_scores.get(idx, 0.0) >= SIMILARITY_THRESHOLD
         ]
+        if len(fused) < pre_filter_count:
+            logger.warning(
+                "FAQ_SIMILARITY_FILTER | threshold=%s | dropped=%d",
+                SIMILARITY_THRESHOLD, pre_filter_count - len(fused),
+            )
 
         logger.info(
             f"Search query: '{query}' | "
@@ -1217,9 +1401,8 @@ DESTINATION & PACKAGE ISOLATION (MANDATORY):
   • Never quote prices, inclusions, or hotel names from another city or tour.
 
 🚨 MANDATORY LENGTH LIMIT:
-- Keep your entire response between 100 and 350 words (maximum 2,500 characters).
-- Never exceed 2,500 characters so that your response always fits completely inside a single WhatsApp message bubble without being cut off.
-- Be complete, concise, and focused on what the customer asked.
+- Answer every part of the customer's question and include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details.
+- Be concise when possible, but do not omit a requested detail.
 
 
 RESPONSE STRUCTURE (WhatsApp/Dunzo style: warm, helpful, simple):
@@ -1275,7 +1458,8 @@ DESTINATION & PACKAGE ISOLATION (MANDATORY):
   • Never quote prices, inclusions, or hotel names from another city or tour.
 
 🚨 MANDATORY LENGTH LIMIT:
-- Keep your entire response between 100 and 350 words (maximum 2,500 characters) so that the entire response fits in one complete WhatsApp message without being cut off.
+- Answer every part of the customer's question and include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details.
+- Be concise when possible, but do not omit a requested detail.
 
 RESPONSE STRUCTURE:
 • [Direct answer based on the available context + emoji]
@@ -1408,6 +1592,7 @@ The user asked to see the product list (new releases or brochure). The context i
 - If the context contains no products, say so honestly in a single bullet.
 - DO NOT write paragraphs. DO NOT write an introductory sentence or closing paragraph.
 - This is a request for the full list: completeness matters MORE than word count. Ignore any generic 100-160 word guidance.
+- Do not summarize away any product row or any relevant fact that is present in the supplied context.
 
 RESPONSE STRUCTURE:
 • [Product 1 – name | pack size | ₹price | stock status]
@@ -1435,7 +1620,10 @@ async def _handle_listing_query(message: str, tenant_id: str | None = None) -> d
         logger.warning(f"LISTING_QUERY | module={module} | no stored content")
         return None
 
-    logger.info(f"LISTING_QUERY | module={module} | context_chars={len(content)}")
+    content = _fit_listing_context(content, message)
+    if not content:
+        logger.warning("LISTING_QUERY | module=%s | no content fits configured model context", module)
+        return _unknown_result(tenant_id)
 
     brand = _brand_context(tenant_id)
     try:
@@ -1472,6 +1660,13 @@ def build_index() -> dict:
 
 # ── Destination Isolation & Regional Filtering ─────────────────────────
 KNOWN_DESTINATIONS = {
+    "north_temples": {
+        "north temple", "north temples", "north india temple", "north india temples",
+    },
+    "kumbh": {
+        "kumbh", "kumbh mela", "maha kumbh", "mahakumbh",
+        "prayagraj kumbh", "prayagraj mahakumbh",
+    },
     "gujarat": {
         "gujarat", "ahmedabad", "somnath", "dwarka", "gir", "kutch", "rann",
         "bhuj", "statue of unity", "sasangir", "rajkot", "vadodara", "gandhinagar",
@@ -1524,7 +1719,7 @@ KNOWN_DESTINATIONS = {
 def _detect_destination(text: str) -> str | None:
     if not text:
         return None
-    lower = f" {text.lower()} "
+    lower = f" {re.sub(r'[_-]+', ' ', text.lower())} "
     for dest, keywords in KNOWN_DESTINATIONS.items():
         for kw in keywords:
             if re.search(rf"\b{re.escape(kw)}\b", lower):
@@ -1727,7 +1922,7 @@ async def handle_faq_query(payload: dict) -> dict:
     context, retrieval_meta = await build_grounded_context(
         search_query,
         tenant_id or "",
-        k=5,
+        k=FAQ_CONTEXT_K,
         wa_id=wa_id,
     )
     if not retrieval_meta.get("evidence"):
@@ -1819,6 +2014,7 @@ async def handle_faq_query(payload: dict) -> dict:
                     tenant_id, offending, message,
                 )
                 return _unknown_result(tenant_id)
+            answer = _preserve_requested_critical_facts(answer, context, message)
 
         result = {"answer": _append_signature(answer, tenant_id)}
         if media_url:
@@ -1849,6 +2045,7 @@ async def handle_faq_query(payload: dict) -> dict:
                         tenant_id, offending, message,
                     )
                     return _unknown_result(tenant_id)
+                direct_ans = _preserve_requested_critical_facts(direct_ans, context, message)
                 from routing.button_actions import get_contextual_buttons
                 ctx_btns = get_contextual_buttons(message, tenant_id=tenant_id, limit=3)
                 res = {"answer": _append_signature(direct_ans, tenant_id)}
@@ -2143,9 +2340,10 @@ def _jyotirling_kb_blobs(tenant_id: str) -> list[str]:
                 content = str(row.get("content") or "").strip()
                 if content:
                     blobs.append(content)
-                chunks = row.get("chunks_json")
-                if isinstance(chunks, list):
-                    blobs.extend(str(c).strip() for c in chunks if str(c or "").strip())
+                else:
+                    chunks = row.get("chunks_json")
+                    if isinstance(chunks, list):
+                        blobs.extend(str(c).strip() for c in chunks if str(c or "").strip())
         else:
             from database import get_db_context
             with get_db_context() as conn:
@@ -2161,11 +2359,12 @@ def _jyotirling_kb_blobs(tenant_id: str) -> list[str]:
                 content = str(row[1] or "").strip()
                 if content:
                     blobs.append(content)
-                raw_chunks = row[2]
-                if raw_chunks:
-                    chunks = raw_chunks if isinstance(raw_chunks, list) else _json.loads(raw_chunks)
-                    if isinstance(chunks, list):
-                        blobs.extend(str(c).strip() for c in chunks if str(c or "").strip())
+                else:
+                    raw_chunks = row[2]
+                    if raw_chunks:
+                        chunks = raw_chunks if isinstance(raw_chunks, list) else _json.loads(raw_chunks)
+                        if isinstance(chunks, list):
+                            blobs.extend(str(c).strip() for c in chunks if str(c or "").strip())
     except Exception:
         logger.debug("jyotirling KB load failed for %s", tid, exc_info=True)
     return blobs
@@ -2221,7 +2420,8 @@ def _jyotirling_profile_block(blobs: list[str], slug: str) -> str:
             marker_hits = sum(1 for m in profile_markers if m in low)
             return marker_hits, len(text)
 
-        return max(candidates, key=_score)
+        unique_candidates = list(dict.fromkeys(candidates))
+        return "\n\n".join(sorted(unique_candidates, key=_score, reverse=True))
 
     # Fallback: concatenate chunks that mention the temple strongly.
     picked = []
@@ -2243,7 +2443,7 @@ def _extract_labeled_field(block: str, label: str) -> str:
         return ""
     val = re.sub(r"\n{3,}", "\n\n", m.group(1)).strip()
     val = re.sub(r"[ \t]{2,}", " ", val)
-    return val[:1800]
+    return val
 
 
 def _jyotirling_answer_from_kb(tenant_id: str, slug: str, topic: str) -> str:
@@ -2281,13 +2481,11 @@ def _jyotirling_answer_from_kb(tenant_id: str, slug: str, topic: str) -> str:
         for para in re.split(r"\n{2,}", block):
             low = para.lower()
             if any(k in low for k in keys) and len(para.strip()) > 40:
-                hits.append(para.strip()[:900])
-            if len(hits) >= 3:
-                break
+                hits.append(para.strip())
         if not hits:
             return ""
         body = f"*{title} Jyotirlinga — {label}*\n\n" + "\n\n".join(hits)
-    return body[:4500]
+    return body
 
 
 def _expand_topic_search_query(
@@ -2492,7 +2690,7 @@ async def synthesize_intent_answer(
         f"timings/schedules (including AM/PM and muhurat), places/locations/addresses, "
         f"contact numbers, helplines, URLs, fares, and booking notes. "
         f"Never drop, round away, or invent numbers, dates, phone numbers, or place names. "
-        f"Prefer completeness of those facts over brevity; keep the reply under 3,500 characters. "
+        f"Prefer completeness of those facts over brevity. "
         f"Do NOT add information that is not present in the context. If the context does not clearly answer the question, say you do not have enough information; do not use general knowledge or assumptions. "
         + (
             "If the question is about contact details (helpline, toll-free, phone, email, address), "
@@ -2524,6 +2722,7 @@ async def synthesize_intent_answer(
                 if fallback:
                     return _append_signature(fallback, resolved_tenant)
             return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
+        answer = _preserve_requested_critical_facts(answer, combined_context, user_query)
         return _append_signature(answer.strip(), resolved_tenant)
     return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
 

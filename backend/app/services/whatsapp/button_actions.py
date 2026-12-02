@@ -709,7 +709,11 @@ def get_contextual_buttons(
 
     # 0. Spiritual / pilgrimage — follow-ups from published profile menu
     if _is_spiritual_tenant(profile, tid):
-        if any(k in q for k in ("language", "lang_en", "lang_hi", "lang_bn", "change language")):
+        # Avoid matching the substring "language" inside menu_change_language —
+        # that used to re-attach Change Language after a failed language tap.
+        if q in ("lang_en", "lang_hi", "lang_bn", "change language", "menu_change_language") or (
+            "change language" in q
+        ):
             picked_ids = ["menu_melas", "menu_yatras", "menu_change_language"]
         elif any(k in q for k in ("mela", "kumbh", "gangasagar", "menu_melas")):
             picked_ids = ["menu_yatras", "menu_temples", "menu_change_language"]

@@ -1351,8 +1351,14 @@ _AUTOMOTIVE = {
 
 # ── spiritual (melas / yatras / pilgrimages / temples) ────────────────────
 
-def _spiritual_topic_rows(prefix: str, place: str) -> List[Dict[str, Any]]:
+def _spiritual_topic_rows(
+    prefix: str,
+    place: str,
+    *,
+    exclude: frozenset[str] | None = None,
+) -> List[Dict[str, Any]]:
     """Leaf topics under one mela / yatra / pilgrimage / temple group."""
+    skip = exclude or frozenset()
     specs = [
         ("guide", "Spiritual Guide", f"Guidance for {place}"),
         ("darshan", "Temple Darshan", f"Darshan at {place}"),
@@ -1365,6 +1371,8 @@ def _spiritual_topic_rows(prefix: str, place: str) -> List[Dict[str, Any]]:
     ]
     rows: List[Dict[str, Any]] = []
     for i, (suffix, title, desc) in enumerate(specs):
+        if suffix in skip:
+            continue
         intent = f"{prefix}_{suffix}"
         rows.append({
             "id": f"menu_{intent}",
@@ -1379,7 +1387,13 @@ def _spiritual_topic_rows(prefix: str, place: str) -> List[Dict[str, Any]]:
     return rows
 
 
-def _spiritual_topic_intents(prefix: str, place: str) -> List[Dict[str, Any]]:
+def _spiritual_topic_intents(
+    prefix: str,
+    place: str,
+    *,
+    exclude: frozenset[str] | None = None,
+) -> List[Dict[str, Any]]:
+    skip = exclude or frozenset()
     labels = {
         "guide": "Spiritual Guide",
         "darshan": "Temple Darshan",
@@ -1392,6 +1406,8 @@ def _spiritual_topic_intents(prefix: str, place: str) -> List[Dict[str, Any]]:
     }
     out: List[Dict[str, Any]] = []
     for suffix, label in labels.items():
+        if suffix in skip:
+            continue
         name = f"{prefix}_{suffix}"
         out.append({
             "name": name,
@@ -1404,6 +1420,169 @@ def _spiritual_topic_intents(prefix: str, place: str) -> List[Dict[str, Any]]:
             ),
             "enabled": True,
         })
+    return out
+
+
+# Char Dham — four abodes → per-temple topic menus (answers from FAQ/KB).
+_CHAR_DHAM_TEMPLES: List[tuple] = [
+    ("badrinath", "Badrinath", "Badrinath Temple · Uttarakhand"),
+    ("dwarkadhish", "Dwarkadhish", "Jagat Mandir · Dwarka, Gujarat"),
+    ("jagannath_puri", "Jagannath Puri", "Jagannath Temple, Puri"),
+    ("rameswaram", "Rameswaram", "Ramanathaswamy Temple, Rameswaram"),
+]
+
+# Sapta Puri — seven holy cities → per-city topic menus (answers from FAQ/KB).
+_SAPTA_PURI_CITIES: List[tuple] = [
+    ("ayodhya", "Ayodhya", "UP — Birthplace of Lord Ram & Ram Janmabhoomi"),
+    ("mathura", "Mathura", "UP — Birthplace of Lord Krishna & Janmasthan"),
+    ("haridwar", "Haridwar", "UK — Gateway to the Gods & Har Ki Pauri"),
+    ("varanasi", "Varanasi", "UP — City of Shiva & Kashi Vishwanath"),
+    ("kanchipuram", "Kanchipuram", "TN — City of 1,000 Temples (Shaiva & Vaishnava)"),
+    ("ujjain", "Ujjain", "MP — City of Mahakaleshwar Jyotirlinga"),
+    ("dwarka", "Dwarka", "Gujarat — Kingdom of Lord Krishna & Dwarkadhish"),
+]
+
+
+def _char_dham_submenus() -> Dict[str, List[Dict[str, Any]]]:
+    """Char Dham → 4 temples → topic leaves (DB/LLM synthesis, not hardcoded)."""
+    rows: List[Dict[str, Any]] = []
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for i, (slug, title, desc) in enumerate(_CHAR_DHAM_TEMPLES):
+        menu_id = f"menu_cd_{slug}"
+        rows.append({
+            "id": menu_id,
+            "title": title[:24],
+            "description": desc[:72],
+            "section": "Char Dham",
+            "icon": "",
+            "sort_order": i,
+            "enabled": True,
+            "opens_submenu": menu_id,
+        })
+        out[menu_id] = _spiritual_topic_rows(f"cd_{slug}", f"{title} Temple")
+    out["menu_char_dham"] = rows
+    return out
+
+
+def _sapta_puri_submenus() -> Dict[str, List[Dict[str, Any]]]:
+    """Sapta Puri → 7 cities → topic leaves (DB/LLM synthesis, not hardcoded)."""
+    rows: List[Dict[str, Any]] = []
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for i, (slug, title, desc) in enumerate(_SAPTA_PURI_CITIES):
+        menu_id = f"menu_sp_{slug}"
+        rows.append({
+            "id": menu_id,
+            "title": title[:24],
+            "description": desc[:72],
+            "section": "Sapta Puri",
+            "icon": "",
+            "sort_order": i,
+            "enabled": True,
+            "opens_submenu": menu_id,
+        })
+        out[menu_id] = _spiritual_topic_rows(f"sp_{slug}", title)
+    out["menu_sapta_puri"] = rows
+    return out
+
+
+def _char_dham_intents() -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for slug, title, _desc in _CHAR_DHAM_TEMPLES:
+        out.extend(_spiritual_topic_intents(f"cd_{slug}", f"{title} Temple"))
+    return out
+
+
+def _sapta_puri_intents() -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for slug, title, _desc in _SAPTA_PURI_CITIES:
+        out.extend(_spiritual_topic_intents(f"sp_{slug}", title))
+    return out
+
+
+# Top 10 North / South temples (from top-10 north,south.pdf) → per-temple topics.
+_NORTH_TEMPLES: List[tuple] = [
+    ("kashi_vishwanath", "Kashi Vishwanath", "Varanasi, UP — Shri Kashi Vishwanath"),
+    ("ram_janmabhoomi", "Ram Janmabhoomi", "Ayodhya, UP — Shri Ram Janmabhoomi Mandir"),
+    ("banke_bihari", "Banke Bihari", "Vrindavan, UP — Banke Bihari Temple"),
+    ("sankat_mochan", "Sankat Mochan", "Varanasi, UP — Sankat Mochan Hanuman"),
+    ("vaishno_devi", "Vaishno Devi", "Katra, J&K — Mata Vaishno Devi"),
+    ("amarnath", "Amarnath", "Pahalgam, J&K — Amarnath Cave Yatra"),
+    ("krishna_janmabhoomi", "Krishna Janmasthan", "Mathura, UP — Shri Krishna Janmabhoomi"),
+    ("shrinathji", "Shrinathji", "Nathdwara, Rajasthan — Shrinathji Temple"),
+    ("akshardham", "Akshardham", "Delhi — Swaminarayan Akshardham"),
+    ("brahma_pushkar", "Brahma Pushkar", "Pushkar, Rajasthan — Brahma Mandir"),
+]
+
+_SOUTH_TEMPLES: List[tuple] = [
+    ("tirumala", "Tirumala Balaji", "Tirumala, AP — Sri Venkateswara Swami"),
+    ("meenakshi", "Meenakshi", "Madurai, TN — Meenakshi Amman Temple"),
+    ("udupi_krishna", "Udupi Krishna", "Udupi, Karnataka — Sri Krishna Matha"),
+    ("padmanabhaswamy", "Padmanabhaswamy", "Thiruvananthapuram — Sree Padmanabhaswamy"),
+    ("sabarimala", "Sabarimala", "Kerala — Sree Dharma Sastha"),
+    ("brihadeeswarar", "Brihadeeswarar", "Thanjavur, TN — Big Temple"),
+    ("ranganathaswamy", "Ranganathaswamy", "Srirangam, TN — Śrīrangam Temple"),
+    ("guruvayur", "Guruvayur", "Kerala — Sri Krishna Temple"),
+    ("kalahasti", "Kalahasti", "Srikalahasti, AP — Sri Kalahastiswara"),
+    ("dharmasthala", "Dharmasthala", "Karnataka — Sri Manjunatha Temple"),
+]
+
+
+def _region_temple_submenus(
+    parent_id: str,
+    temples: List[tuple],
+    *,
+    prefix: str,
+    section: str,
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Region chooser → temple list → topic leaves (FAQ/KB + LLM)."""
+    rows: List[Dict[str, Any]] = []
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for i, (slug, title, desc) in enumerate(temples):
+        menu_id = f"menu_{prefix}_{slug}"
+        rows.append({
+            "id": menu_id,
+            "title": title[:24],
+            "description": desc[:72],
+            "section": section,
+            "icon": "",
+            "sort_order": i,
+            "enabled": True,
+            "opens_submenu": menu_id,
+        })
+        out[menu_id] = _spiritual_topic_rows(f"{prefix}_{slug}", title)
+    out[parent_id] = rows
+    return out
+
+
+def _north_temple_submenus() -> Dict[str, List[Dict[str, Any]]]:
+    return _region_temple_submenus(
+        "menu_north_temples",
+        _NORTH_TEMPLES,
+        prefix="nt",
+        section="North Temples",
+    )
+
+
+def _south_temple_submenus() -> Dict[str, List[Dict[str, Any]]]:
+    return _region_temple_submenus(
+        "menu_south_temples",
+        _SOUTH_TEMPLES,
+        prefix="st",
+        section="South Temples",
+    )
+
+
+def _north_temple_intents() -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for slug, title, _desc in _NORTH_TEMPLES:
+        out.extend(_spiritual_topic_intents(f"nt_{slug}", title))
+    return out
+
+
+def _south_temple_intents() -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for slug, title, _desc in _SOUTH_TEMPLES:
+        out.extend(_spiritual_topic_intents(f"st_{slug}", title))
     return out
 
 
@@ -1728,12 +1907,18 @@ _SPIRITUAL = {
             ],
             "menu_kumbh": _spiritual_topic_rows("kumbh", "Kumbh Mela"),
             "menu_gangasagar": _spiritual_topic_rows("gangasagar", "Gangasagar Mela"),
-            "menu_rath_yatra": _spiritual_topic_rows("rath_yatra", "Jagannath Rath Yatra"),
-            "menu_char_dham": _spiritual_topic_rows("char_dham", "Char Dham"),
-            "menu_sapta_puri": _spiritual_topic_rows("sapta_puri", "Sapta Puri"),
-            "menu_north_temples": _spiritual_topic_rows("north_temples", "North Temples"),
-            "menu_south_temples": _spiritual_topic_rows("south_temples", "South Temples"),
+            # Rath Yatra has no Holy Bathing topic (pilgrim guide focuses on darshan/travel).
+            "menu_rath_yatra": _spiritual_topic_rows(
+                "rath_yatra",
+                "Jagannath Rath Yatra",
+                exclude=frozenset({"bathing"}),
+            ),
             "menu_gujarat": _spiritual_topic_rows("gujarat", "Gujarat Temples"),
+            # Char Dham / Sapta Puri / North / South → places → topic leaves (FAQ/KB + LLM).
+            **_char_dham_submenus(),
+            **_sapta_puri_submenus(),
+            **_north_temple_submenus(),
+            **_south_temple_submenus(),
             # 12 Jyotirlingas → 2 menus (1-10 / more) → temples (WhatsApp 10-row cap).
             **_jyotirling_submenus(),
         },
@@ -1742,11 +1927,15 @@ _SPIRITUAL = {
         _GREETING,
         *_spiritual_topic_intents("kumbh", "Kumbh Mela"),
         *_spiritual_topic_intents("gangasagar", "Gangasagar Mela"),
-        *_spiritual_topic_intents("rath_yatra", "Jagannath Rath Yatra"),
-        *_spiritual_topic_intents("char_dham", "Char Dham"),
-        *_spiritual_topic_intents("sapta_puri", "Sapta Puri"),
-        *_spiritual_topic_intents("north_temples", "North Temples"),
-        *_spiritual_topic_intents("south_temples", "South Temples"),
+        *_spiritual_topic_intents(
+            "rath_yatra",
+            "Jagannath Rath Yatra",
+            exclude=frozenset({"bathing"}),
+        ),
+        *_char_dham_intents(),
+        *_sapta_puri_intents(),
+        *_north_temple_intents(),
+        *_south_temple_intents(),
         *_spiritual_topic_intents("gujarat", "Gujarat Temples"),
         *_jyotirling_intents(),
         _SUPPORT,

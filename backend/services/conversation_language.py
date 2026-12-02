@@ -14,6 +14,7 @@ from typing import Any, Optional
 logger = logging.getLogger("services.conversation_language")
 
 SUPPORTED_LANGS = ("en", "hi", "bn")
+DEFAULT_LANG = "en"
 LANG_BUTTON_PREFIX = "lang_"
 CHANGE_LANGUAGE_ID = "menu_change_language"
 
@@ -161,8 +162,28 @@ _CTX_KEY = "preferred_lang"
 
 
 def _norm(text: str) -> str:
-    cleaned = re.sub(r"[\W_]+", " ", str(text or "")).strip().lower()
-    return re.sub(r"\s+", " ", cleaned)
+    """Normalize labels for matching without destroying Indic scripts.
+
+    Python's ``\\W`` treats Devanagari/Bengali matras as non-word, which used to
+    turn ``भाषा बदलें`` into ``भ ष बदल`` and break Change Language taps.
+    """
+    raw = str(text or "")
+    # Keep letters/digits/underscore + full Devanagari + Bengali blocks (incl. matras).
+    cleaned = re.sub(
+        r"[^\w\s\u0900-\u097F\u0980-\u09FF]+",
+        " ",
+        raw,
+        flags=re.UNICODE,
+    )
+    return re.sub(r"\s+", " ", cleaned).strip().lower()
+
+
+def _title_head(text: str) -> str:
+    """First segment of a list title, ignoring description tails after — / -."""
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    return re.split(r"\s*[—\-–|]\s*", raw, maxsplit=1)[0].strip()
 
 
 def is_language_button_id(button_id: str | None) -> bool:
@@ -179,15 +200,21 @@ def parse_language_choice(text: str | None) -> Optional[str]:
     raw = str(text or "").strip()
     if not raw:
         return None
-    low = raw.lower()
-    if low == CHANGE_LANGUAGE_ID or _norm(raw) in {
-        "change language", "change lang", "भाषा बदलें", "ভাষা বদলান",
-    }:
+    head = _title_head(raw)
+    low = head.lower()
+    change_aliases = {
+        "change language",
+        "change lang",
+        "menu change language",
+        "भाषा बदलें",
+        "ভাষা বদলান",
+    }
+    if low == CHANGE_LANGUAGE_ID or _norm(head) in change_aliases:
         return "change"
     if low.startswith(LANG_BUTTON_PREFIX):
         code = low[len(LANG_BUTTON_PREFIX) :]
         return code if code in SUPPORTED_LANGS else None
-    key = _norm(raw)
+    key = _norm(head)
     aliases = {
         "english": "en",
         "en": "en",

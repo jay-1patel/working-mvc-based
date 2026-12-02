@@ -1615,6 +1615,30 @@ _SOUTH_TEMPLES: List[tuple] = [
 ]
 
 
+# North / South temple topics: merged darshan/arti; nearby + history (no bathing/calendar).
+_REGION_TEMPLE_TOPIC_LABELS: Dict[str, str] = {
+    "guide": "Spiritual Guide",
+    "darshan_arti": "Darshan & Arti",
+    "stay": "Accommodation",
+    "travel": "Travel Assist",
+    "nearby": "Nearby Places",
+    "history": "History",
+    "emergency": "Emergency",
+}
+
+
+def _region_temple_topic_specs(place: str) -> List[tuple]:
+    return [
+        ("guide", "Spiritual Guide", f"Guidance for {place}"),
+        ("darshan_arti", "Darshan & Arti", f"Darshan & arti timings at {place}"),
+        ("stay", "Accommodation", f"Stay near {place}"),
+        ("travel", "Travel Assist", f"Travel help for {place}"),
+        ("nearby", "Nearby Places", f"Nearby places to visit around {place}"),
+        ("history", "History", f"History of {place}"),
+        ("emergency", "Emergency", f"Emergency help at {place}"),
+    ]
+
+
 def _region_temple_submenus(
     parent_id: str,
     temples: List[tuple],
@@ -1637,7 +1661,11 @@ def _region_temple_submenus(
             "enabled": True,
             "opens_submenu": menu_id,
         })
-        out[menu_id] = _spiritual_topic_rows(f"{prefix}_{slug}", title)
+        out[menu_id] = _spiritual_topic_rows(
+            f"{prefix}_{slug}",
+            title,
+            specs=_region_temple_topic_specs(title),
+        )
     out[parent_id] = rows
     return out
 
@@ -1663,14 +1691,18 @@ def _south_temple_submenus() -> Dict[str, List[Dict[str, Any]]]:
 def _north_temple_intents() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slug, title, _desc in _NORTH_TEMPLES:
-        out.extend(_spiritual_topic_intents(f"nt_{slug}", title))
+        out.extend(_spiritual_topic_intents(
+            f"nt_{slug}", title, labels=_REGION_TEMPLE_TOPIC_LABELS,
+        ))
     return out
 
 
 def _south_temple_intents() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slug, title, _desc in _SOUTH_TEMPLES:
-        out.extend(_spiritual_topic_intents(f"st_{slug}", title))
+        out.extend(_spiritual_topic_intents(
+            f"st_{slug}", title, labels=_REGION_TEMPLE_TOPIC_LABELS,
+        ))
     return out
 
 

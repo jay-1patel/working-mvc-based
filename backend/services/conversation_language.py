@@ -149,6 +149,8 @@ _MENU_TITLE_I18N: dict[str, dict[str, str]] = {
 # Topic-row suffixes (menu_<place>_darshan → localized topic title).
 _TOPIC_SUFFIX_I18N: dict[str, dict[str, str]] = {
     "_guide": {"en": "Spiritual Guide", "hi": "मार्गदर्शन", "bn": "নির্দেশনা"},
+    # Longer merged suffix must precede `_darshan` / `_arti` (endswith match).
+    "_darshan_arti": {"en": "Darshan & Arti", "hi": "दर्शन व आरती", "bn": "দর্শন ও আরতি"},
     "_darshan": {"en": "Temple Darshan", "hi": "मंदिर दर्शन", "bn": "মন্দির দর্শন"},
     "_arti": {"en": "Temple Arti", "hi": "मंदिर आरती", "bn": "মন্দির আরতি"},
     "_stay": {"en": "Accommodation", "hi": "आवास", "bn": "বাসস্থান"},

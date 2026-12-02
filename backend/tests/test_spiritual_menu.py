@@ -113,21 +113,41 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         self.assertEqual(south[-1].get("id"), "menu_st_dharmasthala")
         self.assertEqual(north[0].get("title"), "Kashi Vishwanath")
         self.assertEqual(south[0].get("title"), "Tirumala Balaji")
+        expected_topics = [
+            "Spiritual Guide",
+            "Darshan & Arti",
+            "Accommodation",
+            "Travel Assist",
+            "Nearby Places",
+            "History",
+            "Emergency",
+        ]
         for row in north + south:
             self.assertTrue(row.get("opens_submenu"))
             topics = submenus.get(row["opens_submenu"]) or []
-            self.assertGreaterEqual(len(topics), 5)
+            titles = [t.get("title") for t in topics]
+            self.assertEqual(titles, expected_topics)
+            self.assertNotIn("Temple Darshan", titles)
+            self.assertNotIn("Temple Arti", titles)
+            self.assertNotIn("Holy Bathing", titles)
+            self.assertNotIn("Calendar", titles)
             self.assertTrue(all(t.get("intent") for t in topics))
         intents = {
             i.get("name"): i
             for i in (layer.get("intents") or [])
             if isinstance(i, dict)
         }
-        self.assertIn("nt_kashi_vishwanath_darshan", intents)
+        self.assertIn("nt_kashi_vishwanath_darshan_arti", intents)
+        self.assertIn("nt_kashi_vishwanath_nearby", intents)
+        self.assertIn("nt_kashi_vishwanath_history", intents)
+        self.assertNotIn("nt_kashi_vishwanath_darshan", intents)
+        self.assertNotIn("nt_kashi_vishwanath_arti", intents)
+        self.assertNotIn("nt_kashi_vishwanath_bathing", intents)
+        self.assertNotIn("nt_kashi_vishwanath_calendar", intents)
         self.assertIn("st_tirumala_travel", intents)
         self.assertIn(
             "Ask your question",
-            intents["nt_kashi_vishwanath_darshan"].get("answer") or "",
+            intents["nt_kashi_vishwanath_darshan_arti"].get("answer") or "",
         )
 
     def test_char_dham_lists_four_temples_then_topics(self):

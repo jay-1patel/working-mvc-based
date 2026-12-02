@@ -2183,6 +2183,8 @@ _SPIRITUAL_TOPIC_QUERY = {
     "guide": "spiritual guide overview place dates how to visit",
     "darshan": "temple darshan timings queue place",
     "arti": "temple arti aarti timings schedule ritual",
+    # North/South temples merge Darshan + Arti into one menu row.
+    "darshan_arti": "temple darshan arti aarti timings schedule ritual queue",
     "stay": "accommodation stay lodging tent dharamshala contact",
     "travel": "travel how to reach ferry train bus transport timings",
     "bathing": "holy bathing snan dates timings ghat place",
@@ -2513,8 +2515,8 @@ def _topic_fact_bias(topic: str) -> str:
         return "emergency helpline contact phone medical police"
     if topic in ("calendar", "bathing"):
         return "dates calendar schedule muhurat timings snan"
-    if topic in ("arti", "darshan"):
-        return "timings schedule hours am pm"
+    if topic in ("arti", "darshan", "darshan_arti"):
+        return "timings schedule hours am pm darshan arti aarti"
     if topic in ("travel", "reach"):
         return "how to reach airport railway bus road"
     if topic in ("stay",):

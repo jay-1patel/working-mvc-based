@@ -231,23 +231,50 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
     question, so this builds the reply deterministically from the best
     contact-bearing chunks. Returns "" when no contact evidence exists so the
     caller can refuse safely instead of letting the model hallucinate.
+
+    When the query names a place (e.g. Pushkar / Ayodhya), prefer chunks that
+    mention that place and demote Mahakumbh / kumbh.gov.in bleed-through.
     """
     try:
         if not faq_index.is_built:
             faq_index.build(block=False)
         if not faq_index.is_built:
             return ""
-        results = faq_index.search(message, k=6, tenant_id=tenant_id) or []
+        results = faq_index.search(message, k=10, tenant_id=tenant_id) or []
+        place, _topic = _resolve_spiritual_place_topic(message)
+        place_terms = []
+        if place:
+            place_terms = [
+                t for t in str(_SPIRITUAL_PLACE_QUERY.get(place) or place).lower().split()
+                if len(t) > 3
+            ]
         hits: list[tuple[float, str, dict]] = []
         for chunk_text, metadata, score in results:
             text = (chunk_text or "").strip()
             low = text.lower()
             if not text or not any(kw in low for kw in _CONTACT_KEYWORDS):
                 continue
-            hits.append((float(score or 0.0), text, metadata if isinstance(metadata, dict) else {}))
+            score_f = float(score or 0.0)
+            if place_terms:
+                if any(t in low for t in place_terms):
+                    score_f += 0.25
+                # Generic Kumbh portal contacts must not win every helpline tap.
+                if place not in ("kumbh", "ardha_kumbh", "purna_kumbh", "magh") and (
+                    "kumbh.gov.in" in low or "mahakumbh" in low
+                ):
+                    score_f -= 0.35
+            hits.append((score_f, text, metadata if isinstance(metadata, dict) else {}))
         if not hits:
             return ""
         hits.sort(key=lambda h: h[0], reverse=True)
+        # If a place was requested but top hits are still off-place Kumbh, refuse
+        # so synthesis can try KB with the expanded place query instead.
+        if place and place not in ("kumbh", "ardha_kumbh", "purna_kumbh", "magh"):
+            top = hits[0][1].lower()
+            if ("kumbh.gov.in" in top or "mahakumbh" in top) and not any(
+                t in top for t in place_terms
+            ):
+                return ""
         lines = [f"- {text}" for _, text, _ in hits[:3]]
         return "Here are the contact details from the available information:\n" + "\n".join(lines)
     except Exception as exc:
@@ -2097,15 +2124,59 @@ _PLACEHOLDER_ANSWER_MARKERS = (
 )
 
 _SPIRITUAL_PLACE_QUERY = {
+    # Melas (exact keys — longer / more-specific keys must win over bare "kumbh")
     "kumbh": "Kumbh Mela Prayagraj Mahakumbh Sangam",
     "gangasagar": "Gangasagar Mela Sagar Island Kapil Muni",
+    "ardha_kumbh": "Ardha Kumbh Mela Ardh Kumbh Haridwar Prayagraj",
+    "purna_kumbh": "Purna Kumbh Mela full twelve year Kumbh",
+    "magh": "Magh Mela Prayagraj Magh bathing",
+    "pushkar": "Pushkar Mela Pushkar Rajasthan camel fair Brahma",
+    "sonepur": "Sonepur Mela Harihar Kshetra Bihar",
+    "ambubachi": "Ambubachi Mela Kamakhya Temple Assam Guwahati",
+    "bhavnath": "Bhavnath Mela Bhavnath Mahadev Junagadh Girnar",
+    "nauchandi": "Nauchandi Mela Meerut",
+    # Yatras / groups
     "rath_yatra": "Jagannath Rath Yatra Puri",
     "char_dham": "Char Dham Yatra",
     "sapta_puri": "Sapta Puri",
     "north_temples": "North India temples",
     "south_temples": "South India temples",
-    "gujarat": "Gujarat temples",
     "jyotirling": "12 Jyotirlingas",
+    # Char Dham temples
+    "cd_badrinath": "Badrinath Temple Uttarakhand Char Dham",
+    "cd_dwarkadhish": "Dwarkadhish Temple Dwarka Gujarat Char Dham",
+    "cd_jagannath_puri": "Jagannath Puri Temple Odisha Char Dham",
+    "cd_rameswaram": "Rameswaram Ramanathaswamy Temple Char Dham",
+    # Sapta Puri cities
+    "sp_ayodhya": "Ayodhya Ram Janmabhoomi Sapta Puri",
+    "sp_mathura": "Mathura Krishna Janmasthan Sapta Puri",
+    "sp_haridwar": "Haridwar Har Ki Pauri Sapta Puri",
+    "sp_varanasi": "Varanasi Kashi Vishwanath Sapta Puri",
+    "sp_kanchipuram": "Kanchipuram Kanchi Sapta Puri",
+    "sp_ujjain": "Ujjain Mahakaleshwar Sapta Puri",
+    "sp_dwarka": "Dwarka Dwarkadhish Sapta Puri",
+    # North temples
+    "nt_kashi_vishwanath": "Kashi Vishwanath Varanasi",
+    "nt_ram_janmabhoomi": "Ram Janmabhoomi Ayodhya",
+    "nt_banke_bihari": "Banke Bihari Vrindavan",
+    "nt_sankat_mochan": "Sankat Mochan Hanuman Varanasi",
+    "nt_vaishno_devi": "Vaishno Devi Katra",
+    "nt_amarnath": "Amarnath Cave Yatra",
+    "nt_krishna_janmabhoomi": "Krishna Janmabhoomi Mathura",
+    "nt_shrinathji": "Shrinathji Nathdwara",
+    "nt_akshardham": "Akshardham Delhi",
+    "nt_brahma_pushkar": "Brahma Temple Pushkar",
+    # South temples
+    "st_tirumala": "Tirumala Tirupati Balaji Venkateswara",
+    "st_meenakshi": "Meenakshi Amman Madurai",
+    "st_udupi_krishna": "Udupi Krishna Matha",
+    "st_padmanabhaswamy": "Padmanabhaswamy Thiruvananthapuram",
+    "st_sabarimala": "Sabarimala Ayyappa",
+    "st_brihadeeswarar": "Brihadeeswarar Thanjavur",
+    "st_ranganathaswamy": "Ranganathaswamy Srirangam",
+    "st_guruvayur": "Guruvayur Krishna Temple",
+    "st_kalahasti": "Srikalahasti Kalahasti",
+    "st_dharmasthala": "Dharmasthala Manjunatha",
 }
 
 _SPIRITUAL_TOPIC_QUERY = {
@@ -2420,6 +2491,42 @@ def _jyotirling_answer_from_kb(tenant_id: str, slug: str, topic: str) -> str:
     return body[:4500]
 
 
+def _resolve_spiritual_place_topic(intent_or_query: str) -> tuple[str, str]:
+    """Return (place_key, topic_key) from a menu id / intent like ``sp_ayodhya_darshan``."""
+    key = str(intent_or_query or "").strip().lower()
+    if key.startswith("menu_"):
+        key = key[5:]
+    if not key:
+        return "", ""
+    for prefix in sorted(_SPIRITUAL_PLACE_QUERY, key=len, reverse=True):
+        if key == prefix:
+            return prefix, ""
+        if key.startswith(prefix + "_"):
+            return prefix, key[len(prefix) + 1 :]
+    return "", ""
+
+
+def _topic_fact_bias(topic: str) -> str:
+    """Retrieval bias terms for one topic — avoid always pulling Kumbh helplines."""
+    topic = str(topic or "").strip().lower()
+    if topic in ("emergency",):
+        return "emergency helpline contact phone medical police"
+    if topic in ("calendar", "bathing"):
+        return "dates calendar schedule muhurat timings snan"
+    if topic in ("arti", "darshan"):
+        return "timings schedule hours am pm"
+    if topic in ("travel", "reach"):
+        return "how to reach airport railway bus road"
+    if topic in ("stay",):
+        return "accommodation stay lodging dharamshala"
+    if topic in ("nearby", "history", "guide", "overview"):
+        return "place history overview visit"
+    if topic in ("prasad", "senior"):
+        return str(_SPIRITUAL_TOPIC_QUERY.get(topic) or topic)
+    # Generic pilgrim facts without forcing helpline/calendar from another mela.
+    return "dates timings place address"
+
+
 def _expand_topic_search_query(
     intent_name: str,
     user_query: str,
@@ -2432,10 +2539,7 @@ def _expand_topic_search_query(
         if token:
             parts.append(token)
 
-    key = str(intent_name or user_query or "").strip().lower()
-    if key.startswith("menu_"):
-        key = key[5:]
-
+    topic = ""
     parsed = _parse_jyotirling_intent(intent_name, user_query, raw_content)
     if parsed:
         slug, topic = parsed
@@ -2443,23 +2547,22 @@ def _expand_topic_search_query(
         parts.append(_SPIRITUAL_TOPIC_QUERY.get(topic, topic))
         parts.append("12 Jyotirlingas")
     else:
-        place = topic = ""
-        for prefix in sorted(_SPIRITUAL_PLACE_QUERY, key=len, reverse=True):
-            if key == prefix or key.startswith(prefix + "_"):
-                place = prefix
-                topic = key[len(prefix) + 1 :] if key.startswith(prefix + "_") else ""
-                break
+        place, topic = _resolve_spiritual_place_topic(intent_name)
+        if not place:
+            place, topic = _resolve_spiritual_place_topic(user_query)
         if place:
             parts.append(_SPIRITUAL_PLACE_QUERY[place])
         if topic and topic in _SPIRITUAL_TOPIC_QUERY:
             parts.append(_SPIRITUAL_TOPIC_QUERY[topic])
-        elif any(t in key for t in _SPIRITUAL_TOPIC_QUERY):
+        elif topic:
+            parts.append(topic.replace("_", " "))
+        elif any(t in str(intent_name or user_query or "").lower() for t in _SPIRITUAL_TOPIC_QUERY):
             for t, q in _SPIRITUAL_TOPIC_QUERY.items():
-                if t in key:
+                if t in str(intent_name or user_query or "").lower():
+                    topic = t
                     parts.append(q)
                     break
-    # Always bias retrieval toward concrete pilgrim facts.
-    parts.append("dates timings place address contact helpline phone calendar")
+    parts.append(_topic_fact_bias(topic))
     # Preserve order while dropping duplicates / empties.
     seen: set[str] = set()
     out: list[str] = []
@@ -2529,16 +2632,6 @@ async def synthesize_intent_answer(
         if price_answer:
             return await _finish(price_answer)
 
-    # Contact / helpline questions must be answered strictly from stored
-    # tenant FAQ evidence. When grounded contact data exists we answer from
-    # it deterministically; when it does not, we refuse instead of letting
-    # the LLM invent third-party numbers (hotel contacts, etc.).
-    if _is_contact_query(user_query):
-        contact_answer = _deterministic_contact_answer(user_query, resolved_tenant)
-        if contact_answer:
-            return await _finish(contact_answer)
-        return await _finish(UNKNOWN_ANSWER)
-
     # Menu / intent replies always go through the LLM. Profile text and
     # Jyotirlinga KB extracts are evidence for synthesis — never sent verbatim
     # (enriched intents previously dumped raw "--- Page N ---" chunks).
@@ -2553,6 +2646,18 @@ async def synthesize_intent_answer(
             jy_kb_boost = kb_answer.strip()
 
     search_query = _expand_topic_search_query(intent_name, user_query, raw_content)
+
+    # Contact / helpline taps must search with the place-expanded query.
+    # Bare titles like "Emergency Helpline" previously hit Mahakumbh FAQ and
+    # returned kumbh.gov.in for every menu.
+    if _is_contact_query(user_query) or "emergency" in str(intent_name or "").lower():
+        contact_answer = _deterministic_contact_answer(
+            search_query or user_query, resolved_tenant,
+        )
+        if contact_answer:
+            return await _finish(contact_answer)
+        # No on-place contact evidence — fall through to grounded synthesis
+        # instead of returning UNKNOWN with the wrong mela's numbers.
     # Placeholder "Ask your question…" stubs must not count as grounded evidence.
     profile_for_retrieval = "" if is_stub else raw_content
     if jy_kb_boost:
@@ -2612,6 +2717,18 @@ async def synthesize_intent_answer(
             f"Do not use English except for proper nouns, brand names, or prices that have no common {lang_name} form."
         )
 
+    place_key, _topic_key = _resolve_spiritual_place_topic(intent_name or search_query)
+    place_lock = ""
+    if place_key and place_key not in ("kumbh", "ardha_kumbh", "purna_kumbh", "magh"):
+        place_label = _SPIRITUAL_PLACE_QUERY.get(place_key, place_key)
+        place_lock = (
+            f" CRITICAL PLACE LOCK: The user selected '{place_label}'. "
+            f"Use ONLY facts about that place/mela/temple. "
+            f"Ignore Mahakumbh / Prayagraj Kumbh / kumbh.gov.in / Kumbh booking or helpline "
+            f"details unless they explicitly belong to this same place. "
+            f"If the context only has another mela's website or helpline, say you do not have "
+            f"enough information for this place instead of substituting Kumbh contacts."
+        )
     system_prompt = (
         f"You are a helpful WhatsApp assistant for {brand}. "
         f"A user asked about '{intent_name}'. "
@@ -2635,6 +2752,7 @@ async def synthesize_intent_answer(
             if _is_contact_query(user_query) or "emergency" in str(intent_name or "").lower()
             else ""
         )
+        + place_lock
         + lang_instruction
     )
 

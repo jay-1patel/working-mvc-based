@@ -38,7 +38,21 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         submenus = (layer.get("menu") or {}).get("submenus") or {}
         melas = submenus.get("menu_melas") or []
         mela_ids = [b.get("id") for b in melas if isinstance(b, dict)]
-        self.assertEqual(mela_ids, ["menu_kumbh", "menu_gangasagar"])
+        self.assertEqual(
+            mela_ids,
+            [
+                "menu_kumbh",
+                "menu_gangasagar",
+                "menu_ardha_kumbh",
+                "menu_purna_kumbh",
+                "menu_magh",
+                "menu_pushkar",
+                "menu_sonepur",
+                "menu_ambubachi",
+                "menu_bhavnath",
+                "menu_nauchandi",
+            ],
+        )
         topics = submenus.get("menu_gangasagar") or []
         titles = [b.get("title") for b in topics if isinstance(b, dict)]
         for needed in (
@@ -49,6 +63,20 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
             "Travel Assist",
         ):
             self.assertIn(needed, titles)
+        # New PDF melas keep the same topic leaves; Kumbh/Gangasagar untouched.
+        pushkar = submenus.get("menu_pushkar") or []
+        self.assertEqual(
+            [b.get("title") for b in pushkar if isinstance(b, dict)][:5],
+            [
+                "Spiritual Guide",
+                "Temple Darshan",
+                "Temple Arti",
+                "Accommodation",
+                "Travel Assist",
+            ],
+        )
+        self.assertIn("Holy Bathing", [b.get("title") for b in pushkar])
+        self.assertIn("Calendar", [b.get("title") for b in pushkar])
 
     def test_yatras_has_rath_yatra(self):
         layer = get_vertical_defaults("spiritual")
@@ -120,11 +148,23 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
             titles,
             ["Badrinath", "Dwarkadhish", "Jagannath Puri", "Rameswaram"],
         )
+        expected_topics = [
+            "Spiritual Guide",
+            "Temple Darshan",
+            "Temple Arti",
+            "Accommodation",
+            "Travel Assist",
+            "History",
+            "Nearby Places",
+            "Emergency Helpline",
+        ]
         for row in places:
             self.assertTrue(row.get("opens_submenu"))
             topics = submenus.get(row["opens_submenu"]) or []
             topic_titles = [t.get("title") for t in topics]
-            self.assertIn("Temple Darshan", topic_titles)
+            self.assertEqual(topic_titles, expected_topics)
+            self.assertNotIn("Calendar", topic_titles)
+            self.assertNotIn("Holy Bathing", topic_titles)
             self.assertTrue(all(t.get("intent") for t in topics))
 
     def test_sapta_puri_lists_seven_cities_then_topics(self):
@@ -156,8 +196,18 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
                 "Dwarka",
             ],
         )
+        expected_topics = [
+            "Spiritual Guide",
+            "Temple Darshan",
+            "Temple Arti",
+            "Accommodation",
+            "Travel Assist",
+            "History",
+            "Nearby Places",
+            "Emergency Helpline",
+        ]
         ayodhya = submenus.get("menu_sp_ayodhya") or []
-        self.assertGreaterEqual(len(ayodhya), 5)
+        self.assertEqual([b.get("title") for b in ayodhya], expected_topics)
         self.assertTrue(all(b.get("intent", "").startswith("sp_ayodhya_") for b in ayodhya))
         intents = {
             i.get("name"): i
@@ -165,7 +215,12 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
             if isinstance(i, dict)
         }
         self.assertIn("sp_ayodhya_darshan", intents)
+        self.assertIn("sp_ayodhya_history", intents)
+        self.assertIn("sp_ayodhya_nearby", intents)
         self.assertIn("cd_badrinath_travel", intents)
+        self.assertIn("cd_badrinath_emergency", intents)
+        self.assertNotIn("sp_ayodhya_calendar", intents)
+        self.assertNotIn("sp_ayodhya_bathing", intents)
         # Stubs only — leaf answers come from DB retrieval + LLM.
         self.assertIn("Ask your question", intents["sp_ayodhya_darshan"].get("answer") or "")
 
@@ -284,7 +339,21 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 for s in (payload.get("sections") or [])
                 for r in (s.get("rows") or [])
             ]
-        self.assertEqual(ids, ["menu_kumbh", "menu_gangasagar"])
+        self.assertEqual(
+            ids,
+            [
+                "menu_kumbh",
+                "menu_gangasagar",
+                "menu_ardha_kumbh",
+                "menu_purna_kumbh",
+                "menu_magh",
+                "menu_pushkar",
+                "menu_sonepur",
+                "menu_ambubachi",
+                "menu_bhavnath",
+                "menu_nauchandi",
+            ],
+        )
 
     async def test_jyotirling_menus_send_ten_and_two(self):
         from shared.tenancy.defaults import get_vertical_defaults
@@ -489,7 +558,18 @@ class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
         self.assertIn("gangasagar", low)
         self.assertIn("calendar", low)
         self.assertIn("dates", low)
-        self.assertIn("helpline", low)
+        # Calendar taps must not always bias toward Kumbh helplines.
+        self.assertNotIn("helpline", low)
+
+        pushkar = _expand_topic_search_query("menu_pushkar_emergency", "Emergency Helpline")
+        plow = pushkar.lower()
+        self.assertIn("pushkar", plow)
+        self.assertIn("helpline", plow)
+        self.assertNotIn("kumbh.gov", plow)
+
+        ayodhya = _expand_topic_search_query("menu_sp_ayodhya_darshan", "Temple Darshan")
+        self.assertIn("ayodhya", ayodhya.lower())
+        self.assertIn("darshan", ayodhya.lower())
         self.assertTrue(
             _is_placeholder_intent_answer(
                 "*Gangasagar Mela — Calendar*\n\nAsk your question about calendar at Gangasagar Mela."

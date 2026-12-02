@@ -29,6 +29,16 @@ MAX_KB_CONTEXT_CHUNKS = 6
 # Kept here (not via faq.service) so retrieval tests avoid loading ML models.
 _PLACE_ANCHORS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("gangasagar", ("gangasagar", "ganga sagar", "sagar island", "kapil muni")),
+    ("ardha_kumbh", ("ardha kumbh", "ardh kumbh", "half kumbh")),
+    ("purna_kumbh", ("purna kumbh", "poorna kumbh")),
+    ("magh", ("magh mela",)),
+    ("pushkar", ("pushkar",)),
+    ("sonepur", ("sonepur", "harihar kshetra")),
+    ("ambubachi", ("ambubachi", "kamakhya")),
+    ("bhavnath", ("bhavnath", "girnar")),
+    ("nauchandi", ("nauchandi", "meerut")),
+    # Keep generic kumbh after more-specific kumbh variants so queries can
+    # still demote rival places, but expanded queries should prefer ardha/purna/magh.
     ("kumbh", ("kumbh", "mahakumbh", "prayagraj", "sangam")),
     ("rath_yatra", ("rath yatra", "jagannath", "puri")),
     ("badrinath", ("badrinath",)),

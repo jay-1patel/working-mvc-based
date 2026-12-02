@@ -58,17 +58,17 @@ add(
     api_name="Signup",
     url=f"{BASE}/api/auth/signup",
     auth_headers="(public — no auth)",
-    request_body_json='{"username":"japan","id":"12234","password":"Secret1!","tenant_type":"automotive"}',
+    request_body_json='{"username":"japan","id":"12234","password":"Secret1!"}',
     response_json=(
         '{"success":1,"status":"ok","action":"created","user_id":12234,"id":12234,'
-        '"username":"japan","tenant_id":"a1b2c3d4e5f6","tenant_type":"automotive",'
-        '"session_id":"<token>","role":"admin","send2_validated":false}'
+        '"username":"japan","tenant_id":"a1b2c3d4e5f6",'
+        '"session_id":"<token>","role":"admin"}'
     ),
+
     curl=(
         f"curl --location '{BASE}/api/auth/signup' "
         "--header 'Content-Type: application/json' "
-        "--data '{\"username\":\"japan\",\"id\":\"12234\",\"password\":\"Secret1!\","
-        "\"tenant_type\":\"automotive\"}'"
+        "--data '{\"username\":\"japan\",\"id\":\"12234\",\"password\":\"Secret1!\"}'"
     ),
 )
 

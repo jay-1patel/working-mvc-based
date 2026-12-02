@@ -14,6 +14,17 @@ class ConversationLanguageTests(unittest.TestCase):
         self.assertEqual(lang.parse_language_choice("menu_change_language"), "change")
         self.assertIsNone(lang.parse_language_choice("Melas"))
 
+    def test_parse_change_language_indic_titles(self):
+        """Send2 HI/BN Change Language taps must not lose matras in _norm."""
+        self.assertEqual(lang.parse_language_choice("भाषा बदलें"), "change")
+        self.assertEqual(lang.parse_language_choice("ভাষা বদলান"), "change")
+        self.assertEqual(lang.parse_language_choice("Change Language"), "change")
+        self.assertEqual(
+            lang.parse_language_choice("Change Language — Switch EN/HI/BN"),
+            "change",
+        )
+        self.assertEqual(lang._norm("भाषा बदलें"), "भाषा बदलें")
+
     def test_split_menu_buttons(self):
         class B:
             def __init__(self, bid):

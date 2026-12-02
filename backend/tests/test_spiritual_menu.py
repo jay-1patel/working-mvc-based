@@ -55,6 +55,120 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         rows = ((layer.get("menu") or {}).get("submenus") or {}).get("menu_yatras") or []
         self.assertEqual([b.get("id") for b in rows], ["menu_rath_yatra"])
 
+    def test_rath_yatra_topics_exclude_holy_bathing(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        topics = submenus.get("menu_rath_yatra") or []
+        titles = [b.get("title") for b in topics if isinstance(b, dict)]
+        ids = [b.get("id") for b in topics if isinstance(b, dict)]
+        self.assertNotIn("Holy Bathing", titles)
+        self.assertNotIn("menu_rath_yatra_bathing", ids)
+        self.assertIn("Temple Darshan", titles)
+        self.assertIn("Travel Assist", titles)
+        intent_names = {
+            i.get("name")
+            for i in (layer.get("intents") or [])
+            if isinstance(i, dict)
+        }
+        self.assertNotIn("rath_yatra_bathing", intent_names)
+
+    def test_north_south_list_ten_temples_then_topics(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        north = submenus.get("menu_north_temples") or []
+        south = submenus.get("menu_south_temples") or []
+        self.assertEqual(len(north), 10)
+        self.assertEqual(len(south), 10)
+        self.assertEqual(north[0].get("id"), "menu_nt_kashi_vishwanath")
+        self.assertEqual(north[-1].get("id"), "menu_nt_brahma_pushkar")
+        self.assertEqual(south[0].get("id"), "menu_st_tirumala")
+        self.assertEqual(south[-1].get("id"), "menu_st_dharmasthala")
+        self.assertEqual(north[0].get("title"), "Kashi Vishwanath")
+        self.assertEqual(south[0].get("title"), "Tirumala Balaji")
+        for row in north + south:
+            self.assertTrue(row.get("opens_submenu"))
+            topics = submenus.get(row["opens_submenu"]) or []
+            self.assertGreaterEqual(len(topics), 5)
+            self.assertTrue(all(t.get("intent") for t in topics))
+        intents = {
+            i.get("name"): i
+            for i in (layer.get("intents") or [])
+            if isinstance(i, dict)
+        }
+        self.assertIn("nt_kashi_vishwanath_darshan", intents)
+        self.assertIn("st_tirumala_travel", intents)
+        self.assertIn(
+            "Ask your question",
+            intents["nt_kashi_vishwanath_darshan"].get("answer") or "",
+        )
+
+    def test_char_dham_lists_four_temples_then_topics(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        places = submenus.get("menu_char_dham") or []
+        self.assertEqual(
+            [b.get("id") for b in places],
+            [
+                "menu_cd_badrinath",
+                "menu_cd_dwarkadhish",
+                "menu_cd_jagannath_puri",
+                "menu_cd_rameswaram",
+            ],
+        )
+        titles = [b.get("title") for b in places]
+        self.assertEqual(
+            titles,
+            ["Badrinath", "Dwarkadhish", "Jagannath Puri", "Rameswaram"],
+        )
+        for row in places:
+            self.assertTrue(row.get("opens_submenu"))
+            topics = submenus.get(row["opens_submenu"]) or []
+            topic_titles = [t.get("title") for t in topics]
+            self.assertIn("Temple Darshan", topic_titles)
+            self.assertTrue(all(t.get("intent") for t in topics))
+
+    def test_sapta_puri_lists_seven_cities_then_topics(self):
+        layer = get_vertical_defaults("spiritual")
+        submenus = (layer.get("menu") or {}).get("submenus") or {}
+        places = submenus.get("menu_sapta_puri") or []
+        self.assertEqual(
+            [b.get("id") for b in places],
+            [
+                "menu_sp_ayodhya",
+                "menu_sp_mathura",
+                "menu_sp_haridwar",
+                "menu_sp_varanasi",
+                "menu_sp_kanchipuram",
+                "menu_sp_ujjain",
+                "menu_sp_dwarka",
+            ],
+        )
+        titles = [b.get("title") for b in places]
+        self.assertEqual(
+            titles,
+            [
+                "Ayodhya",
+                "Mathura",
+                "Haridwar",
+                "Varanasi",
+                "Kanchipuram",
+                "Ujjain",
+                "Dwarka",
+            ],
+        )
+        ayodhya = submenus.get("menu_sp_ayodhya") or []
+        self.assertGreaterEqual(len(ayodhya), 5)
+        self.assertTrue(all(b.get("intent", "").startswith("sp_ayodhya_") for b in ayodhya))
+        intents = {
+            i.get("name"): i
+            for i in (layer.get("intents") or [])
+            if isinstance(i, dict)
+        }
+        self.assertIn("sp_ayodhya_darshan", intents)
+        self.assertIn("cd_badrinath_travel", intents)
+        # Stubs only — leaf answers come from DB retrieval + LLM.
+        self.assertIn("Ask your question", intents["sp_ayodhya_darshan"].get("answer") or "")
+
     def test_language_menu_on_by_default(self):
         layer = get_vertical_defaults("spiritual")
         self.assertTrue((layer.get("features") or {}).get("language_menu"))

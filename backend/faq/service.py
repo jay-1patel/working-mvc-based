@@ -2373,26 +2373,28 @@ async def synthesize_intent_answer(
             return await _finish(contact_answer)
         return await _finish(UNKNOWN_ANSWER)
 
-    # Substantial published profile answers (e.g. spiritual History from the
-    # onboarding PDF) must be delivered as-is. Re-running the LLM mixed in
-    # unrelated FAQ hits and produced empty WhatsApp bullets.
+    # Menu / intent replies always go through the LLM. Profile text and
+    # Jyotirlinga KB extracts are evidence for synthesis — never sent verbatim
+    # (enriched intents previously dumped raw "--- Page N ---" chunks).
     is_stub = _is_placeholder_intent_answer(raw_content)
-    if len(raw_content) >= 200 and not is_stub:
-        return await _finish(_format_answer_lines(raw_content))
 
-    # Jyotirlinga topic taps: answer from the uploaded PDF in knowledge_base
-    # (deterministic DB extract) so Senior Help / How to Reach etc. are never
-    # left as "Ask your question…" stubs when the PDF is present.
     jy_parsed = _parse_jyotirling_intent(intent_name, user_query, raw_content)
+    jy_kb_boost = ""
     if jy_parsed:
         jy_slug, jy_topic = jy_parsed
         kb_answer = _jyotirling_answer_from_kb(resolved_tenant, jy_slug, jy_topic)
         if kb_answer and len(kb_answer.strip()) >= 80:
-            return await _finish(_format_answer_lines(kb_answer))
+            jy_kb_boost = kb_answer.strip()
 
     search_query = _expand_topic_search_query(intent_name, user_query, raw_content)
     # Placeholder "Ask your question…" stubs must not count as grounded evidence.
     profile_for_retrieval = "" if is_stub else raw_content
+    if jy_kb_boost:
+        profile_for_retrieval = (
+            f"{profile_for_retrieval}\n\n{jy_kb_boost}".strip()
+            if profile_for_retrieval
+            else jy_kb_boost
+        )
 
     try:
         from services.unified_retrieval import build_grounded_context
@@ -2406,18 +2408,8 @@ async def synthesize_intent_answer(
         k=12 if is_stub else 8,
         wa_id=wa_id,
     )
-    sources = retrieval_meta.get("sources") or []
-    has_corpus = any(src in ("tenant_faq", "tenant_kb") for src in sources)
-    if is_stub and not has_corpus:
-        # Last chance: Jyotirlinga PDF lookup again (title may differ slightly).
-        if jy_parsed:
-            jy_slug, jy_topic = jy_parsed
-            kb_answer = _jyotirling_answer_from_kb(resolved_tenant, jy_slug, jy_topic)
-            if kb_answer and len(kb_answer.strip()) >= 80:
-                return await _finish(_format_answer_lines(kb_answer))
-        return await _finish(UNKNOWN_ANSWER)
     if not retrieval_meta.get("evidence"):
-        return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
+        return await _finish(UNKNOWN_ANSWER)
 
     # E2E D-E2E-6b: ground the synthesis with the authoritative catalogue
     # rows for any product the query names (same D10 block handle_faq_query
@@ -2457,6 +2449,10 @@ async def synthesize_intent_answer(
         f"contact numbers, helplines, URLs, fares, and booking notes. "
         f"Never drop, round away, or invent numbers, dates, phone numbers, or place names. "
         f"Prefer completeness of those facts over brevity; keep the reply under 3,500 characters. "
+        f"Rewrite the facts into a clean pilgrim-facing answer. "
+        f"Do NOT paste document metadata, page markers (e.g. '--- Page N ---'), "
+        f"'Reformatted for AI similarity search' headers, table-of-contents dot leaders, "
+        f"or raw PDF/OCR dump text. "
         f"Do NOT add information that is not present in the context. If the context does not clearly answer the question, say you do not have enough information; do not use general knowledge or assumptions. "
         + (
             "If the question is about contact details (helpline, toll-free, phone, email, address), "
@@ -2486,8 +2482,8 @@ async def synthesize_intent_answer(
             if catalogue_block and _asks_about_price(user_query):
                 fallback = _deterministic_price_answer(user_query, resolved_tenant)
                 if fallback:
-                    return _append_signature(fallback, resolved_tenant)
-            return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
-        return _append_signature(answer.strip(), resolved_tenant)
-    return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
+                    return await _finish(fallback)
+            return await _finish(UNKNOWN_ANSWER)
+        return await _finish(_format_answer_lines(answer.strip()))
+    return await _finish(UNKNOWN_ANSWER)
 

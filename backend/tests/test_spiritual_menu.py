@@ -421,6 +421,70 @@ class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
         self.assertIn("15 January 2027", by_name["gangasagar_calendar"]["answer"])
         self.assertNotIn("Ask your question", by_name["gangasagar_calendar"]["answer"])
 
+    def test_substantial_menu_answer_always_calls_llm(self):
+        """Enriched KB page dumps must be rewritten by the LLM, never sent as-is."""
+        import asyncio
+        import sys
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        # Local reranker weights are often missing in CI/dev; stub before import.
+        sys.modules.pop("faq.service", None)
+        mock_embed = MagicMock()
+        mock_embed.get_sentence_embedding_dimension.return_value = 384
+        mock_embed.encode.return_value = MagicMock(
+            __truediv__=MagicMock(return_value=MagicMock(astype=MagicMock(return_value=MagicMock(tobytes=MagicMock(return_value=b"x")))))
+        )
+        with patch("sentence_transformers.SentenceTransformer", return_value=mock_embed), patch(
+            "sentence_transformers.CrossEncoder", return_value=MagicMock()
+        ):
+            try:
+                from faq import service as faq_service
+            except Exception as exc:  # pragma: no cover - local ML asset gaps
+                self.skipTest(f"faq.service unavailable: {exc}")
+
+        raw_dump = (
+            "*Jagannath Rath Yatra — Calendar*\n\n"
+            "--- Page 20 ---\n"
+            "Jagannath Rath Yatra — Pilgrimage Q&A Reference\n"
+            "Reformatted for AI similarity search · Sources: shreejagannatha.in\n"
+            "QA-026 · 2026 & 2027 Rath Yatra Calendar Dates\n"
+            "Main Rath Yatra (Gundicha Yatra): Thursday, 16 July 2026\n"
+            "Bahuda Yatra (Return Pull): Friday, 24 July 2026\n"
+        )
+        llm = AsyncMock(
+            return_value=(
+                "*Jagannath Rath Yatra — Calendar*\n"
+                "• Main Rath Yatra: Thursday, 16 July 2026\n"
+                "• Bahuda Yatra: Friday, 24 July 2026"
+            )
+        )
+        retrieval = AsyncMock(
+            return_value=(
+                "Tenant-provided profile content:\n" + raw_dump,
+                {"evidence": True, "sources": ["tenant_profile"]},
+            )
+        )
+        with patch.object(faq_service, "_generate_direct_llm_answer", llm), patch(
+            "services.unified_retrieval.build_grounded_context", retrieval
+        ), patch.object(faq_service, "_asks_about_price", return_value=False), patch.object(
+            faq_service, "_is_contact_query", return_value=False
+        ), patch.object(faq_service, "_catalogue_product_context", return_value=""), patch.object(
+            faq_service, "_parse_jyotirling_intent", return_value=None
+        ):
+            answer = asyncio.run(
+                faq_service.synthesize_intent_answer(
+                    raw_content=raw_dump,
+                    intent_name="menu_rath_yatra_calendar",
+                    user_query="Calendar",
+                    tenant_id="spiritual",
+                )
+            )
+
+        self.assertEqual(llm.await_count, 1)
+        self.assertNotIn("--- Page 20 ---", answer)
+        self.assertNotIn("Reformatted for AI", answer)
+        self.assertIn("16 July 2026", answer)
+
 
 if __name__ == "__main__":
     unittest.main()

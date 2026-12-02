@@ -239,6 +239,7 @@ async def _send_main_menu(
             wa_id,
             body=body or "Here are your options:",
             buttons=menu_data.get("buttons", []),
+            tenant_id=tenant_id,
         )
     else:
         body = f"{body_prefix}{menu_data.get('body', 'What would you like to explore today?')}".strip()
@@ -248,6 +249,7 @@ async def _send_main_menu(
             body=body or "What would you like to explore today?",
             button_text=menu_data.get("button_text", "Show Options"),
             sections=menu_data.get("sections", []),
+            tenant_id=tenant_id,
         )
     return {"status": "menu_sent", "new_state": cfg.B2C_MAIN_MENU_STATE}
 

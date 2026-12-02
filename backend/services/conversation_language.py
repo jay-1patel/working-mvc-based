@@ -66,6 +66,21 @@ _UI: dict[str, dict[str, str]] = {
         "hi": "भाषाएँ",
         "bn": "ভাষা",
     },
+    "show_options": {
+        "en": "Show Options",
+        "hi": "विकल्प देखें",
+        "bn": "বিকল্প দেখুন",
+    },
+    "select_option": {
+        "en": "Select Option",
+        "hi": "विकल्प चुनें",
+        "bn": "বিকল্প বেছে নিন",
+    },
+    "reply_with_number": {
+        "en": "Reply with a number (*{lo}*-*{hi}*)",
+        "hi": "एक नंबर से जवाब दें (*{lo}*-*{hi}*)",
+        "bn": "একটি নম্বর দিয়ে উত্তর দিন (*{lo}*-*{hi}*)",
+    },
 }
 
 # Common list/button chrome labels → ui() keys (case-insensitive).
@@ -77,6 +92,9 @@ _CHROME_LABELS = {
     "languages": "languages",
     "language": "languages",
     "change language": "change_language",
+    "show options": "show_options",
+    "select option": "select_option",
+    "select options": "show_options",
 }
 
 _INDIC_SCRIPT_RE = re.compile(r"[\u0900-\u097F\u0980-\u09FF]")

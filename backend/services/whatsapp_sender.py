@@ -485,6 +485,37 @@ async def send_cta_url_message(
         return False
 
 
+def _localize_menu_chrome(wa_id: str, text: str, tenant_id: str | None = None) -> str:
+    """Map known menu chrome labels (Options / Show Options) — never LLM-translate.
+
+    Brand headers and already-localized menu bodies must stay intact. Running
+    them through the outbound LLM translator mangled HI/BN main menus into
+    nonsense bullets and dropped the numbered option list.
+    """
+    raw = str(text or "")
+    if not raw.strip():
+        return raw
+    try:
+        try:
+            from services.conversation_language import (
+                get_preferred_lang,
+                localize_chrome_label,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                get_preferred_lang,
+                localize_chrome_label,
+            )
+        lang = get_preferred_lang(wa_id, tenant_id)
+        if not lang:
+            return raw
+        mapped = localize_chrome_label(raw, lang)
+        return mapped if mapped else raw
+    except Exception:
+        logger.debug("menu chrome localize skipped | wa=%s", wa_id, exc_info=True)
+        return raw
+
+
 async def send_list_menu(
     wa_id: str,
     header: str,
@@ -493,10 +524,16 @@ async def send_list_menu(
     sections: list,
     tenant_id: str = None,
 ) -> bool:
-    """Send (or capture) a list menu in the selected conversation language."""
-    header = await _localize_text(wa_id, header or "", tenant_id)
-    body = await _localize_text(wa_id, body or "", tenant_id)
-    button_text = await _localize_text(wa_id, button_text or "", tenant_id)
+    """Send (or capture) a list menu with localized row titles.
+
+    Do **not** LLM-translate header/body: callers already pass ``ui()`` copy and
+    brand headers. Only chrome labels + row titles are remapped deterministically
+    so Hindi/Bengali keep the same numbered-options flow as English.
+    """
+    # Keep brand header verbatim (proper noun). Chrome-map button label only.
+    header = header or ""
+    body = body or ""
+    button_text = _localize_menu_chrome(wa_id, button_text or "", tenant_id)
     sections = _localize_sections(wa_id, sections or [], tenant_id)
     logger.info(f"SEND_LIST | to={wa_id} | sections={len(sections or [])}")
     sender = _live_sender("list", tenant_id)

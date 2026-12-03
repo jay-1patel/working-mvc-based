@@ -138,7 +138,6 @@ BUTTONS: dict[str, str] = {
     "menu_north_yatra": "North Yatra",
     "menu_south_yatra": "South Yatra",
     "menu_4_dham": "4 Dham",
-    "menu_gujarat": "Best of Gujarat",
     "menu_jyotirling": "12 Jyotirlingas",
     "menu_jyotirling_set1": "Jyotirlingas 1-10",
     "menu_jyotirling_more": "More Jyotirlingas",

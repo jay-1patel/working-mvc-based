@@ -363,7 +363,6 @@ def _is_placeholder_brand_value(key: str, value: Any, tenant_id: str) -> bool:
 # Oversized single windows (14k+) contributed to Windows llama-server crashes.
 _CHUNK_CHARS = 5500
 _CHUNK_OVERLAP = 400
-_MAX_LLM_CHUNKS = 12
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 _PHONE_RE = re.compile(
     r"(?:\+?\d{1,3}[\s\-]?)?(?:\(?\d{2,5}\)?[\s\-]?)?\d{5,10}(?:[\s\-]?\d{3,6})?"
@@ -387,7 +386,7 @@ def _chunk_text(text: str, size: int = _CHUNK_CHARS, overlap: int = _CHUNK_OVERL
     chunks: List[str] = []
     start = 0
     n = len(text)
-    while start < n and len(chunks) < _MAX_LLM_CHUNKS:
+    while start < n:
         end = min(start + size, n)
         if end < n:
             # Prefer breaking on a paragraph / heading boundary
@@ -401,11 +400,6 @@ def _chunk_text(text: str, size: int = _CHUNK_CHARS, overlap: int = _CHUNK_OVERL
         if end >= n:
             break
         start = max(end - overlap, start + 1)
-    # Tail remainder if we hit MAX_LLM_CHUNKS early — append a densified tail sample
-    if chunks and start + overlap < n and len(chunks) >= _MAX_LLM_CHUNKS:
-        tail = text[-size:].strip()
-        if tail and tail not in chunks:
-            chunks[-1] = chunks[-1] + "\n\n--- TAIL OF DOCUMENT ---\n" + tail
     return chunks
 
 

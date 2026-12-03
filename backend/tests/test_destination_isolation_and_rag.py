@@ -1,5 +1,6 @@
+import asyncio
 import unittest
-from unittest.mock import patch, MagicMock
+from unittest.mock import AsyncMock, patch, MagicMock
 import os
 import sys
 
@@ -14,6 +15,7 @@ from faq.service import (
     KNOWN_DESTINATIONS,
 )
 from database import get_recent_history
+from services import unified_retrieval
 
 
 class TestDestinationIsolationAndRAG(unittest.TestCase):
@@ -58,6 +60,51 @@ class TestDestinationIsolationAndRAG(unittest.TestCase):
             _is_conflicting_dest_chunk(multi_chunk, multi_meta, target),
             "Chunk mentioning target destination should not conflict",
         )
+
+    def test_north_temple_retrieval_excludes_kumbh_website(self):
+        self.assertEqual(_detect_destination("North Temple timings"), "north_temples")
+        faq_result = unified_retrieval.RetrievalResult(
+            source="faq",
+            chunks=[
+                {
+                    "text": "North Temple timings. Official Website: https://north-temple.example",
+                    "metadata": {"source_file": "north-temple.md"},
+                    "score": 0.9,
+                },
+                {
+                    "text": "Kumbh information. Official Website: https://kumbh.example",
+                    "metadata": {"source_file": "kumbh-website.md"},
+                    "score": 0.89,
+                },
+            ],
+            best_score=0.9,
+        )
+        empty_result = unified_retrieval.RetrievalResult(
+            source="kb", chunks=[], best_score=0.0
+        )
+
+        with (
+            patch(
+                "services.conversation_language.translate_query_for_search",
+                new=AsyncMock(return_value="North Temple timings"),
+            ),
+            patch.object(
+                unified_retrieval, "search_faq_index", new=AsyncMock(return_value=faq_result)
+            ),
+            patch.object(
+                unified_retrieval, "search_kb_index", new=AsyncMock(return_value=empty_result)
+            ),
+            patch.object(unified_retrieval, "_profile_context", return_value=""),
+        ):
+            context, metadata = asyncio.run(
+                unified_retrieval.build_grounded_context(
+                    "North Temple timings", "test-tenant"
+                )
+            )
+
+        self.assertIn("north-temple.example", context)
+        self.assertNotIn("kumbh.example", context)
+        self.assertTrue(metadata["evidence"])
 
     def test_route_tag_stripping_in_recent_history(self):
         # Route tags are stripped and the transcript is oldest-first, which

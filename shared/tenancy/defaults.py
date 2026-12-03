@@ -1356,10 +1356,11 @@ def _spiritual_topic_rows(
     place: str,
     *,
     exclude: frozenset[str] | None = None,
+    specs: List[tuple] | None = None,
 ) -> List[Dict[str, Any]]:
     """Leaf topics under one mela / yatra / pilgrimage / temple group."""
     skip = exclude or frozenset()
-    specs = [
+    topic_specs = specs or [
         ("guide", "Spiritual Guide", f"Guidance for {place}"),
         ("darshan", "Temple Darshan", f"Darshan at {place}"),
         ("arti", "Temple Arti", f"Arti timings at {place}"),
@@ -1370,7 +1371,7 @@ def _spiritual_topic_rows(
         ("emergency", "Emergency", f"Emergency help at {place}"),
     ]
     rows: List[Dict[str, Any]] = []
-    for i, (suffix, title, desc) in enumerate(specs):
+    for i, (suffix, title, desc) in enumerate(topic_specs):
         if suffix in skip:
             continue
         intent = f"{prefix}_{suffix}"
@@ -1392,9 +1393,10 @@ def _spiritual_topic_intents(
     place: str,
     *,
     exclude: frozenset[str] | None = None,
+    labels: Dict[str, str] | None = None,
 ) -> List[Dict[str, Any]]:
     skip = exclude or frozenset()
-    labels = {
+    label_map = labels or {
         "guide": "Spiritual Guide",
         "darshan": "Temple Darshan",
         "arti": "Temple Arti",
@@ -1405,7 +1407,7 @@ def _spiritual_topic_intents(
         "emergency": "Emergency Help",
     }
     out: List[Dict[str, Any]] = []
-    for suffix, label in labels.items():
+    for suffix, label in label_map.items():
         if suffix in skip:
             continue
         name = f"{prefix}_{suffix}"
@@ -1420,6 +1422,83 @@ def _spiritual_topic_intents(
             ),
             "enabled": True,
         })
+    return out
+
+
+# Char Dham / Sapta Puri leaf topics (no calendar / holy bathing).
+_PILGRIMAGE_TOPIC_LABELS: Dict[str, str] = {
+    "guide": "Spiritual Guide",
+    "darshan": "Temple Darshan",
+    "arti": "Temple Arti",
+    "stay": "Accommodation",
+    "travel": "Travel Assist",
+    "history": "History",
+    "nearby": "Nearby Places",
+    "emergency": "Emergency Helpline",
+}
+
+
+def _pilgrimage_topic_specs(place: str) -> List[tuple]:
+    """Topic rows for Char Dham temples and Sapta Puri cities."""
+    return [
+        ("guide", "Spiritual Guide", f"Guidance for {place}"),
+        ("darshan", "Temple Darshan", f"Darshan at {place}"),
+        ("arti", "Temple Arti", f"Arti timings at {place}"),
+        ("stay", "Accommodation", f"Stay near {place}"),
+        ("travel", "Travel Assist", f"Travel help for {place}"),
+        ("history", "History", f"History of {place}"),
+        ("nearby", "Nearby Places", f"Nearby places to visit around {place}"),
+        (
+            "emergency",
+            "Emergency Helpline",
+            f"Emergency helpline & services at {place}",
+        ),
+    ]
+
+
+# Extra Melas from Mela.pdf (keep Kumbh + Gangasagar untouched; add these 8).
+_EXTRA_MELAS: List[tuple] = [
+    ("ardha_kumbh", "Ardha Kumbh Mela", "Prayagraj / Haridwar · half Kumbh"),
+    ("purna_kumbh", "Purna Kumbh Mela", "Full 12-year Kumbh cycle"),
+    ("magh", "Magh Mela", "Prayagraj Magh bathing fair"),
+    ("pushkar", "Pushkar Mela", "Pushkar camel fair · Rajasthan"),
+    ("sonepur", "Sonepur Mela", "Harihar Kshetra fair · Bihar"),
+    ("ambubachi", "Ambubachi Mela", "Kamakhya Temple · Assam"),
+    ("bhavnath", "Bhavnath Mela", "Bhavnath Mahadev · Junagadh"),
+    ("nauchandi", "Nauchandi Mela", "Nauchandi fair · Meerut"),
+]
+
+
+def _extra_mela_chooser_rows() -> List[Dict[str, Any]]:
+    """Melas list rows for the 8 PDF melas (after Kumbh + Gangasagar)."""
+    rows: List[Dict[str, Any]] = []
+    for i, (slug, title, desc) in enumerate(_EXTRA_MELAS):
+        menu_id = f"menu_{slug}"
+        rows.append({
+            "id": menu_id,
+            "title": title[:24],
+            "description": desc[:72],
+            "section": "Melas",
+            "icon": "",
+            "sort_order": 2 + i,  # after Kumbh (0) and Gangasagar (1)
+            "enabled": True,
+            "opens_submenu": menu_id,
+        })
+    return rows
+
+
+def _extra_mela_topic_submenus() -> Dict[str, List[Dict[str, Any]]]:
+    """Per-mela topic leaves for the 8 PDF melas (same topics as Kumbh/Gangasagar)."""
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for slug, title, _desc in _EXTRA_MELAS:
+        out[f"menu_{slug}"] = _spiritual_topic_rows(slug, title)
+    return out
+
+
+def _extra_mela_intents() -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for slug, title, _desc in _EXTRA_MELAS:
+        out.extend(_spiritual_topic_intents(slug, title))
     return out
 
 
@@ -1449,6 +1528,7 @@ def _char_dham_submenus() -> Dict[str, List[Dict[str, Any]]]:
     out: Dict[str, List[Dict[str, Any]]] = {}
     for i, (slug, title, desc) in enumerate(_CHAR_DHAM_TEMPLES):
         menu_id = f"menu_cd_{slug}"
+        place = f"{title} Temple"
         rows.append({
             "id": menu_id,
             "title": title[:24],
@@ -1459,7 +1539,9 @@ def _char_dham_submenus() -> Dict[str, List[Dict[str, Any]]]:
             "enabled": True,
             "opens_submenu": menu_id,
         })
-        out[menu_id] = _spiritual_topic_rows(f"cd_{slug}", f"{title} Temple")
+        out[menu_id] = _spiritual_topic_rows(
+            f"cd_{slug}", place, specs=_pilgrimage_topic_specs(place),
+        )
     out["menu_char_dham"] = rows
     return out
 
@@ -1480,7 +1562,9 @@ def _sapta_puri_submenus() -> Dict[str, List[Dict[str, Any]]]:
             "enabled": True,
             "opens_submenu": menu_id,
         })
-        out[menu_id] = _spiritual_topic_rows(f"sp_{slug}", title)
+        out[menu_id] = _spiritual_topic_rows(
+            f"sp_{slug}", title, specs=_pilgrimage_topic_specs(title),
+        )
     out["menu_sapta_puri"] = rows
     return out
 
@@ -1488,14 +1572,18 @@ def _sapta_puri_submenus() -> Dict[str, List[Dict[str, Any]]]:
 def _char_dham_intents() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slug, title, _desc in _CHAR_DHAM_TEMPLES:
-        out.extend(_spiritual_topic_intents(f"cd_{slug}", f"{title} Temple"))
+        out.extend(_spiritual_topic_intents(
+            f"cd_{slug}", f"{title} Temple", labels=_PILGRIMAGE_TOPIC_LABELS,
+        ))
     return out
 
 
 def _sapta_puri_intents() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slug, title, _desc in _SAPTA_PURI_CITIES:
-        out.extend(_spiritual_topic_intents(f"sp_{slug}", title))
+        out.extend(_spiritual_topic_intents(
+            f"sp_{slug}", title, labels=_PILGRIMAGE_TOPIC_LABELS,
+        ))
     return out
 
 
@@ -1527,6 +1615,30 @@ _SOUTH_TEMPLES: List[tuple] = [
 ]
 
 
+# North / South temple topics: merged darshan/arti; nearby + history (no bathing/calendar).
+_REGION_TEMPLE_TOPIC_LABELS: Dict[str, str] = {
+    "guide": "Spiritual Guide",
+    "darshan_arti": "Darshan & Arti",
+    "stay": "Accommodation",
+    "travel": "Travel Assist",
+    "nearby": "Nearby Places",
+    "history": "History",
+    "emergency": "Emergency",
+}
+
+
+def _region_temple_topic_specs(place: str) -> List[tuple]:
+    return [
+        ("guide", "Spiritual Guide", f"Guidance for {place}"),
+        ("darshan_arti", "Darshan & Arti", f"Darshan & arti timings at {place}"),
+        ("stay", "Accommodation", f"Stay near {place}"),
+        ("travel", "Travel Assist", f"Travel help for {place}"),
+        ("nearby", "Nearby Places", f"Nearby places to visit around {place}"),
+        ("history", "History", f"History of {place}"),
+        ("emergency", "Emergency", f"Emergency help at {place}"),
+    ]
+
+
 def _region_temple_submenus(
     parent_id: str,
     temples: List[tuple],
@@ -1549,7 +1661,11 @@ def _region_temple_submenus(
             "enabled": True,
             "opens_submenu": menu_id,
         })
-        out[menu_id] = _spiritual_topic_rows(f"{prefix}_{slug}", title)
+        out[menu_id] = _spiritual_topic_rows(
+            f"{prefix}_{slug}",
+            title,
+            specs=_region_temple_topic_specs(title),
+        )
     out[parent_id] = rows
     return out
 
@@ -1575,14 +1691,18 @@ def _south_temple_submenus() -> Dict[str, List[Dict[str, Any]]]:
 def _north_temple_intents() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slug, title, _desc in _NORTH_TEMPLES:
-        out.extend(_spiritual_topic_intents(f"nt_{slug}", title))
+        out.extend(_spiritual_topic_intents(
+            f"nt_{slug}", title, labels=_REGION_TEMPLE_TOPIC_LABELS,
+        ))
     return out
 
 
 def _south_temple_intents() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slug, title, _desc in _SOUTH_TEMPLES:
-        out.extend(_spiritual_topic_intents(f"st_{slug}", title))
+        out.extend(_spiritual_topic_intents(
+            f"st_{slug}", title, labels=_REGION_TEMPLE_TOPIC_LABELS,
+        ))
     return out
 
 
@@ -1777,7 +1897,7 @@ _SPIRITUAL = {
             {
                 "id": "menu_melas",
                 "title": "Melas",
-                "description": "Kumbh · Gangasagar",
+                "description": "Kumbh · Gangasagar · 8 more",
                 "section": "Paths",
                 "icon": "",
                 "sort_order": 10,
@@ -1807,7 +1927,7 @@ _SPIRITUAL = {
             {
                 "id": "menu_temples",
                 "title": "Temples",
-                "description": "North · South · Gujarat · Jyotirling",
+                "description": "North · South · Jyotirling",
                 "section": "Paths",
                 "icon": "",
                 "sort_order": 13,
@@ -1835,6 +1955,7 @@ _SPIRITUAL = {
                     "enabled": True,
                     "opens_submenu": "menu_gangasagar",
                 },
+                *_extra_mela_chooser_rows(),
             ],
             "menu_yatras": [
                 {
@@ -1887,33 +2008,25 @@ _SPIRITUAL = {
                     "opens_submenu": "menu_south_temples",
                 },
                 {
-                    "id": "menu_gujarat",
-                    "title": "Best of Gujarat",
-                    "description": "Gujarat temples",
-                    "section": "Temples",
-                    "sort_order": 2,
-                    "enabled": True,
-                    "opens_submenu": "menu_gujarat",
-                },
-                {
                     "id": "menu_jyotirling",
                     "title": "12 Jyotirlingas",
                     "description": "Jyotirling pilgrimage",
                     "section": "Temples",
-                    "sort_order": 3,
+                    "sort_order": 2,
                     "enabled": True,
                     "opens_submenu": "menu_jyotirling",
                 },
             ],
             "menu_kumbh": _spiritual_topic_rows("kumbh", "Kumbh Mela"),
             "menu_gangasagar": _spiritual_topic_rows("gangasagar", "Gangasagar Mela"),
+            # 8 additional melas from Mela.pdf (topics same as Kumbh/Gangasagar).
+            **_extra_mela_topic_submenus(),
             # Rath Yatra has no Holy Bathing topic (pilgrim guide focuses on darshan/travel).
             "menu_rath_yatra": _spiritual_topic_rows(
                 "rath_yatra",
                 "Jagannath Rath Yatra",
                 exclude=frozenset({"bathing"}),
             ),
-            "menu_gujarat": _spiritual_topic_rows("gujarat", "Gujarat Temples"),
             # Char Dham / Sapta Puri / North / South → places → topic leaves (FAQ/KB + LLM).
             **_char_dham_submenus(),
             **_sapta_puri_submenus(),
@@ -1927,6 +2040,7 @@ _SPIRITUAL = {
         _GREETING,
         *_spiritual_topic_intents("kumbh", "Kumbh Mela"),
         *_spiritual_topic_intents("gangasagar", "Gangasagar Mela"),
+        *_extra_mela_intents(),
         *_spiritual_topic_intents(
             "rath_yatra",
             "Jagannath Rath Yatra",
@@ -1936,7 +2050,6 @@ _SPIRITUAL = {
         *_sapta_puri_intents(),
         *_north_temple_intents(),
         *_south_temple_intents(),
-        *_spiritual_topic_intents("gujarat", "Gujarat Temples"),
         *_jyotirling_intents(),
         _SUPPORT,
         _CONTACT_HUMAN,

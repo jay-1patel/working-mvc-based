@@ -614,13 +614,17 @@ class AutoBifurcator:
             total_budget = 75.0
         deadline = time.monotonic() + total_budget
         consecutive_failures = 0
+        processed_windows = 0
+        successful_windows = 0
+        incomplete = False
         for idx, window in enumerate(windows):
             remaining = deadline - time.monotonic()
             if remaining <= 2:
+                incomplete = True
                 logger.warning(
                     "BIFURCATION_BUDGET_EXHAUSTED | tenant=%s | completed=%s/%s | budget=%ss",
                     self.tenant_id,
-                    idx,
+                    processed_windows,
                     len(windows),
                     total_budget,
                 )
@@ -652,8 +656,10 @@ class AutoBifurcator:
             except Exception as exc:
                 logger.warning("LLM bifurcate chunk=%s focus=full failed: %s", idx, exc)
                 part = None
+            processed_windows += 1
             if part:
                 llm_parts.append(part)
+                successful_windows += 1
                 consecutive_failures = 0
             else:
                 consecutive_failures += 1
@@ -661,12 +667,23 @@ class AutoBifurcator:
                 # tolerate one bad chunk and keep going so later windows can land.
                 abort_after = 3 if provider in ("qwen", "groq", "mistral", "dashscope") else 1
                 if consecutive_failures >= abort_after and idx + 1 < len(windows):
+                    incomplete = True
                     logger.warning(
-                        "BIFURCATION_ABORT | tenant=%s | after=%s failed chunk(s) — skipping remaining windows",
+                        "BIFURCATION_ABORT | tenant=%s | after=%s failed chunk(s) | skipped_windows=%s",
                         self.tenant_id,
                         consecutive_failures,
+                        len(windows) - idx - 1,
                     )
                     break
+        if processed_windows < len(windows) or successful_windows < len(windows):
+            incomplete = True
+            logger.warning(
+                "BIFURCATION_PARTIAL | tenant=%s | successful=%s | processed=%s | total=%s | raw_text_indexed=true",
+                self.tenant_id,
+                successful_windows,
+                processed_windows,
+                len(windows),
+            )
 
         if not llm_parts:
             logger.warning(
@@ -675,13 +692,24 @@ class AutoBifurcator:
             )
             merged = merge_bifurcation_results(heuristic, tenant_id=self.tenant_id)
             merged["_llm_ok"] = False
+            merged["_llm_windows"] = {
+                "total": len(windows),
+                "processed": processed_windows,
+                "successful": successful_windows,
+            }
             return merged
 
         merged = merge_bifurcation_results(heuristic, *llm_parts, tenant_id=self.tenant_id)
         # Prefer heuristic vertical when LLM is generic but heuristics are specific
         if merged.get("vertical") == "generic" and heuristic.get("vertical") in VALID_VERTICALS:
             merged["vertical"] = heuristic["vertical"]
-        merged["_llm_ok"] = True
+        merged["_llm_ok"] = bool(llm_parts)
+        merged["_llm_incomplete"] = incomplete
+        merged["_llm_windows"] = {
+            "total": len(windows),
+            "processed": processed_windows,
+            "successful": successful_windows,
+        }
         return merged
 
     @staticmethod
@@ -2399,9 +2427,11 @@ class AutoBifurcator:
         warning: Optional[str] = None,
     ) -> Dict[str, Any]:
         llm_ok = False
+        llm_incomplete = False
         try:
             draft = self.bifurcate_with_llm(extracted_docs)
             llm_ok = bool(draft.pop("_llm_ok", False))
+            llm_incomplete = bool(draft.pop("_llm_incomplete", False))
         except Exception as exc:
             logger.warning("stage_files LLM path failed (%s); heuristics-only fallback", exc)
             draft = merge_bifurcation_results(
@@ -2414,6 +2444,11 @@ class AutoBifurcator:
                 "Local Ollama failed during bifurcation (often a Windows CUDA crash). "
                 "Only heuristic fields were extracted — fix GPU/drivers or set "
                 "OLLAMA_NUM_GPU=0 / BIFURCATE_OLLAMA_NUM_GPU=0, then re-stage the upload."
+            )
+        elif llm_incomplete and not warning:
+            warning = (
+                "Document bifurcation exceeded its time budget. Some extracted fields "
+                "may be incomplete; review the full document before publishing."
             )
         brand = dict(draft.get("brand") or {})
         brand_name_fabricated = not brand.get("name")
@@ -3222,8 +3257,8 @@ class AutoBifurcator:
         for rf in raw_files:
             txt = rf.get("text", "")
             if txt:
-                paragraphs = [p.strip() for p in txt.split("\n\n") if len(p.strip()) > 80]
-                all_chunks_to_index.extend(paragraphs[:50])
+                paragraphs = [p.strip() for p in txt.split("\n\n") if p.strip()]
+                all_chunks_to_index.extend(paragraphs)
 
         if all_chunks_to_index:
             try:

@@ -3,7 +3,8 @@
 Menu 1 (language): English · Hindi · Bengali
 Menu 2 (after pick): Melas · Yatras · Pilgrimages · Temples · Change Language
 Melas → Kumbh / Gangasagar → guide, darshan, arti, stay, travel, …
-Pilgrimages → Char Dham (4 temples) / Sapta Puri (7 cities) → topics → FAQ/KB+LLM
+Pilgrimages → Char Dham (4 temples) / Sapta Puri (7 cities) →
+  guide / darshan / arti / stay / travel / history / nearby / emergency → FAQ/KB+LLM
 (Language-first UX is enforced in get_main_menu / conversation_language.)
 """
 from __future__ import annotations
@@ -151,6 +152,10 @@ def main() -> int:
     print(
         "menu4 gangasagar topics:",
         [b.title for b in profile.menu.submenu_buttons("menu_gangasagar", profile.features)],
+    )
+    print(
+        "pushkar topics:",
+        [b.title for b in profile.menu.submenu_buttons("menu_pushkar", profile.features)],
     )
     print(
         "char dham temples:",

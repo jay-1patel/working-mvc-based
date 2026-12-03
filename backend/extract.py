@@ -128,7 +128,7 @@ def split_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVE
         if chunk_str and (not chunks or chunks[-1] != chunk_str):
             chunks.append(chunk_str)
 
-    return chunks if chunks else [text[:chunk_size]]
+    return chunks if chunks else [text]
 
 
 def chunk_paragraph(text: str) -> List[str]:
@@ -143,18 +143,34 @@ def chunk_paragraph(text: str) -> List[str]:
 # OCR
 # ----------------------------------------------------------------------
 
-def ocr_page(page) -> str:
+def ocr_page(page, filepath: str, page_num: int) -> str:
     """Render a PDF page to an image and run OCR on it."""
     if not TESSERACT_CMD:
-        logger.warning("Skipping OCR — tesseract executable not configured.")
+        logger.warning(
+            "OCR_UNAVAILABLE | file=%s | page=%d | reason=TESSERACT_CMD_not_set",
+            os.path.basename(filepath),
+            page_num,
+        )
         return ""
     try:
         pix = page.get_pixmap(dpi=300)
         img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
         text = pytesseract.image_to_string(img)
-        return text.strip()
+        text = text.strip()
+        if not text:
+            logger.warning(
+                "OCR_NO_TEXT_EXTRACTED | file=%s | page=%d",
+                os.path.basename(filepath),
+                page_num,
+            )
+        return text
     except Exception as e:
-        logger.error(f"OCR failed on page: {e}")
+        logger.warning(
+            "OCR_FAILED | file=%s | page=%d | error=%s",
+            os.path.basename(filepath),
+            page_num,
+            e,
+        )
         return ""
 
 
@@ -213,7 +229,12 @@ def extract_tables_pdf(filepath: str) -> List[Dict[str, Any]]:
                 try:
                     page_tables = page.extract_tables()
                 except Exception as e:
-                    logger.warning(f"Table extraction failed on page {i + 1}: {e}")
+                    logger.warning(
+                        "PDF_TABLE_EXTRACTION_FAILED | file=%s | page=%d | error=%s",
+                        os.path.basename(filepath),
+                        i + 1,
+                        e,
+                    )
                     continue
 
                 for t_idx, table in enumerate(page_tables):
@@ -235,7 +256,6 @@ def extract_pdf(filepath: str) -> Dict[str, Any]:
 
     tables = extract_tables_pdf(filepath)
     results["tables"] = tables
-    table_pages = {t["page"] for t in tables}
 
     stem = Path(filepath).stem
 
@@ -251,8 +271,42 @@ def extract_pdf(filepath: str) -> Dict[str, Any]:
             try:
                 text = page.get_text("text").strip()
             except Exception as e:
-                logger.warning(f"Text extraction failed on page {page_num}: {e}")
+                logger.warning(
+                    "PDF_TEXT_EXTRACTION_FAILED | file=%s | page=%d | error=%s",
+                    os.path.basename(filepath),
+                    page_num,
+                    e,
+                )
                 text = ""
+
+            source = "text"
+            try:
+                has_images = bool(page.get_images(full=True))
+            except Exception as e:
+                logger.warning(
+                    "PDF_IMAGE_DISCOVERY_FAILED | file=%s | page=%d | error=%s",
+                    os.path.basename(filepath),
+                    page_num,
+                    e,
+                )
+                has_images = False
+            if not text or has_images:
+                ocr_text = ocr_page(page, filepath, page_num)
+                if ocr_text:
+                    if text:
+                        existing_lines = {line.strip().casefold() for line in text.splitlines() if line.strip()}
+                        extra_lines = [
+                            line for line in ocr_text.splitlines()
+                            if line.strip() and line.strip().casefold() not in existing_lines
+                        ]
+                        if extra_lines:
+                            text = f"{text}\n" + "\n".join(extra_lines)
+                        source = "text+ocr"
+                    else:
+                        text = ocr_text
+                        source = "ocr"
+                elif not text:
+                    source = "empty"
 
             # Extract embedded images and host them on this backend.
             page_images = _extract_page_images(doc, page, page_num, stem)
@@ -262,13 +316,7 @@ def extract_pdf(filepath: str) -> Dict[str, Any]:
                 img_notes = " ".join(f"[IMAGE_URL: {im['url']}]" for im in page_images)
                 text = f"{text}\nPage Images: {img_notes}" if text else f"Page Images: {img_notes}"
 
-            if not text and page_num not in table_pages:
-                ocr_text = ocr_page(page)
-                results["pages"].append({"page": page_num, "text": ocr_text, "source": "ocr"})
-            elif text:
-                results["pages"].append({"page": page_num, "text": text, "source": "text"})
-            else:
-                results["pages"].append({"page": page_num, "text": "", "source": "empty"})
+            results["pages"].append({"page": page_num, "text": text, "source": source})
     finally:
         doc.close()
 
@@ -467,12 +515,14 @@ def results_to_chunks(results: Dict[str, Any]) -> List[Dict[str, Any]]:
 
         for table in results["tables"]:
             table_text = "\n".join(" | ".join(row) for row in table["data"])
-            chunks.append({
-                "source_file": filename,
-                "content_type": "table",
-                "content": table_text,
-                "page_number": table["page"],
-            })
+            for table_chunk in split_text(table_text):
+                chunks.append({
+                    "source_file": filename,
+                    "content_type": "table",
+                    "content": table_chunk,
+                    "page_number": table["page"],
+                    "table_index": table["table_index"],
+                })
 
     elif file_type == "docx":
         full_text = "\n".join(results["paragraphs"])
@@ -527,7 +577,7 @@ def results_to_chunks(results: Dict[str, Any]) -> List[Dict[str, Any]]:
                         "page_number": 1,
                     })
 
-    return chunks
+    return sorted(chunks, key=lambda chunk: chunk.get("page_number", 1))
 
 
 # ----------------------------------------------------------------------

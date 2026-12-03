@@ -414,19 +414,16 @@ def _strip_source_filename_references(text: str) -> str:
 
 def _clean_response(text: str) -> str:
     """
-    Clean and smart-truncate response text.
+    Clean response text for WhatsApp delivery.
 
-    FIX: Changed from 400 to 3500 character limit and implemented smart truncation.
-    WhatsApp allows up to 4096 characters per message, so 3500 provides a safe buffer.
-
-    Smart truncation finds natural sentence boundaries (., ?, !, \n) instead of
-    cutting mid-word, ensuring responses end at complete sentences.
+    WhatsApp send paths chunk long answers into multiple messages, so the full
+    response is preserved here instead of being cut short.
 
     Args:
-        text: Raw response text to clean and truncate
+        text: Raw response text to clean
 
     Returns:
-        Cleaned and truncated text
+        Cleaned response text
     """
     if not text:
         return ""
@@ -438,31 +435,8 @@ def _clean_response(text: str) -> str:
     text = _strip_disclaimers(text)
     text = text.strip()
 
-    # FIX: Increased from 400 to 3500 characters (WhatsApp allows up to 4096)
-    max_chars = get_response_settings().get("max_reply_chars", 3500)
-
-    if len(text) > max_chars:
-        # Smart truncation: find natural sentence boundaries
-        # Look for sentence ending characters in the last 200 characters
-        boundary_chars = ['.', '?', '!', '\n']
-        text_to_check = text[max_chars - 200:max_chars]
-
-        # Find the last occurrence of any boundary character
-        last_boundary = -1
-        for char in boundary_chars:
-            pos = text_to_check.rfind(char)
-            if pos > last_boundary:
-                last_boundary = pos
-
-        if last_boundary != -1:
-            # Truncate at the boundary (position is relative to text_to_check)
-            truncate_at = (max_chars - 200) + last_boundary + 1
-            text = text[:truncate_at].strip()
-        else:
-            # No natural boundary found, fall back to hard truncation with ellipse
-            text = text[:max_chars - 3].strip() + "..."
-
-    # Apply enhanced formatting after cleaning
+    # Apply enhanced formatting after cleaning. Delivery-side chunking owns
+    # WhatsApp length safety, so the full answer is preserved here.
     formatted_text = _format_response(text, message_type="faq_answer")
     return formatted_text
 

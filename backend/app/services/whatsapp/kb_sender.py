@@ -1792,7 +1792,7 @@ def _handle_menu_selection(wa_id: str, selected_id: str, selected_title: str) ->
             if row:
                 send_whatsapp_message(
                     wa_id,
-                    f"*{row.get('source_file') or 'FAQ'}*\n\n{(row.get('content') or '')[:3500]}",
+                    f"*{row.get('source_file') or 'FAQ'}*\n\n{row.get('content') or ''}",
                 )
                 return True
         except ValueError:
@@ -1807,7 +1807,7 @@ def _handle_menu_selection(wa_id: str, selected_id: str, selected_title: str) ->
             if row:
                 send_whatsapp_message(
                     wa_id,
-                    f"*{row.get('title')}*\n\n{(row.get('content') or '')[:3500]}",
+                    f"*{row.get('title')}*\n\n{row.get('content') or ''}",
                 )
                 return True
         except ValueError:

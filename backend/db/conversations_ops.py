@@ -226,9 +226,9 @@ def tenant_chat_history(
     *,
     tenant_id: str,
     days: int,
-    search: Optional[str],
-    wa_id: Optional[str],
-    limit: int,
+    search: Optional[str] = None,
+    wa_id: Optional[str] = None,
+    limit: int = 50,
 ) -> dict:
     if use_mongodb():
         from datetime import timedelta

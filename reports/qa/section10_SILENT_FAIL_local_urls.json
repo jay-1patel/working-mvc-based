@@ -1,0 +1,9 @@
+[
+  {
+    "label": "local_path",
+    "input": "/uploaded_files/kb/x.jpg",
+    "public_base": "EMPTY",
+    "output": "/uploaded_files/kb/x.jpg",
+    "ok": true
+  }
+]

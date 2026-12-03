@@ -76,6 +76,11 @@ def _safe_json_loads(value, default=None):
 
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
+try:
+    FAQ_RETRIEVAL_TOP_K = max(1, int(os.getenv("FAQ_RETRIEVAL_TOP_K", "50")))
+except ValueError:
+    logger.warning("INVALID_INTEGER_SETTING | name=FAQ_RETRIEVAL_TOP_K | default=50")
+    FAQ_RETRIEVAL_TOP_K = 50
 
 
 def chunk_text(text: str) -> List[str]:
@@ -117,9 +122,9 @@ def chunk_by_sections(text: str) -> List[str]:
     if not text or not text.strip():
         return []
 
-    header_pattern = re.compile(r"^#{1,3}\s+.+", re.MULTILINE)
+    header_pattern = re.compile(r"^#{1,3}\s+.+$", re.MULTILINE)
     if header_pattern.search(text):
-        sections = header_pattern.split(text)
+        sections = re.split(r"(?m)(?=^#{1,3}\s+.+$)", text)
         sections = [s.strip() for s in sections if s.strip()]
     else:
         sections = re.split(r"\n{2,}", text)
@@ -459,6 +464,10 @@ def generate_missing_embeddings():
 def search_kb_faiss(query: str, limit: int = 5, tenant_id: str = None) -> List[Dict]:
     """Search KB using FAISS vector similarity, scoped strictly to one tenant."""
     global _kb_faiss_index, _kb_faiss_ids, _kb_tenant_indexes
+    requested_limit = limit
+    limit = max(limit, FAQ_RETRIEVAL_TOP_K)
+    if limit != requested_limit:
+        logger.info("KB_RETRIEVAL_K_RAISED | requested=%d | configured=%d", requested_limit, limit)
     tid = _resolve_tenant_id(tenant_id)
     model = get_embedding_model()
     query_emb = model.encode([query], normalize_embeddings=True).astype("float32")
@@ -488,6 +497,11 @@ def search_kb_faiss(query: str, limit: int = 5, tenant_id: str = None) -> List[D
 
     if t_index is not None and t_index.ntotal > 0:
         fetch_k = min(limit, t_index.ntotal)
+        if t_index.ntotal > fetch_k:
+            logger.warning(
+                "KB_TENANT_CANDIDATES_CAPPED | tenant=%s | limit=%d | available=%d | dropped=%d",
+                tid, fetch_k, t_index.ntotal, t_index.ntotal - fetch_k,
+            )
         scores, indices = t_index.search(query_emb, fetch_k)
         results = []
         for score, idx in zip(scores[0], indices[0]):
@@ -505,7 +519,7 @@ def search_kb_faiss(query: str, limit: int = 5, tenant_id: str = None) -> List[D
     if _kb_faiss_index is None or not _kb_faiss_ids:
         return []
 
-    fetch_k = min(limit * 4, _kb_faiss_index.ntotal)
+    fetch_k = _kb_faiss_index.ntotal
     scores, indices = _kb_faiss_index.search(query_emb, fetch_k)
     results = []
     allowed_tids = {str(tid), int(tid) if str(tid).isdigit() else tid}
@@ -532,9 +546,13 @@ def search_kb_faiss(query: str, limit: int = 5, tenant_id: str = None) -> List[D
             "chunk_index": chunk_idx,
             "score": float(score),
         })
-        if len(results) >= limit:
-            break
-    return results
+    results.sort(key=lambda hit: hit["score"], reverse=True)
+    if len(results) > limit:
+        logger.warning(
+            "KB_GLOBAL_CANDIDATES_CAPPED | tenant=%s | limit=%d | available=%d | dropped=%d",
+            tid, limit, len(results), len(results) - limit,
+        )
+    return results[:limit]
 
 
 # ── Product FAISS index ─────────────────────────────────────────────────

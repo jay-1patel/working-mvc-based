@@ -78,10 +78,17 @@ def json_fail(
     api: Optional[str] = None,
     error: Optional[str] = None,
     headers: Optional[Mapping[str, str]] = None,
+    transport_status: Optional[int] = None,
     **extra: Any,
 ) -> JSONResponse:
+    """Build a failure response.
+
+    Default transport status is HTTP 200 (project envelope). Pass
+    ``transport_status`` to emit a real HTTP status (used by unified
+    Super Admin dropdown / page-data routes).
+    """
     return JSONResponse(
-        status_code=200,
+        status_code=int(transport_status) if transport_status is not None else 200,
         content=failure_payload(
             detail,
             code,

@@ -7,6 +7,12 @@ import sys
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+# backend/faq/service.py does `from db.core import ...`, and the db package lives
+# at backend/db — so backend/ itself must be importable too, otherwise the
+# template assertions below silently skip instead of running.
+BACKEND_DIR = os.path.join(BASE_DIR, "backend")
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
 
 import pytest
 from unittest.mock import MagicMock, patch
@@ -154,13 +160,13 @@ def test_llm_prompts_response_completeness():
         pytest.skip(f"faq.service import unavailable (local reranker weights missing): {exc}")
 
     assert "RESPONSE COMPLETENESS" in SYSTEM_PROMPT_TEMPLATE
-    assert "split longer replies" in SYSTEM_PROMPT_TEMPLATE
+    assert "splits longer replies" in SYSTEM_PROMPT_TEMPLATE
     assert "RESPONSE COMPLETENESS" in STRICT_SYSTEM_PROMPT_TEMPLATE
-    assert "split longer replies" in STRICT_SYSTEM_PROMPT_TEMPLATE
+    assert "splits longer replies" in STRICT_SYSTEM_PROMPT_TEMPLATE
 
     brain_prompt = _build_system_prompt()
     assert "RESPONSE COMPLETENESS" in brain_prompt
-    assert "split longer replies" in brain_prompt
+    assert "splits longer replies" in brain_prompt
 
 
 if __name__ == "__main__":

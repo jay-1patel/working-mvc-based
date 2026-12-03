@@ -295,7 +295,7 @@ def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
     parts.append("- Call the appropriate tool, use the results to answer, and include specific product details and prices")
     parts.append("\n## Formatting Rules (strict)")
     parts.append("- Use ONLY WhatsApp formatting: *bold*, _italic_, - bullet points")
-    parts.append("- Response completeness: Keep your response between 100 and 350 words, or more for comprehensive answers. The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.")
+    parts.append("- RESPONSE COMPLETENESS: Keep your response between 100 and 350 words, or more for comprehensive answers. The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.")
     parts.append("- For company policy, terms, warranty, return, refund, shipping, or detailed informational questions: provide comprehensive answers with key points, bullet points, and important details (aim for 4-8 sentences or structured bullet points)")
     parts.append("- For simple product questions or casual conversation: keep responses conversational and helpful (2-4 sentences)")
     parts.append("- Match response length to question complexity - detailed questions deserve detailed answers")

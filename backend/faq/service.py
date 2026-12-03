@@ -87,6 +87,11 @@ _CONTACT_KEYWORDS = (
     "phone", "mobile", "whatsapp", "contact", "email", "call", "fax",
 )
 
+# Characters of retrieved context (tenant profile / FAQ / KB PDF evidence) fed
+# into the answer-synthesis LLM. Raised from 4,000 so the full uploaded-document
+# evidence reaches the model instead of being clipped before generation.
+ANSWER_CONTEXT_CHARS = 8000
+
 _CATALOGUE_HEADING = "CATALOGUE PRODUCT DATA (authoritative — use these prices exactly):"
 
 
@@ -694,7 +699,7 @@ async def _generate_ollama_dynamic_response(
     custom_multilingual = _get_active_multilingual_prompt(
         tenant_name=_brand_context(tenant_id).get("brand_name"),
         query=user_query,
-        context=clean_kb_chunk_noise(context[:4000]) if context else "",
+        context=clean_kb_chunk_noise(context[:ANSWER_CONTEXT_CHARS]) if context else "",
         history=history_str,
     )
     if custom_multilingual:
@@ -703,7 +708,7 @@ async def _generate_ollama_dynamic_response(
         base_instruction = f"""{system_prompt}
 {history_block}
 Context to use for your answer:
-{context[:4000] if context else "No additional context provided."}"""
+{context[:ANSWER_CONTEXT_CHARS] if context else "No additional context provided."}"""
 
     lang_name, lang_instruction = _get_language_instruction(user_query)
 
@@ -721,8 +726,9 @@ CRITICAL: You must respond ONLY in valid JSON format using this exact schema:
 
 Rules for answer:
 - {lang_instruction}
-- Keep the "answer" field concise (maximum 120 words / 1,500 characters) formatted cleanly for WhatsApp with *bold* and bullet points.
-- Never invent dates or facts; use only the provided context.
+- Keep the "answer" field complete and comprehensive for WhatsApp with *bold* and bullet points.
+- The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.
+- Never invent dates or facts; use only the provided context; if the context lacks the fact, say you do not have enough information.
 
 Rules for next_actions:
 - You MUST choose ids ONLY from this approved registry (id -> button title):
@@ -855,7 +861,7 @@ async def _generate_direct_llm_answer(
     custom_multilingual = _get_active_multilingual_prompt(
         tenant_name=None,
         query=user_query,
-        context=clean_kb_chunk_noise(context[:4000]) if context else "",
+        context=clean_kb_chunk_noise(context[:ANSWER_CONTEXT_CHARS]) if context else "",
         history=history_str,
     )
     lang_name, lang_instruction = _get_language_instruction(user_query)
@@ -867,10 +873,10 @@ async def _generate_direct_llm_answer(
 {lang_instruction}
 
 Context to use for your answer:
-{context[:4000] if context else "No additional context provided."}
+{context[:ANSWER_CONTEXT_CHARS] if context else "No additional context provided."}
 
 Please answer the user's question directly, clearly, helpfully, and comprehensively using bullet points in {lang_name}.
-MANDATORY LENGTH: Keep the entire response between 100 and 350 words (maximum 2,500 characters) so that the entire response fits cleanly inside a single WhatsApp message bubble."""
+The WhatsApp delivery layer splits longer replies into multiple messages, so keep the answer complete and do not self-truncate."""
 
     providers = _get_ordered_providers()
     for name, url, model, api_key, api_type in providers:
@@ -905,7 +911,7 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
                 "think": False,
                 "options": {
                     "num_ctx": 4096,
-                    "num_predict": 250,
+                    "num_predict": int(os.getenv("OLLAMA_NUM_PREDICT", "1024")),
                     "temperature": 0.2,
                     "top_p": 0.9,
                     "repeat_penalty": 1.15,
@@ -1038,7 +1044,7 @@ def _validate_faq_dynamic_result(parsed: dict, user_query: str = "", tenant_id: 
         except Exception as exc:
             logger.debug(f"get_contextual_buttons failed: {exc}")
 
-    return {"answer": answer[:10000], "next_actions": validated[:3]}
+    return {"answer": answer, "next_actions": validated[:3]}
 
 
 def _fallback_dynamic_buttons(raw_text: str, user_query: str, source_file: str = "", tenant_id: str | None = None) -> dict:
@@ -1053,7 +1059,7 @@ def _fallback_dynamic_buttons(raw_text: str, user_query: str, source_file: str =
         logger.warning(f"Contextual button suggestion failed: {exc}")
         next_actions = []
 
-    return {"answer": raw_text[:4000], "next_actions": next_actions[:3]}
+    return {"answer": raw_text, "next_actions": next_actions[:3]}
 
 
 def _build_interactive(next_actions: list[dict]) -> dict | None:
@@ -1349,10 +1355,10 @@ DESTINATION & PACKAGE ISOLATION (MANDATORY):
   • If the context does not specify a package detail, state that the information is not available in the provided data; do not infer hotel assignments or package terms.
   • Never quote prices, inclusions, or hotel names from another city or tour.
 
-🚨 MANDATORY LENGTH LIMIT:
-- Keep your entire response between 100 and 350 words (maximum 2,500 characters).
-- Never exceed 2,500 characters so that your response always fits completely inside a single WhatsApp message bubble without being cut off.
-- Be complete, concise, and focused on what the customer asked.
+🚨 RESPONSE COMPLETENESS (MANDATORY):
+- Keep your entire response between 100 and 350 words, or more for comprehensive policy, product, or troubleshooting answers.
+- The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.
+- Be complete and focused on what the customer asked.
 
 
 RESPONSE STRUCTURE (WhatsApp/Dunzo style: warm, helpful, simple):
@@ -1407,8 +1413,10 @@ DESTINATION & PACKAGE ISOLATION (MANDATORY):
   • If the context does not specify a package detail, state that the information is not available in the provided data; do not infer hotel assignments or package terms.
   • Never quote prices, inclusions, or hotel names from another city or tour.
 
-🚨 MANDATORY LENGTH LIMIT:
-- Keep your entire response between 100 and 350 words (maximum 2,500 characters) so that the entire response fits in one complete WhatsApp message without being cut off.
+🚨 RESPONSE COMPLETENESS:
+- Keep your entire response between 100 and 350 words, or more for comprehensive policy, product, or troubleshooting answers.
+- The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.
+- Be complete and focused on what the customer asked.
 
 RESPONSE STRUCTURE:
 • [Direct answer based on the available context + emoji]
@@ -1921,6 +1929,18 @@ async def handle_faq_query(payload: dict) -> dict:
     if catalogue_block:
         context += f"\n\n{_CATALOGUE_HEADING}\n{catalogue_block}"
         logger.info("CATALOGUE_GROUNDING | tenant=%s | products=%d", tenant_id, catalogue_block.count("\n") + 1)
+
+    # Contact / helpline / phone questions are answered deterministically
+    # from the tenant's FAQ evidence (uploaded PDFs) — never via free-form LLM
+    # generation — so phone numbers can only ever come from the stored data and
+    # can never be invented or borrowed from another place's details.
+    if _is_contact_query(message):
+        contact_answer = _deterministic_contact_answer(search_query or message, tenant_id)
+        if contact_answer:
+            return {"answer": _append_signature(contact_answer, tenant_id)}
+        # No on-place contact evidence in the tenant data — refuse safely
+        # instead of letting the model invent phone numbers.
+        return _unknown_result(tenant_id)
 
     # ── Pick system prompt by best accepted FAQ relevance ──
     brand = _brand_context(tenant_id)
@@ -2658,8 +2678,9 @@ async def synthesize_intent_answer(
         )
         if contact_answer:
             return await _finish(contact_answer)
-        # No on-place contact evidence — fall through to grounded synthesis
-        # instead of returning UNKNOWN with the wrong mela's numbers.
+        # No on-place contact evidence — never let the LLM invent phone
+        # numbers; use the safe refusal instead of free-form generation.
+        return await _finish(UNKNOWN_ANSWER)
     # Placeholder "Ask your question…" stubs must not count as grounded evidence.
     profile_for_retrieval = "" if is_stub else raw_content
     if jy_kb_boost:
@@ -2779,5 +2800,24 @@ async def synthesize_intent_answer(
                     return await _finish(fallback)
             return await _finish(UNKNOWN_ANSWER)
         return await _finish(_format_answer_lines(answer.strip()))
+
+    # LLM produced no usable answer — deliver the sourced context content
+    # (tenant profile / FAQ / KB document) instead of dead-ending with a
+    # refusal, so facts that exist in the uploaded PDF still reach the customer.
+    if combined_context and combined_context.strip():
+        ctx_chunks = [
+            c.strip()
+            for c in combined_context.split("\n\n---\n\n")
+            if c.strip() and not c.startswith("CATALOGUE PRODUCT DATA")
+        ]
+        if ctx_chunks:
+            fallback_answer = clean_kb_chunk_noise(ctx_chunks[0])
+            if fallback_answer and fallback_answer.strip():
+                logger.info(
+                    "GROUNDED_CONTEXT_FALLBACK | intent=%s | chars=%d | query=%r",
+                    intent_name, len(fallback_answer), user_query,
+                )
+                return await _finish(fallback_answer)
+
     return await _finish(UNKNOWN_ANSWER)
 

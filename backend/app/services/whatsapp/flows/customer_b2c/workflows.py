@@ -51,13 +51,6 @@ QUESTION_WORDS = (
 )
 
 
-def _truncate_for_whatsapp(text: str, max_len: int = MAX_WHATSAPP_TEXT_LENGTH) -> str:
-    """Truncate text to WhatsApp's maximum message length."""
-    if not text:
-        return text
-    return text[:max_len] + ("..." if len(text) > max_len else "")
-
-
 def _validate_input_length(text: str, field_name: str = "input") -> tuple[bool, str]:
     """Validate input length and return (is_valid, error_message)."""
     if not text or len(text.strip()) == 0:
@@ -730,7 +723,7 @@ async def handle_b2c_message(
                 text += f" per {info['unit']}"
             if info.get("ingredients"):
                 text += f"\nIngredients: {info['ingredients']}"
-            await send_text_message(wa_id, _truncate_for_whatsapp(text))
+            await send_text_message(wa_id, text)
         else:
             await send_text_message(wa_id, "Sorry, I couldn't find nutrition info for that product.")
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
@@ -747,7 +740,7 @@ async def handle_b2c_message(
         if recipes:
             text = "\n".join(f"- {r['title']} ({', '.join(r['ingredients'])})" for r in recipes)
             full_text = f"Here are some recipe ideas:\n{text}"
-            await send_text_message(wa_id, _truncate_for_whatsapp(full_text))
+            await send_text_message(wa_id, full_text)
         else:
             await send_text_message(wa_id, "I couldn't find recipes for that. Try another ingredient!")
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
@@ -779,7 +772,7 @@ async def handle_b2c_message(
     # ── Shipping help ─────────────────────────────────────────────────────────
     if state == cfg.B2C_AWAITING_SHIPPING_QUERY:
         answer = await _kb_answer(wa_id, "What is your shipping policy?", tenant_id)
-        await send_text_message(wa_id, _truncate_for_whatsapp(answer))
+        await send_text_message(wa_id, answer)
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
 
     # ── Unknown / stale state: fall back to RAG ───────────────────────────────
@@ -847,12 +840,12 @@ async def _handle_main_selection(
 
     if sel in ("health benefits", "b2c_health_benefits", "health"):
         answer = await _kb_answer(wa_id, "What are the health benefits of your products?", tenant_id)
-        await send_text_message(wa_id, _truncate_for_whatsapp(answer))
+        await send_text_message(wa_id, answer)
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
 
     if sel in ("product usage", "b2c_product_usage", "usage"):
         answer = await _kb_answer(wa_id, "How should I use your products? What is the recommended usage and best way to consume them?", tenant_id)
-        await send_text_message(wa_id, _truncate_for_whatsapp(answer))
+        await send_text_message(wa_id, answer)
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
 
     # My Order: Track / Complaint
@@ -871,22 +864,22 @@ async def _handle_main_selection(
     if sel in ("shipping", "b2c_shipping", "shipping & returns", "return & refund policy",
                "return policy", "returns", "menu_return_policy"):
         answer = await _kb_answer(wa_id, "What is your shipping policy, return policy, and refund policy?", tenant_id)
-        await send_text_message(wa_id, _truncate_for_whatsapp(answer))
+        await send_text_message(wa_id, answer)
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
 
     if sel in ("company policies", "menu_about"):
         answer = await _kb_answer(wa_id, "Tell me about your company and company policies.", tenant_id)
-        await send_text_message(wa_id, _truncate_for_whatsapp(answer))
+        await send_text_message(wa_id, answer)
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
 
     if sel in ("discounts & offers", "menu_discounts", "offers", "discounts"):
         answer = await _kb_answer(wa_id, "What discounts and offers do you currently have?", tenant_id)
-        await send_text_message(wa_id, _truncate_for_whatsapp(answer))
+        await send_text_message(wa_id, answer)
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
 
     if sel in ("gst info", "menu_gst", "gst"):
         answer = await _kb_answer(wa_id, "What is your GST number and tax/invoice details?", tenant_id)
-        await send_text_message(wa_id, _truncate_for_whatsapp(answer))
+        await send_text_message(wa_id, answer)
         return {"status": "answered", "new_state": cfg.B2C_MAIN_MENU_STATE, "context": {}}
 
     if sel in ("recipes", "b2c_recipes"):

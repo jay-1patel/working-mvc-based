@@ -24,6 +24,10 @@ from routing.config import DB_PATH, OLLAMA_API_URL, OLLAMA_MODEL
 
 logger = logging.getLogger("unified_bot")
 
+# Context window (chars) fed to the answer-synthesis LLM (mirrors
+# backend.faq.service.ANSWER_CONTEXT_CHARS — full PDF/KB evidence, no clipping).
+ANSWER_CONTEXT_CHARS = 8000
+
 # Bot type definitions
 BotType = Literal['faq', 'kb', 'customer_support', 'sales', 'general_llm']
 BotStatus = Literal['active', 'learning', 'maintenance', 'disabled']
@@ -394,7 +398,7 @@ class UnifiedBotService:
                         prompt = (
                             f"You are a helpful assistant for {BRAND_NAME}. "
                             f"Answer the user's question clearly, warmly, and concisely using ONLY the context below. "
-                            f"Use bullet points if listing multiple items. Keep your reply between 100 and 350 words (maximum 2,500 characters) so it fits in a single WhatsApp message.\n\nContext:\n{context[:3000]}"
+                            f"Use bullet points if listing multiple items. Keep your reply between 100 and 350 words, or more for comprehensive answers; WhatsApp delivery splits longer replies automatically.\n\nContext:\n{context[:ANSWER_CONTEXT_CHARS] if context else ''}"
                         )
                         payload = {
                             "model": OLLAMA_MODEL,

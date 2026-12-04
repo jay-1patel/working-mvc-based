@@ -175,6 +175,38 @@ def _find_button(
     return _match_button_by_title(_iter_all_buttons(profile), title)
 
 
+# Post-answer follow-up chip: "Back to Menu" re-opens the last submenu.
+_BACK_MENU_TITLES = frozenset({"menu_back", "back to menu"})
+
+
+def _is_back_to_menu_tap(pressed_id: str, message: str) -> bool:
+    """True for the ``menu_back`` follow-up button (any language title)."""
+    if str(pressed_id or "").strip().lower() == "menu_back":
+        return True
+    title = _clean_title(message)
+    if not title:
+        return False
+    if title in _BACK_MENU_TITLES:
+        return True
+    try:
+        try:
+            from services.conversation_language import (
+                SUPPORTED_LANGS,
+                localized_menu_title,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                SUPPORTED_LANGS,
+                localized_menu_title,
+            )
+        for code in SUPPORTED_LANGS:
+            if title == _clean_title(localized_menu_title("menu_back", code, "")):
+                return True
+    except Exception:
+        logger.debug("back-to-menu title alias lookup failed", exc_info=True)
+    return False
+
+
 def resolve_button_id(
     tenant_id: str | None,
     message: str = "",
@@ -294,6 +326,86 @@ async def _deliver_submenu(
     return any_sent
 
 
+async def _deliver_home_menu(
+    wa_id: str,
+    profile,
+    tenant_id: str | None,
+) -> Optional[dict[str, Any]]:
+    """Send the flat home menu (used by "Back to Menu" with no history)."""
+    menu = getattr(profile, "menu", None)
+    rows_src = [
+        b for b in (getattr(menu, "buttons", None) or [])
+        if getattr(b, "enabled", True)
+    ]
+    list_rows: list[dict] = []
+    for b in rows_src:
+        bid = str(getattr(b, "id", "") or "")
+        title = str(getattr(b, "title", "") or "")[:24]
+        if not bid or not title:
+            continue
+        row: dict[str, str] = {"id": bid, "title": title}
+        desc = str(getattr(b, "description", "") or "").replace("\u00b7", "-")[:72]
+        if desc:
+            row["description"] = desc
+        list_rows.append(row)
+    if not list_rows:
+        return None
+
+    header = "Menu"
+    body = str(getattr(menu, "body", "") or "Choose an option:")
+    try:
+        try:
+            from services.conversation_language import (
+                apply_localized_titles,
+                get_preferred_lang,
+                localized_menu_title,
+                ui,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                apply_localized_titles,
+                get_preferred_lang,
+                localized_menu_title,
+                ui,
+            )
+        preferred = get_preferred_lang(
+            wa_id, tenant_id or getattr(profile, "tenant_id", None),
+        )
+        if preferred:
+            header = localized_menu_title("main_menu", preferred, header)[:60]
+            body = ui("choose_option", preferred)
+            list_rows = apply_localized_titles(list_rows, preferred)
+    except Exception:
+        logger.debug("home menu localize failed", exc_info=True)
+
+    try:
+        try:
+            from services import whatsapp_sender as sender
+        except ImportError:
+            from backend.services import whatsapp_sender as sender
+        sent = await _deliver_submenu(
+            wa_id,
+            header=header,
+            body=body,
+            section_title="Options",
+            list_rows=list_rows,
+            tenant_id=tenant_id or getattr(profile, "tenant_id", None),
+            sender=sender,
+        )
+    except Exception:
+        logger.exception("home menu send failed | wa=%s", wa_id)
+        return None
+    if not sent:
+        logger.error("home menu deliver failed | wa=%s", wa_id)
+        return None
+    return {
+        "handled": True,
+        "action": "menu",
+        "submenu_id": "home",
+        "trigger": "menu_back",
+    }
+
+
 async def handle_submenu_action(
     wa_id: str,
     message: str = "",
@@ -305,6 +417,23 @@ async def handle_submenu_action(
     profile = _profile(tenant_id, wa_id)
     if profile is None:
         return None
+
+    # "Back to Menu" follow-up chip: re-open the last submenu the user was
+    # browsing (a temple's Darshan / Arti / Accommodation list, a mela's
+    # topics, …). With no browsing history it falls back to the home menu.
+    if _is_back_to_menu_tap(pressed_id, message):
+        active = get_active_submenu(
+            wa_id, tenant_id or getattr(profile, "tenant_id", None),
+        )
+        if active:
+            logger.info(
+                "BACK_TO_MENU | wa=%s | reopening submenu=%s", wa_id, active,
+            )
+            pressed_id = active
+            message = active
+        else:
+            return await _deliver_home_menu(wa_id, profile, tenant_id)
+
     prefer = get_active_submenu(wa_id, tenant_id or getattr(profile, "tenant_id", None))
     submenu_id = resolve_submenu_id(
         profile,

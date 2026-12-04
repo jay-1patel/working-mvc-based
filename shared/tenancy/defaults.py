@@ -1504,10 +1504,10 @@ def _extra_mela_intents() -> List[Dict[str, Any]]:
 
 # Char Dham — four abodes → per-temple topic menus (answers from FAQ/KB).
 _CHAR_DHAM_TEMPLES: List[tuple] = [
-    ("badrinath", "Badrinath", "Badrinath Temple · Uttarakhand"),
-    ("dwarkadhish", "Dwarkadhish", "Jagat Mandir · Dwarka, Gujarat"),
-    ("jagannath_puri", "Jagannath Puri", "Jagannath Temple, Puri"),
-    ("rameswaram", "Rameswaram", "Ramanathaswamy Temple, Rameswaram"),
+    ("gangotri", "Gangotri Temple", "Gangotri Temple · Uttarakhand"),
+    ("yamunotri", "Yamunotri Temple", "Yamunotri Temple · Uttarakhand"),
+    ("kedarnath", "Kedarnath Temple", "Kedarnath Temple · Uttarakhand"),
+    ("badrinath", "Badrinath Temple", "Badrinath Temple · Uttarakhand"),
 ]
 
 # Sapta Puri — seven holy cities → per-city topic menus (answers from FAQ/KB).
@@ -1528,7 +1528,7 @@ def _char_dham_submenus() -> Dict[str, List[Dict[str, Any]]]:
     out: Dict[str, List[Dict[str, Any]]] = {}
     for i, (slug, title, desc) in enumerate(_CHAR_DHAM_TEMPLES):
         menu_id = f"menu_cd_{slug}"
-        place = f"{title} Temple"
+        place = title  # titles already carry the "Temple" suffix
         rows.append({
             "id": menu_id,
             "title": title[:24],
@@ -1573,7 +1573,7 @@ def _char_dham_intents() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slug, title, _desc in _CHAR_DHAM_TEMPLES:
         out.extend(_spiritual_topic_intents(
-            f"cd_{slug}", f"{title} Temple", labels=_PILGRIMAGE_TOPIC_LABELS,
+            f"cd_{slug}", title, labels=_PILGRIMAGE_TOPIC_LABELS,
         ))
     return out
 
@@ -1583,6 +1583,64 @@ def _sapta_puri_intents() -> List[Dict[str, Any]]:
     for slug, title, _desc in _SAPTA_PURI_CITIES:
         out.extend(_spiritual_topic_intents(
             f"sp_{slug}", title, labels=_PILGRIMAGE_TOPIC_LABELS,
+        ))
+    return out
+
+
+# Additional default yatras under Melas → Yatras (besides Jagannath Rath).
+# Same leaf-topic pattern as Rath Yatra: guide / darshan / arti / stay /
+# travel / calendar / emergency — no Holy Bathing.
+_EXTRA_YATRAS: List[tuple] = [
+    # Row titles stay <= 20 chars (apply_localized_titles truncates to 20).
+    ("kailash_yatra", "Kailash Mansarovar", "Kailash Mansarovar Yatra · Lake Mansarovar"),
+    ("kanwar_yatra", "Kanwar Yatra", "Kanwar Yatra · sacred water offering"),
+    ("amarnath_yatra", "Amarnath Yatra", "Amarnath Cave Yatra · Pahalgam"),
+    ("shirdi_yatra", "Shirdi Sai Yatra", "Shirdi Sai Baba · darshan & stay"),
+]
+
+
+def _extra_yatra_rows() -> List[Dict[str, Any]]:
+    """Chooser rows under ``menu_yatras`` (default yatras, incl. Rath Yatra)."""
+    rows: List[Dict[str, Any]] = [
+        {
+            "id": "menu_rath_yatra",
+            "title": "Jagannath Rath",
+            "description": "Puri Rath Yatra",
+            "section": "Yatras",
+            "sort_order": 0,
+            "enabled": True,
+            "opens_submenu": "menu_rath_yatra",
+        },
+    ]
+    for i, (slug, title, desc) in enumerate(_EXTRA_YATRAS, start=1):
+        menu_id = f"menu_{slug}"
+        rows.append({
+            "id": menu_id,
+            "title": title[:24],
+            "description": desc[:72],
+            "section": "Yatras",
+            "sort_order": i,
+            "enabled": True,
+            "opens_submenu": menu_id,
+        })
+    return rows
+
+
+def _extra_yatra_submenus() -> Dict[str, List[Dict[str, Any]]]:
+    """Per-yatra topic leaves (FAQ/KB + LLM synthesis, not hardcoded)."""
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for slug, title, _desc in _EXTRA_YATRAS:
+        out[f"menu_{slug}"] = _spiritual_topic_rows(
+            slug, title, exclude=frozenset({"bathing"}),
+        )
+    return out
+
+
+def _extra_yatra_intents() -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for slug, title, _desc in _EXTRA_YATRAS:
+        out.extend(_spiritual_topic_intents(
+            slug, title, exclude=frozenset({"bathing"}),
         ))
     return out
 
@@ -1957,17 +2015,9 @@ _SPIRITUAL = {
                 },
                 *_extra_mela_chooser_rows(),
             ],
-            "menu_yatras": [
-                {
-                    "id": "menu_rath_yatra",
-                    "title": "Jagannath Rath",
-                    "description": "Puri Rath Yatra",
-                    "section": "Yatras",
-                    "sort_order": 0,
-                    "enabled": True,
-                    "opens_submenu": "menu_rath_yatra",
-                },
-            ],
+            # Default yatras: Jagannath Rath + Kailash Mansarovar / Kanwar /
+            # Amarnath / Shirdi Sai (each opens its own topic submenu).
+            "menu_yatras": _extra_yatra_rows(),
             "menu_pilgrimages": [
                 {
                     "id": "menu_char_dham",
@@ -2027,6 +2077,8 @@ _SPIRITUAL = {
                 "Jagannath Rath Yatra",
                 exclude=frozenset({"bathing"}),
             ),
+            # Kailash Mansarovar / Kanwar / Amarnath / Shirdi Sai yatras.
+            **_extra_yatra_submenus(),
             # Char Dham / Sapta Puri / North / South → places → topic leaves (FAQ/KB + LLM).
             **_char_dham_submenus(),
             **_sapta_puri_submenus(),
@@ -2046,6 +2098,7 @@ _SPIRITUAL = {
             "Jagannath Rath Yatra",
             exclude=frozenset({"bathing"}),
         ),
+        *_extra_yatra_intents(),
         *_char_dham_intents(),
         *_sapta_puri_intents(),
         *_north_temple_intents(),

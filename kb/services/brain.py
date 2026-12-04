@@ -295,7 +295,7 @@ def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
     parts.append("- Call the appropriate tool, use the results to answer, and include specific product details and prices")
     parts.append("\n## Formatting Rules (strict)")
     parts.append("- Use ONLY WhatsApp formatting: *bold*, _italic_, - bullet points")
-    parts.append("- RESPONSE COMPLETENESS: Keep your response between 100 and 350 words, or more for comprehensive answers. The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.")
+    parts.append("- MANDATORY LENGTH LIMIT: Keep your response between 100 and 350 words (maximum 2,500 characters). Ensure your answer is complete and fits cleanly in a single WhatsApp chat bubble without overflowing.")
     parts.append("- For company policy, terms, warranty, return, refund, shipping, or detailed informational questions: provide comprehensive answers with key points, bullet points, and important details (aim for 4-8 sentences or structured bullet points)")
     parts.append("- For simple product questions or casual conversation: keep responses conversational and helpful (2-4 sentences)")
     parts.append("- Match response length to question complexity - detailed questions deserve detailed answers")
@@ -1191,7 +1191,7 @@ Rules for next_actions:
 - Maximum 3 next_actions allowed.
 
 Context to use for your answer:
-{context[:8000] if context else "No additional context provided."}
+{context[:2000] if context else "No additional context provided."}
 
 Remember: You must output ONLY valid JSON. No markdown, no code blocks, no explanations outside the JSON structure."""
 
@@ -1359,7 +1359,7 @@ def _validate_dynamic_result(parsed: dict, user_query: str) -> Dict:
             if aid and title:
                 validated.append({"id": aid[:50], "title": title[:20]})
 
-    return {"answer": answer, "next_actions": validated[:3]}
+    return {"answer": answer[:4000], "next_actions": validated[:3]}
 
 
 def _extract_json_with_regex(raw_response: str, user_query: str) -> Dict:
@@ -1407,7 +1407,7 @@ def _extract_json_with_regex(raw_response: str, user_query: str) -> Dict:
 
             logger.info(f"OLLAMA_REGEX_SUCCESS | extracted from response with {len(validated_actions)} actions")
             return {
-                "answer": answer or raw_response,
+                "answer": answer[:4000] if answer else raw_response[:4000],
                 "next_actions": validated_actions[:3]
             }
         except (json.JSONDecodeError, KeyError, TypeError) as e:
@@ -1439,7 +1439,7 @@ def _fallback_ollama_response(raw_text: str, user_query: str) -> Dict:
     logger.info(f"OLLAMA_FALLBACK | actions_generated={len(next_actions)}")
 
     return {
-        "answer": raw_text,
+        "answer": raw_text[:4000],
         "next_actions": next_actions[:3]  # Max 3 actions
     }
 

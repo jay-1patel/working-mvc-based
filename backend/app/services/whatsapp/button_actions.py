@@ -120,6 +120,7 @@ BUTTONS: dict[str, str] = {
     "lang_hi": "Hindi",
     "lang_bn": "Bengali",
     "menu_change_language": "Change Language",
+    "menu_back": "Back to Menu",
     "menu_melas": "Melas",
     "menu_yatras": "Yatras",
     "menu_pilgrimages": "Pilgrimages",
@@ -127,6 +128,10 @@ BUTTONS: dict[str, str] = {
     "menu_gangasagar": "Gangasagar Mela",
     "menu_kumbh": "Kumbh Mela",
     "menu_rath_yatra": "Jagannath Rath",
+    "menu_kailash_yatra": "Kailash Mansarovar",
+    "menu_kanwar_yatra": "Kanwar Yatra",
+    "menu_amarnath_yatra": "Amarnath Yatra",
+    "menu_shirdi_yatra": "Shirdi Sai Yatra",
     "menu_char_dham": "Char Dham",
     "menu_sapta_puri": "Sapta Puri",
     "menu_spiritual_guide": "Spiritual Guide",
@@ -706,26 +711,15 @@ def get_contextual_buttons(
 
     picked_ids: list[str] = []
 
-    # 0. Spiritual / pilgrimage — follow-ups from published profile menu
+    # 0. Spiritual / pilgrimage — post-answer follow-ups: "Back to Menu" (re-open
+    #    the last submenu the user was browsing) + Change Language. Generic topic
+    #    jumps (Melas / Yatras / ...) were pushed after every answer.
+    spiritual_followups = False
     if _is_spiritual_tenant(profile, tid):
+        spiritual_followups = True
         # Avoid matching the substring "language" inside menu_change_language —
         # that used to re-attach Change Language after a failed language tap.
-        if q in ("lang_en", "lang_hi", "lang_bn", "change language", "menu_change_language") or (
-            "change language" in q
-        ):
-            picked_ids = ["menu_melas", "menu_yatras", "menu_change_language"]
-        elif any(k in q for k in ("mela", "kumbh", "gangasagar", "menu_melas")):
-            picked_ids = ["menu_yatras", "menu_temples", "menu_change_language"]
-        elif any(k in q for k in ("yatra", "rath", "jagannath", "menu_yatras")):
-            picked_ids = ["menu_melas", "menu_pilgrimages", "menu_change_language"]
-        elif any(k in q for k in ("pilgrim", "char dham", "sapta", "menu_pilgrimages")):
-            picked_ids = ["menu_temples", "menu_yatras", "menu_change_language"]
-        elif any(k in q for k in (
-            "temple", "darshan", "arti", "jyotirling", "gujarat", "menu_temples",
-        )):
-            picked_ids = ["menu_melas", "menu_pilgrimages", "menu_change_language"]
-        else:
-            picked_ids = ["menu_melas", "menu_yatras", "menu_change_language"]
+        picked_ids = ["menu_back", "menu_change_language"]
 
     # 1. Healthcare Vertical
     elif vertical == "healthcare":
@@ -964,7 +958,8 @@ def get_contextual_buttons(
         if profile and req_feat and not profile.features.is_on(req_feat):
             continue
         # Honor the tenant's actual menu: tombstoned/disabled rows stay hidden.
-        if tenant_registry is not None and bid not in tenant_registry and bid != "main_menu":
+        # `menu_back` is a navigation pseudo-button (not a tenant row) — always allowed.
+        if tenant_registry is not None and bid not in tenant_registry and bid not in ("main_menu", "menu_back"):
             continue
         seen.add(bid)
         title = BUTTONS.get(bid) or bid
@@ -976,8 +971,9 @@ def get_contextual_buttons(
         if len(result) >= limit:
             break
 
-    # If still fewer than limit, ensure main_menu is present
-    if not any(b["id"] == "main_menu" for b in result) and len(result) < limit:
+    # If still fewer than limit, ensure main_menu is present (skipped for the
+    # spiritual back-to-menu follow-ups, which are intentionally Back + Change).
+    if not spiritual_followups and not any(b["id"] == "main_menu" for b in result) and len(result) < limit:
         mm_title = BUTTONS["main_menu"][:20]
         if localize_title and preferred:
             mm_title = str(localize_title("main_menu", preferred, mm_title))[:20]

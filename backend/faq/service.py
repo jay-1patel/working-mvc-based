@@ -293,6 +293,70 @@ def _is_contact_query(message: str) -> bool:
     return any(kw in m for kw in _CONTACT_KEYWORDS)
 
 
+# Topics whose reply must NOT volunteer any contact number / phone / helpline /
+# email / address — only the stay or travel options themselves. (WhatsApp users
+# tapping "Accommodation" or "How to Reach" want the options, not a phone list.)
+_CONTACT_SUPPRESS_TOPICS = (
+    # accommodation / stay
+    "stay", "accommodat", "lodging", "hotel", "tent", "dharamshala",
+    "dharamsala", "guest house", "guesthouse",
+    # travel assist / transport
+    "travel", "transport", "how to reach", "ferry", "bus", "train", "cab",
+    "taxi", "transfer",
+)
+
+
+def _suppress_contact_details(query: str, intent_name: str = "") -> bool:
+    """True for stay / travel-assist topics where the reply must not include
+    contact details. Explicit contact questions and emergencies still show them.
+    """
+    if _is_contact_query(query) or "emergency" in str(intent_name or "").lower():
+        return False
+    hay = f"{intent_name or ''} {query or ''}".lower().replace("_", " ")
+    return any(kw in hay for kw in _CONTACT_SUPPRESS_TOPICS)
+
+
+def _detected_topic(intent_name: str, user_query: str = "") -> str:
+    """Best-effort topic key (stay / travel / reach / darshan / ...) for a tap.
+
+    Falls back to substring matching on the intent id + message so a
+    ``menu_nt_vaishno_devi_stay`` tap resolves to ``stay``.
+    """
+    key = str(intent_name or "").strip().lower()
+    if key.startswith("menu_"):
+        key = key[5:]
+    hay = f"{key} {str(user_query or '').lower()}"
+    for topic in _SPIRITUAL_TOPIC_QUERY:
+        if topic in hay:
+            return topic
+    return ""
+
+
+def _topic_focus_instruction(intent_name: str, user_query: str = "") -> str:
+    """Keep the reply on the topic that was actually asked about.
+
+    Stops an "Accommodation" tap from being answered with "how to reach" /
+    transport content (and vice-versa) when both sit in the retrieved context.
+    """
+    topic = _detected_topic(intent_name, user_query)
+    if topic == "stay":
+        return (
+            " Answer ONLY about accommodation / where to stay (options, types, "
+            "facilities, how to book). Do NOT describe travel, transport, or how to reach."
+        )
+    if topic in ("travel", "reach"):
+        return (
+            " Answer ONLY about travel / how to reach (transport options, routes, "
+            "nearest airport / railway / road). Do NOT describe accommodation or where to stay."
+        )
+    if topic:
+        return (
+            f" Answer only about the '{topic}' detail the user asked about; "
+            "do not switch to a different topic."
+        )
+    return " Answer only what the user asked about; do not switch to a different topic."
+
+
 def _deterministic_contact_answer(message: str, tenant_id) -> str:
     """Grounded contact-details reply built from stored tenant FAQ evidence.
 
@@ -393,20 +457,24 @@ def _fit_listing_context(content: str, query: str) -> str:
     return "\n".join(selected)
 
 
-FAQ_RETRIEVAL_TOP_K = _positive_int_setting("FAQ_RETRIEVAL_TOP_K", 50)
-FAQ_CONTEXT_K = _positive_int_setting("FAQ_CONTEXT_K", 50)
+# Retrieval speed knobs — keep these SMALL. The cross-encoder reranker runs
+# once per candidate in RERANK_CANDIDATE_K, and on CPU each batch of ~30 pairs
+# costs ~14s. Pre-merge values (restored): pools of 10, rerank top 8, k=5.
+# Raising these made every submenu tap take ~2m44s (2m06s rerank + 37s LLM).
+FAQ_RETRIEVAL_TOP_K = _positive_int_setting("FAQ_RETRIEVAL_TOP_K", 5)
+FAQ_CONTEXT_K = _positive_int_setting("FAQ_CONTEXT_K", 5)
 SEMANTIC_CANDIDATE_K = _positive_int_setting(
-    "FAQ_SEMANTIC_CANDIDATE_K", max(50, FAQ_RETRIEVAL_TOP_K)
+    "FAQ_SEMANTIC_CANDIDATE_K", max(10, FAQ_RETRIEVAL_TOP_K)
 )
 BM25_CANDIDATE_K = _positive_int_setting(
-    "FAQ_BM25_CANDIDATE_K", max(50, FAQ_RETRIEVAL_TOP_K)
+    "FAQ_BM25_CANDIDATE_K", max(10, FAQ_RETRIEVAL_TOP_K)
 )
 RERANK_CANDIDATE_K = _positive_int_setting(
-    "FAQ_RERANK_CANDIDATE_K", max(400, FAQ_RETRIEVAL_TOP_K)
+    "FAQ_RERANK_CANDIDATE_K", max(8, FAQ_RETRIEVAL_TOP_K)
 )
 RERANK_TOP_K = FAQ_RETRIEVAL_TOP_K
 OLLAMA_NUM_CTX = _positive_int_setting("OLLAMA_NUM_CTX", 8192)
-OLLAMA_NUM_PREDICT = _positive_int_setting("OLLAMA_NUM_PREDICT", 1500)
+OLLAMA_NUM_PREDICT = _positive_int_setting("OLLAMA_NUM_PREDICT", 1024)
 FAQ_PROMPT_TOKEN_RESERVE = _positive_int_setting("FAQ_PROMPT_TOKEN_RESERVE", 3000)
 RRF_K                = 60
 RRF_WEIGHTS          = {"dense": 0.6, "sparse": 0.4}
@@ -737,10 +805,9 @@ Rules for next_actions:
 - Maximum 3 next_actions allowed. NEVER invent new ids or titles outside the registry.
 
 Rules for answer:
-- Answer every part of the user's question and include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details.
-- Do not summarize away relevant facts. Preserve requested numbers, phone numbers, timings, prices, addresses, conditions, list items, and table rows exactly as supplied.
-- Be concise when possible, but do not omit a requested detail.
-- The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.
+- Answer completely but concisely: cover all the important details in clear bullet points, omitting filler and repetition (exception: policy / GST / listing questions may list every required condition).
+- Keep any number, price, date, or time you state exact.
+- Don't mention contact numbers/helpline numbers unless asked.
 
 Context to use for your answer:
 {context if context else "No additional context provided."}
@@ -861,7 +928,7 @@ async def _generate_direct_llm_answer(
 Context to use for your answer:
 {context if context else "No additional context provided."}
 
-Please answer every part of the user's question directly, clearly, and comprehensively using bullet points. Include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details. Do not summarize away relevant facts, list items, or table rows. Be concise when possible, but do not omit a requested detail. The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer."""
+Please answer the user's question directly and completely but concisely — cover all the important details in clear bullet points, omitting filler and repetition (exception: policy / GST / terms / listing questions may list every required condition). Keep any number, date, or time you state exact."""
 
     providers = _get_ordered_providers()
     for name, url, model, api_key, api_type in providers:
@@ -920,7 +987,7 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
                 "options": {
                     "num_ctx": OLLAMA_NUM_CTX,
                     "num_predict": OLLAMA_NUM_PREDICT,
-                    "temperature": 0.2,
+                    "temperature": 0.1,
                     "top_p": 0.9,
                     "repeat_penalty": 1.0,
                     "seed": 42,
@@ -959,7 +1026,7 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_query},
                 ],
-                "temperature": 0.2,
+                "temperature": 0.1,
                 "max_tokens": 2048,
             }
             response = await client.post(url, json=payload, headers=headers)
@@ -1038,6 +1105,10 @@ def _validate_faq_dynamic_result(parsed: dict, user_query: str = "", tenant_id: 
         if isinstance(action, dict):
             aid = (action.get("id", "") or "").strip()
             spec = tenant_registry.get(aid)
+            if not spec and aid in ("menu_back", "main_menu"):
+                # Navigation pseudo-buttons are not tenant rows but are
+                # always valid follow-ups (global registry has the spec).
+                spec = BUTTON_REGISTRY.get(aid)
             if not spec:
                 logger.info(f"BUTTON_DROPPED | id not in tenant menu: {aid!r}")
                 continue
@@ -1401,19 +1472,18 @@ DESTINATION & PACKAGE ISOLATION (MANDATORY):
   • If the context does not specify a package detail, state that the information is not available in the provided data; do not infer hotel assignments or package terms.
   • Never quote prices, inclusions, or hotel names from another city or tour.
 
-🚨 RESPONSE COMPLETENESS:
-- Answer every part of the customer's question and include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details.
-- Be concise when possible, but do not omit a requested detail.
-- The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.
+🚨 ANSWER LENGTH (concise but complete):
+- Cover ALL the important details the user needs (key facts, dates, timings, options, prices, rules) in clear bullet points.
+- Be concise: omit filler, repetition, and trivial detail, but do NOT leave out important details.
+- Exception: policy / GST / terms / shipping / listing questions may list every required condition (see the rules above).
+- Keep any number, date, or time you state exact.
 
 
-RESPONSE STRUCTURE (WhatsApp/Dunzo style: warm, helpful, simple):
+RESPONSE STRUCTURE (WhatsApp style: warm, helpful, concise):
 • [Direct, friendly answer to the main question + key emoji]
-• [Detailed fact / policy condition / key number in *bold*]
-• [Additional terms, GST rules, pricing details, or process steps]
-• [Any extra conditions, limits, timelines, or exceptions]
-• [Friendly closing line inviting the next step / question]
-• Always start new bullet point from new line.
+• [Key facts / numbers in *bold*, one bullet each — cover the important details]
+• [Friendly closing line inviting the next step, if useful]
+• Always start new bullet point from new line. Keep each bullet short.
 
 GENERAL RULES:
 - Read ALL context carefully before responding.
@@ -1459,17 +1529,16 @@ DESTINATION & PACKAGE ISOLATION (MANDATORY):
   • If the context does not specify a package detail, state that the information is not available in the provided data; do not infer hotel assignments or package terms.
   • Never quote prices, inclusions, or hotel names from another city or tour.
 
-🚨 RESPONSE COMPLETENESS:
-- Answer every part of the customer's question and include all relevant facts from the context, especially exact timings, schedules, dates, locations, and contact details.
-- Be concise when possible, but do not omit a requested detail.
-- The WhatsApp delivery layer splits longer replies into multiple messages, so never truncate or self-shorten the answer.
+🚨 ANSWER LENGTH (concise but complete):
+- Cover ALL the important details the user needs (key facts, dates, timings, options, prices, rules) in clear bullet points.
+- Be concise: omit filler, repetition, and trivial detail, but do NOT leave out important details.
+- Exception: policy / GST / terms / shipping / listing questions may list every required condition (see the rules above).
+- Keep any number, date, or time you state exact.
 
 RESPONSE STRUCTURE:
 • [Direct answer based on the available context + emoji]
-• [Specific policy rule, GST detail, condition, or partial answer with *bold* highlights]
-• [Additional relevant context facts / timelines / steps]
-• [Honest note about missing details or offer to connect with human support]
-• Always start new bullet point from new line.
+• [Key rules / facts in *bold*, one bullet each — cover the important details]
+• Always start new bullet point from new line. Keep each bullet short.
 
 HUMAN SUPPORT TRIGGER:
 If the query cannot be fully resolved, or involves sensitive topics (billing, complaints, disputes, refunds), include these bullets:
@@ -2011,6 +2080,25 @@ async def handle_faq_query(payload: dict) -> dict:
         answer = response.get("answer", "")
         next_actions = response.get("next_actions", [])
 
+        # Spiritual tenants: post-answer follow-ups are "Back to Menu" (re-open
+        # the last active submenu) + Change Language — never generic topic jumps.
+        try:
+            from routing.button_actions import get_contextual_buttons, _is_spiritual_tenant
+            _prof = None
+            try:
+                from shared.tenancy.loader import get_tenant_profile
+                _prof = get_tenant_profile(tenant_id) if tenant_id else None
+            except Exception:
+                _prof = None
+            if _is_spiritual_tenant(_prof, tenant_id):
+                _spiritual_actions = get_contextual_buttons(
+                    message, tenant_id=tenant_id, wa_id=wa_id, limit=2,
+                )
+                if _spiritual_actions:
+                    next_actions = _spiritual_actions
+        except Exception:
+            logger.debug("spiritual follow-up buttons skipped", exc_info=True)
+
         # If dynamic answer is empty, fall back to direct LLM text generation
         if not answer or not answer.strip():
             logger.warning("Dynamic response returned empty answer — trying direct LLM text generation")
@@ -2094,11 +2182,11 @@ def _format_answer_lines(text: str) -> str:
     return text.strip()
 
 
-def _enhanced_format_answer(text: str, message_type: MessageType = MessageType.FAQ_ANSWER, 
+def _enhanced_format_answer(text: str, message_type: MessageType = MessageType.FAQ_ANSWER,
                            tenant_id: str = None) -> str:
     """
     Apply enhanced formatting with emojis, markdown, and proper structure.
-    
+
     This enhances the basic formatting with:
     - Context-aware emojis
     - WhatsApp-compatible markdown
@@ -2107,19 +2195,19 @@ def _enhanced_format_answer(text: str, message_type: MessageType = MessageType.F
     """
     if not text or text.strip() == "":
         return text or ""
-    
+
     # Initialize formatter
     options = _get_formatter_options(tenant_id)
     formatter = WhatsAppFormatter(options)
-    
+
     try:
         # Apply enhanced formatting
-        formatted = formatter.format(text, message_type=message_type, 
+        formatted = formatter.format(text, message_type=message_type,
                                       context={"tenant_id": tenant_id})
-        
+
         # Also apply bullet fixing from existing function
         formatted = _format_answer_lines(formatted)
-        
+
         return formatted
     except Exception as e:
         logger.debug(f"Enhanced formatting failed, falling back to basic: {e}")
@@ -2129,7 +2217,7 @@ def _enhanced_format_answer(text: str, message_type: MessageType = MessageType.F
 def _get_formatter_options(tenant_id: str = None):
     """Get formatting options based on tenant or global configuration."""
     from services.response_formatters import FormattingOptions
-    
+
     # For now, use standard options with rich formatting
     # Can be extended to load tenant-specific preferences later
     return FormattingOptions(
@@ -2149,7 +2237,7 @@ def _append_signature(text: str, tenant_id: str | None = None) -> str:
     the profile layer (env config only as the no-profile fallback). The
     separator stays a plain dash: decoration belongs to the signature
     text a tenant configures.
-    
+
     Also applies enhanced formatting to make responses more engaging.
     """
     # Apply enhanced formatting first
@@ -2157,11 +2245,11 @@ def _append_signature(text: str, tenant_id: str | None = None) -> str:
         text = _enhanced_format_answer(text, MessageType.FAQ_ANSWER, tenant_id)
     else:
         text = text or ""
-    
+
     signature = _brand_context(tenant_id)["signature"]
     if not signature:
         return text
-    
+
     text = text or ""
     if signature in text:
         return text
@@ -2503,6 +2591,28 @@ def _jyotirling_answer_from_kb(tenant_id: str, slug: str, topic: str) -> str:
     return body
 
 
+def _place_topic_from_intent(intent_name: str) -> tuple[str, str]:
+    """Extract the location and leaf topic from a place-specific menu intent.
+
+    Place names are not registered here: the menu intent itself is the source
+    of truth, so newly configured places work without adding code.
+    """
+    key = str(intent_name or "").strip().lower()
+    if key.startswith("menu_"):
+        key = key[5:]
+    tokens = [token for token in key.split("_") if token]
+    if tokens and tokens[0] in {"nt", "st", "sp"}:
+        tokens.pop(0)
+
+    topic_names = sorted(_SPIRITUAL_TOPIC_QUERY, key=len, reverse=True)
+    for topic in topic_names:
+        topic_tokens = topic.split("_")
+        if tokens[-len(topic_tokens):] == topic_tokens:
+            place_tokens = tokens[:-len(topic_tokens)]
+            return " ".join(place_tokens), topic
+    return "", ""
+
+
 def _expand_topic_search_query(
     intent_name: str,
     user_query: str,
@@ -2534,6 +2644,15 @@ def _expand_topic_search_query(
                 break
         if place:
             parts.append(_SPIRITUAL_PLACE_QUERY[place])
+        else:
+            # Region-temple and other place-specific menu intents carry their
+            # selected location in the intent id (e.g. nt_vaishno_devi_stay).
+            # Derive it generically instead of maintaining a per-place map.
+            intent_place, intent_topic = _place_topic_from_intent(intent_name)
+            if intent_place:
+                parts.append(intent_place)
+            if intent_topic and not topic:
+                topic = intent_topic
         if topic and topic in _SPIRITUAL_TOPIC_QUERY:
             parts.append(_SPIRITUAL_TOPIC_QUERY[topic])
         elif any(t in key for t in _SPIRITUAL_TOPIC_QUERY):
@@ -2541,8 +2660,12 @@ def _expand_topic_search_query(
                 if t in key:
                     parts.append(q)
                     break
-    # Always bias retrieval toward concrete pilgrim facts.
-    parts.append("dates timings place address contact helpline phone calendar")
+    # Always bias retrieval toward concrete pilgrim facts, but keep contact /
+    # helpline terms out of non-emergency topic queries (e.g. calendar).
+    parts.append("dates timings place address")
+    if "emergency" in key or topic == "emergency":
+        parts.append("contact helpline phone")
+    parts.append("calendar")
     # Preserve order while dropping duplicates / empties.
     seen: set[str] = set()
     out: list[str] = []
@@ -2674,7 +2797,7 @@ async def synthesize_intent_answer(
     catalogue_block = _catalogue_product_context(user_query, resolved_tenant)
     if catalogue_block:
         combined_context += f"\n\n{_CATALOGUE_HEADING}\n{catalogue_block}"
-    
+
     lang_instruction = ""
     effective_lang = str(reply_language or "").strip().lower()
     if not effective_lang and wa_id:
@@ -2695,20 +2818,28 @@ async def synthesize_intent_answer(
             f"Do not use English except for proper nouns that have no common {lang_name} form."
         )
 
+    # Stay / travel-assist topics must not volunteer contact numbers; explicit
+    # contact questions and emergencies still answer from contact data below.
+    suppress_contact = _suppress_contact_details(user_query, intent_name)
     system_prompt = (
         f"You are a helpful WhatsApp assistant for {brand}. "
         f"A user asked about '{intent_name}'. "
         f"Using ONLY factual data explicitly provided in the context below (including tenant profile, FAQ, and KB data), "
-        f"write a comprehensive, professional, WhatsApp-friendly reply. "
-        f"Use bullet points (•) and bold (*text*) for headings. "
-        f"Preserve every concrete pilgrim fact present in the context: dates, calendar windows, "
-        f"timings/schedules (including AM/PM and muhurat), places/locations/addresses, "
-        f"contact numbers, helplines, URLs, fares, and booking notes. "
-        f"Never drop, round away, or invent numbers, dates, phone numbers, or place names. "
-        f"Prefer completeness of those facts over brevity. "
+        f"write a clear, complete WhatsApp reply. "
+        f"Cover ALL the important details the user needs for their question "
+        f"(options, dates, timings, place, fare/price, facilities, rules) as bullet points (• ). "
+        f"Be concise — omit filler, repetition, and trivial detail — but do NOT leave out important details. "
+        f"Never invent numbers, dates, phone numbers, or place names; keep any number you do state exact. "
         f"Do NOT add information that is not present in the context. If the context does not clearly answer the question, say you do not have enough information; do not use general knowledge or assumptions. "
+        + _topic_focus_instruction(intent_name, user_query)
         + (
-            "If the question is about contact details (helpline, toll-free, phone, email, address), "
+            " Do NOT include any contact number, phone, helpline, toll-free, email, or address in the reply — "
+            "describe only the options and the key facts."
+            if suppress_contact
+            else ""
+        )
+        + (
+            " If the question is about contact details (helpline, toll-free, phone, email, address), "
             "answer strictly from the contact data in the context. Never invent or substitute phone numbers, "
             "helplines, or email addresses that are not explicitly present in the context."
             if _is_contact_query(user_query) or "emergency" in str(intent_name or "").lower()
@@ -2758,4 +2889,3 @@ async def synthesize_intent_answer(
                 )
                 return _append_signature(fallback_answer, resolved_tenant)
     return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
-

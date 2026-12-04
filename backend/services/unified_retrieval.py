@@ -8,18 +8,37 @@ This module implements a two-tier retrieval strategy:
 """
 
 import logging
+import os
 import re
 from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass
 
 logger = logging.getLogger("unified_retrieval")
 
+
+def _float_setting(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        logger.warning("INVALID_FLOAT_SETTING | name=%s | value=%r | default=%s", name, raw, default)
+        return default
+
+
 # Confidence thresholds for triggering fallback
 PRIMARY_CONFIDENCE_THRESHOLD = 0.30  # Minimum CE score to consider primary sufficient
 MIN_RESULTS_REQUIRED = 2  # Minimum number of results needed from primary
 MAX_COMBINED_CONTEXT_CHUNKS = 10  # Max chunks to pass to LLM
-FAQ_CONTEXT_MIN_SCORE = 0.25
-KB_CONTEXT_MIN_SCORE = 0.30  # slightly lower so place-matched KB timings survive
+# Score-scale note: when the cross-encoder reranker loads, chunks carry CE-style
+# 0-1 scores and 0.25/0.30 are sensible floors. When it does NOT load (weights
+# missing), search() returns RRF-fusion scores (~0.016) and those floors filter
+# out EVERY chunk -> build_grounded_context reports no evidence -> the bot
+# replies "I don't have enough information". Default to 0.0 so retrieval never
+# silently starves; operators with a working reranker can raise these via env.
+FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.0)
+KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.0)
 MAX_GROUNDED_CONTEXT_CHARS = 12000
 KB_NEIGHBOR_OFFSETS = (-1, 0, 1, 2)  # same-doc neighbors often hold hours/contacts
 MAX_FAQ_CONTEXT_CHUNKS = 4
@@ -448,7 +467,7 @@ _PLACE_QUERY_STOPWORDS = frozenset({
     "a", "about", "accommodation", "address", "at", "best", "booking", "calendar",
     "contact", "dates", "details", "do", "emergency", "for", "give", "help",
     "helpline", "hotel", "hotels", "how", "information", "is", "me", "near", "of",
-    "phone", "place", "please", "stay", "tell", "temple", "the", "timings", "to",
+    "phone", "place", "places", "please", "stay", "tell", "temple", "the", "timings", "to",
     "travel", "what", "where", "which", "with",
 })
 _TOPIC_WORDS = {

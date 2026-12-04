@@ -47,11 +47,8 @@ async def handle_text_action(action_data: str, wa_id: str = None, context: dict 
                 action_type="text"
             )
 
-        # Sanitize and limit length
+        # Sanitize only whitespace; WhatsApp delivery chunking handles long final answers.
         text = str(action_data).strip()
-        if len(text) > 4096:  # WhatsApp message limit
-            logger.warning(f"TEXT action: text too long ({len(text)} chars), truncating")
-            text = text[:4090] + "..."
 
         logger.info(f"TEXT action: returning {len(text)} chars")
 

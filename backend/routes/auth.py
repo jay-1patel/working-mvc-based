@@ -1541,6 +1541,20 @@ def _resolve_first_login_tenant_id(
         )
     return tid
 
+
+def _first_login_changed_fields(before: dict | None, after: dict, prefix: str = "") -> dict:
+    """Return old/new values for fields present in the new setup snapshot."""
+    before = before if isinstance(before, dict) else {}
+    changes: dict = {}
+    for key, new_value in after.items():
+        path = f"{prefix}.{key}" if prefix else str(key)
+        old_value = before.get(key)
+        if isinstance(new_value, dict):
+            changes.update(_first_login_changed_fields(old_value, new_value, path))
+        elif old_value != new_value:
+            changes[path] = {"old": old_value, "new": new_value}
+    return changes
+
 def _admin_me_payload(current_admin: dict) -> dict:
     """Return the currently authenticated admin."""
     from db.privileges import all_menu_privileges, effective_menu_privileges, is_superadmin_identity
@@ -1653,6 +1667,7 @@ def first_login_complete(
         current_admin, requested_tenant_id=body.tenant_id
     )
     already_published = int(tenancy_store.current_version(tid) or 0) >= 1
+    previous_payload = tenancy_store.get_current_payload(tid) if already_published else None
 
     existing = tenancy_store.get_tenant(tid)
     if not existing:
@@ -1762,6 +1777,16 @@ def first_login_complete(
             else support_phone_raw
         )
 
+    changed_fields = {}
+    if already_published:
+        changed_fields = _first_login_changed_fields(previous_payload, snapshot)
+        previous_waba = str(existing.get("waba_phone_id") or "")
+        previous_mobile = str(existing.get("mobile_number") or "")
+        if previous_waba != waba_phone_id:
+            changed_fields["waba_phone_id"] = {"old": previous_waba, "new": waba_phone_id}
+        if previous_mobile != mobile_number:
+            changed_fields["mobile_number"] = {"old": previous_mobile, "new": mobile_number}
+
     clash = tenancy_store.find_tenant_by_mobile(mobile_number)
     if clash and clash != tid:
         raise HTTPException(
@@ -1860,6 +1885,11 @@ def first_login_complete(
             "upload_error": upload_error,
         },
     )
+    if already_published:
+        audit_kwargs["details"].update({
+            "edited": True,
+            "changed_fields": changed_fields,
+        })
     if use_mongodb():
         record_admin_audit_event(None, **audit_kwargs)
     else:
@@ -1880,6 +1910,11 @@ def first_login_complete(
         "updated_existing": already_published,
         "tenant": tenancy_store.get_tenant(tid),
     }
+    if already_published:
+        result.update({
+            "edited": True,
+            "changed_fields": changed_fields,
+        })
     if upload_summary is not None:
         result["upload"] = {"status": "published", "summary": upload_summary}
     if upload_error:

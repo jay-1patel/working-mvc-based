@@ -779,6 +779,8 @@ def _save_menu_buttons(
     menu_meta: dict,
     publish: bool,
     action: str,
+    edited: bool = False,
+    changed_fields: dict | None = None,
 ) -> dict:
     by = principal.get("username") or principal.get("label", "")
     snapshot = {
@@ -805,7 +807,11 @@ def _save_menu_buttons(
         resource_type="tenant_menu",
         resource_id=tenant_id,
         tenant_id=tenant_id,
-        details={"button_count": len([b for b in buttons if not b.get("__remove__")])},
+        details={
+            "button_count": len([b for b in buttons if not b.get("__remove__")]),
+            "edited": bool(edited),
+            "changed_fields": changed_fields or {},
+        },
     )
     publish_result = None
     if publish:
@@ -818,6 +824,8 @@ def _save_menu_buttons(
         "menu": shell,
         "count": len(shell["buttons"]),
         "publish": publish_result,
+        "edited": bool(edited),
+        "changed_fields": changed_fields or {},
     }
 
 @router.post("/menu/list")
@@ -938,6 +946,15 @@ def menu_update(
         if body.sort_order is not None:
             updated["sort_order"] = int(body.sort_order)
         buttons.append(updated)
+        tracked_fields = (
+            "title", "description", "section", "icon", "enabled",
+            "requires_feature", "out_of_hours_only", "flow", "intent", "sort_order",
+        )
+        changed_fields = {
+            field: {"old": btn.get(field), "new": updated.get(field)}
+            for field in tracked_fields
+            if btn.get(field) != updated.get(field)
+        }
     if not found:
         raise HTTPException(status_code=404, detail=f"Menu id '{button_id}' not found")
     return _save_menu_buttons(
@@ -949,6 +966,8 @@ def menu_update(
         menu_meta=shell,
         publish=bool(body.publish),
         action="tenant_menu_update",
+        edited=True,
+        changed_fields=changed_fields,
     )
 
 @router.post("/menu/delete")

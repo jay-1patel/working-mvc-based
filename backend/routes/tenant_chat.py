@@ -227,7 +227,7 @@ async def attach_tenant_chat_file(
     """
     from routes.admin import read_attachment_upload, store_chat_attachment
 
-    filename, content, media_type = await read_attachment_upload(request)
+    filename, content, media_type, _extras = await read_attachment_upload(request)
     return await store_chat_attachment(filename, content, media_type)
 
 @router.post('/chat/message/{msg_id}/delete')

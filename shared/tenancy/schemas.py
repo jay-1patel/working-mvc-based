@@ -772,14 +772,17 @@ class MenuSpec(_Base):
     def visible_buttons(
         self, features: Features, *, in_business_hours: bool = True
     ) -> List[MenuButton]:
-        """Filter menu visibility. Services remain the real entitlement gate."""
+        """Menu rows shown on WhatsApp.
+
+        Feature flags no longer hide buttons — if a row is enabled and has a
+        title, it is shown. ``features`` is kept for call-site compatibility.
+        """
+        _ = features  # unused; menu visibility is not feature-gated
         out = []
         for b in self.buttons:
             if not b.enabled:
                 continue
             if not (getattr(b, "title", None) or "").strip():
-                continue
-            if b.requires_feature and not features.is_on(b.requires_feature):
                 continue
             if b.out_of_hours_only and in_business_hours:
                 continue
@@ -789,15 +792,14 @@ class MenuSpec(_Base):
     def submenu_buttons(
         self, submenu_id: str, features: Features, *, in_business_hours: bool = True
     ) -> List[MenuButton]:
-        """Visible rows for one nested submenu id."""
+        """Visible rows for one nested submenu id (not feature-gated)."""
+        _ = features
         rows = self.submenus.get(str(submenu_id or "").strip()) or []
         out = []
         for b in rows:
             if not b.enabled:
                 continue
             if not (getattr(b, "title", None) or "").strip():
-                continue
-            if b.requires_feature and not features.is_on(b.requires_feature):
                 continue
             if b.out_of_hours_only and in_business_hours:
                 continue

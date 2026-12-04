@@ -138,6 +138,7 @@ BUTTONS: dict[str, str] = {
     "menu_north_yatra": "North Yatra",
     "menu_south_yatra": "South Yatra",
     "menu_4_dham": "4 Dham",
+    "menu_gujarat": "Best of Gujarat",
     "menu_jyotirling": "12 Jyotirlingas",
     "menu_jyotirling_set1": "Jyotirlingas 1-10",
     "menu_jyotirling_more": "More Jyotirlingas",
@@ -572,7 +573,8 @@ def get_tenant_action_registry(tenant_id: str | None = None) -> dict[str, dict]:
 
     registry = {}
     for b in profile.menu.buttons:
-        if b.enabled and (not b.requires_feature or profile.features.is_on(b.requires_feature)):
+        # Match Menu.visible_buttons: enabled rows show; do not hide by features.
+        if b.enabled:
             # D4: the tenant's OWN menu title wins; the flat BUTTONS dict is
             # only a fallback when the tenant gave no title.
             title = (b.title or "").strip()[:20] or BUTTONS.get(b.id) or b.id

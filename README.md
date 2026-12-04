@@ -5,8 +5,10 @@ AI-powered WhatsApp chatbot for product inquiries, FAQs, and B2B ordering. Built
 ## Quick Start
 
 ```bash
+
 pip install -r requirements.txt
-python backend/main.py        # Unified service on port 9000(faq,kb and routing running on port:9000)
+python backend/main.py  
+uvicorn main:app --reload --host 0.0.0.0 --port 9000 # Unified service on port 9000(faq,kb and routing running on port:9000)
 ```
 
 ## Architecture

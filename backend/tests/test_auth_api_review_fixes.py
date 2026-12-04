@@ -2,7 +2,7 @@
 
 Covers the review fixes that had no route tests: repeat signup must not 502,
 repeat signup must reject existing users (no password overwrite), a body session_id that
-disagrees with the headers is rejected, the user dropdown hides flag 0, and
+disagrees with the headers is rejected, the user dropdown marks flag 0 as enabled=false, and
 POST /api/auth/menu-privileges/menus returns the active catalog.
 """
 from __future__ import annotations
@@ -610,7 +610,7 @@ class MenuPrivilegeUsersFlagTests(_ReviewApiCase):
         else:
             Repository("admins").update({"id": admin_id}, {"flag": flag})
 
-    def test_user_dropdown_hides_flag_zero_and_keeps_missing_flag(self):
+    def test_user_dropdown_shows_flag_zero_as_disabled_and_keeps_missing_flag(self):
         visible_default = database.create_admin(
             encode_send2_username("flag-default"),
             role="admin",
@@ -623,13 +623,13 @@ class MenuPrivilegeUsersFlagTests(_ReviewApiCase):
             session_id="s-missing",
             admin_id=89202,
         )
-        hidden_zero = database.create_admin(
+        disabled_zero = database.create_admin(
             encode_send2_username("flag-zero"),
             role="admin",
             session_id="s-zero",
             admin_id=89203,
         )
-        hidden_string = database.create_admin(
+        disabled_string = database.create_admin(
             encode_send2_username("flag-string-zero"),
             role="sub_admin",
             session_id="s-string",
@@ -642,8 +642,8 @@ class MenuPrivilegeUsersFlagTests(_ReviewApiCase):
             admin_id=89205,
         )
         self._set_flag(visible_missing, _UNSET)
-        self._set_flag(hidden_zero, 0)
-        self._set_flag(hidden_string, "0")
+        self._set_flag(disabled_zero, 0)
+        self._set_flag(disabled_string, "0")
         self._set_flag(visible_one, 1)
         # Schema default applies on insert; this row is the explicit flag=1 case.
         self.assertEqual(visible_default, 89201)
@@ -656,15 +656,20 @@ class MenuPrivilegeUsersFlagTests(_ReviewApiCase):
         body = response.json()
         self.assertEqual(response.status_code, 200, body)
         self.assertTrue(body.get("ok"), body)
-        names = {user["username"] for user in body["users"]}
-        self.assertIn("flag-default", names)
-        self.assertIn("flag-missing", names)
-        self.assertIn("flag-one", names)
-        self.assertIn("priv-target", names)
-        self.assertIn("menu-admin", names)
-        self.assertNotIn("flag-zero", names)
-        self.assertNotIn("flag-string-zero", names)
-        self.assertNotIn(self.root_name, names)
+        by_name = {user["username"]: user for user in body["users"]}
+        self.assertIn("flag-default", by_name)
+        self.assertIn("flag-missing", by_name)
+        self.assertIn("flag-one", by_name)
+        self.assertIn("priv-target", by_name)
+        self.assertIn("menu-admin", by_name)
+        self.assertIn("flag-zero", by_name)
+        self.assertIn("flag-string-zero", by_name)
+        self.assertTrue(by_name["flag-default"]["enabled"])
+        self.assertTrue(by_name["flag-missing"]["enabled"])
+        self.assertTrue(by_name["flag-one"]["enabled"])
+        self.assertFalse(by_name["flag-zero"]["enabled"])
+        self.assertFalse(by_name["flag-string-zero"]["enabled"])
+        self.assertNotIn(self.root_name, by_name)
         self.assertEqual(body["count"], len(body["users"]))
 
     def test_catalog_preserves_flag_zero(self):

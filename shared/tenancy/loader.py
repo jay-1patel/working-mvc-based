@@ -35,10 +35,14 @@ logger = logging.getLogger("tenancy.loader")
 
 
 def effective_features(saved_features: Any, vertical: str | None) -> Dict[str, bool]:
-    """Return saved feature flags intersected with the vertical entitlement.
+    """Return feature flags: vertical defaults, overridden by saved values.
 
-    ``language_menu`` is opt-in for every vertical: always entitled, on only when
-    the tenant explicitly sets ``features.language_menu = true``.
+    Missing keys in ``saved_features`` keep the vertical default (so Set up
+    chatbot / first-login without an explicit ``features`` block still gets
+    automotive menu gates like ``offerings`` / ``brochure_pdf``).
+
+    Explicit ``false`` in saved still turns a default-on feature off.
+    ``language_menu`` stays opt-in: on only when saved sets it true.
     """
     vert = vertical if vertical in VERTICAL_DEFAULTS else "generic"
     allowed = dict(VERTICAL_DEFAULTS[vert].get("features") or {})
@@ -49,12 +53,18 @@ def effective_features(saved_features: Any, vertical: str | None) -> Dict[str, b
         saved = saved.model_dump()
     elif hasattr(saved, "dict"):
         saved = saved.dict()
+    if not isinstance(saved, dict):
+        saved = {}
     out: Dict[str, bool] = {}
     for name in allowed:
         if name == "language_menu":
             out[name] = bool(saved.get("language_menu", False))
             continue
-        out[name] = bool(saved.get(name, False)) and bool(allowed.get(name, False))
+        if name in saved:
+            out[name] = bool(saved.get(name)) and bool(allowed.get(name, False))
+        else:
+            # No explicit override → vertical default (must also be entitled).
+            out[name] = bool(allowed.get(name, False))
     return out
 
 

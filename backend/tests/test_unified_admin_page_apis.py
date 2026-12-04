@@ -313,6 +313,27 @@ class UnifiedAdminPageApiTests(unittest.TestCase):
         self.assertIn("onboarding_complete", data)
         self.assertNotIn("options", data)
 
+    def test_disabled_user_still_listed_but_page_data_blocked(self):
+        from db.mongo import Repository
+
+        Repository("admins").update({"id": self.admin_a}, {"flag": 0})
+        self.tenancy_store.set_tenant_status(self.tenant_a, "disabled")
+
+        dropdown = self._dropdown("audit")
+        self.assertEqual(dropdown.status_code, 200, dropdown.text)
+        options = dropdown.json().get("options") or []
+        by_uid = {opt.get("user_id"): opt for opt in options}
+        self.assertIn(self.admin_a, by_uid)
+        self.assertFalse(by_uid[self.admin_a].get("enabled"))
+        self.assertEqual(by_uid[self.admin_a].get("tenant_status"), "disabled")
+
+        blocked = self._page_data("customer", self.admin_a)
+        self.assertEqual(blocked.status_code, 403, blocked.text)
+        self.assertEqual(blocked.json().get("code"), 403)
+
+        still_ok = self._page_data("customer", self.admin_b)
+        self.assertEqual(still_ok.status_code, 200, still_ok.text)
+
 
 if __name__ == "__main__":
     unittest.main()

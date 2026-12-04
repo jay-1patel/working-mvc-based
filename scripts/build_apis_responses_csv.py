@@ -188,9 +188,11 @@ add(
     auth_headers="username: Customercare | session_id: YOUR_SESSION",
     request_body_json="{}",
     response_json=(
-        '{"success":1,"count":1,"users":[{"id":12234,"username":"japan","email":null,'
-        '"role":"admin","tenant_id":"c","created_at":"...","onboarding_approved":true,'
-        '"company_name":"Automobile","website":null,"contact_number":null,"vertical":"automotive"}]}'
+        '{"success":1,"count":1,"users":[{"id":12234,"user_id":12234,"username":"japan",'
+        '"email":null,"role":"admin","tenant_id":"c","created_at":"...",'
+        '"enabled":true,"tenant_status":"active","onboarding_approved":true,'
+        '"company_name":"Automobile","website":null,"contact_number":null,'
+        '"vertical":"automotive"}]}'
     ),
     curl=curl("/api/auth/onboarding-users", "{}"),
 )
@@ -477,7 +479,7 @@ add(
     ),
 )
 
-# ── Legacy admins list + audit ────────────────────────────────────────────
+# ── Legacy admins list + disable/enable + audit ───────────────────────────
 add(
     ui_screen="Legacy admins dropdown",
     api_name="Auth admins list",
@@ -486,9 +488,35 @@ add(
     request_body_json="{}",
     response_json=(
         '{"success":1,"admins":[{"id":12234,"user_id":12234,"username":"japan",'
-        '"role":"admin","tenant_id":"c"}]}'
+        '"role":"admin","tenant_id":"c","enabled":true}]}'
     ),
     curl=curl("/api/auth/admins", "{}"),
+)
+add(
+    ui_screen="Onboarded users — Disable button",
+    api_name="Disable admin",
+    url=f"{BASE}/api/auth/admins/disable",
+    auth_headers="username: Customercare | session_id: YOUR_SESSION",
+    request_body_json='{"user_id":12234}  // only user_id from onboarding-users row',
+    response_json=(
+        '{"success":1,"status":"ok","enabled":false,"user_id":12234,"id":12234,'
+        '"username":"japan","role":"admin","tenant_id":"c","tenant_status":"disabled",'
+        '"flag":0,"data_deleted":false}'
+    ),
+    curl=curl("/api/auth/admins/disable", '{"user_id":12234}'),
+)
+add(
+    ui_screen="Onboarded users — Enable button",
+    api_name="Enable admin",
+    url=f"{BASE}/api/auth/admins/enable",
+    auth_headers="username: Customercare | session_id: YOUR_SESSION",
+    request_body_json='{"user_id":12234}  // only user_id from onboarding-users row',
+    response_json=(
+        '{"success":1,"status":"ok","enabled":true,"user_id":12234,"id":12234,'
+        '"username":"japan","role":"admin","tenant_id":"c","tenant_status":"active",'
+        '"flag":1,"data_deleted":false,"session_id":"<new-session>"}'
+    ),
+    curl=curl("/api/auth/admins/enable", '{"user_id":12234}'),
 )
 add(
     ui_screen="Audit history",

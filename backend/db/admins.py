@@ -140,6 +140,7 @@ def update_admin(username: str, /, **kwargs) -> bool:
         "krt_unique_id",
         "username",
         "tenant_id",
+        "flag",  # 1=enabled, 0=disabled (soft; data kept)
     }
     admin_id = kwargs.pop("admin_id", None)
     updates = {k: v for k, v in kwargs.items() if k in allowed}

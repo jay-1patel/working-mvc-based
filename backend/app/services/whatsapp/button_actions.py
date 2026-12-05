@@ -35,13 +35,17 @@ Bugs in the original:
 
 7. WHATSAPP 20-CHAR TITLE LIMIT:
    Five registry titles exceeded 20 characters, so handle_faq_query's
-   `title[:20]` slice chopped them mid-word ("🧾 Order, Payment & G",
-   "🥜 Ingredients & Nut", ...). Titles are now all <= 20 chars and
+   `title[:20]` slice chopped them mid-word (" Order, Payment & G",
+   " Ingredients & Nut", ...). Titles are now all <= 20 chars and
    validate() enforces the limit so this can't regress.
 
 Rule of thumb: if group A's keyword is a SUBSTRING of group B's keyword
 ("terms" vs "payment terms", "order" vs "cancel order"), B must come first
 OR A must not use the bare substring. This file does both.
+
+Local merge notes (kept from our codebase on top of the Claude fix):
+- Spiritual extras: menu_back, Kailash/Kanwar/Amarnath/Shirdi yatras.
+- Spiritual follow-ups use Back to Menu + Change Language (not Melas jumps).
 """
 
 from __future__ import annotations
@@ -634,6 +638,7 @@ _SPIRITUAL_MENU_IDS = frozenset({
     "lang_hi",
     "lang_bn",
     "menu_change_language",
+    "menu_back",
     "menu_melas",
     "menu_yatras",
     "menu_pilgrimages",
@@ -641,6 +646,10 @@ _SPIRITUAL_MENU_IDS = frozenset({
     "menu_gangasagar",
     "menu_kumbh",
     "menu_rath_yatra",
+    "menu_kailash_yatra",
+    "menu_kanwar_yatra",
+    "menu_amarnath_yatra",
+    "menu_shirdi_yatra",
     "menu_char_dham",
     "menu_sapta_puri",
     "menu_jyotirling",
@@ -1016,4 +1025,3 @@ def suggest_actions(query: str, source_file: str = "", tenant_id: str | None = N
                     if a in BUTTONS
                 ]
     return out
-

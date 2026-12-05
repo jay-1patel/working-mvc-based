@@ -533,6 +533,64 @@ def session_tenant_id(admin: dict | None = None, request: Request | None = None)
         request.state.error_tenant_id = tid
     return tid
 
+def _resolve_panel_target_admin(user_id) -> dict:
+    """Load the company admin a super admin selected (dropdown / page-data).
+
+    Mirrors the page-data target rules: the target must be a company admin —
+    never a platform account — and must be bound to a tenant.
+    """
+    from database import get_admin_by_id
+
+    if user_id is None:
+        raise HTTPException(status_code=400, detail="user_id is required")
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="user_id must be an integer") from exc
+    target = get_admin_by_id(uid)
+    if not target:
+        raise HTTPException(status_code=404, detail=f"Admin user_id={uid} not found")
+    role = str(target.get("role") or "").strip()
+    if role == "super_admin" or _is_customer_care(target):
+        raise HTTPException(
+            status_code=400,
+            detail="Select a company admin, not a platform account",
+        )
+    tid = str(target.get("tenant_id") or "").strip()
+    if not tid:
+        raise HTTPException(
+            status_code=400, detail=f"Admin user_id={uid} has no tenant_id"
+        )
+    return {
+        "user_id": uid,
+        "username": _public_username(target.get("username")),
+        "role": role,
+        "tenant_id": tid,
+    }
+
+
+def resolve_panel_tenant(
+    request: Request,
+    user_id=None,
+) -> tuple[str, dict | None]:
+    """Resolve the working tenant for the flat panel APIs (menu / crawl / files).
+
+    - Super admin + ``user_id`` in the body -> that admin's tenant; the second
+      return value describes the selected admin (for the audit log) and is
+      also stashed on ``request.state.panel_target``.
+    - Anyone else -> the caller's own session tenant, exactly as
+      ``session_tenant_id`` resolves it; the second value is None. A
+      non-super-admin's ``user_id`` is ignored — never honoured.
+    - Super admin without ``user_id`` -> ``session_tenant_id``'s 403, unchanged.
+    """
+    admin = get_current_admin(request, None)
+    if user_id is not None and str(admin.get("role") or "") == "super_admin":
+        target = _resolve_panel_target_admin(user_id)
+        request.state.panel_target = target
+        return target["tenant_id"], target
+    return session_tenant_id(admin=admin, request=request), None
+
+
 def get_current_admin(
     request: Request,
     credentials: HTTPBasicCredentials = Depends(security),
@@ -676,7 +734,11 @@ def require_tenant_access():
         # Super admins are view-only inside tenants (decided rule): refuse
         # tenant-data writes here, at the choke point every tenant-scoped
         # route passes through. Reads pass; system powers are allowlisted.
-        ensure_super_admin_view_only(admin, request.method, request.url.path)
+        # Exception: resolve_panel_tenant has already validated a company-
+        # admin selection for this request (panel_target) — that is the
+        # sanctioned super-admin edit path, and its changes are audited.
+        if getattr(request.state, "panel_target", None) is None:
+            ensure_super_admin_view_only(admin, request.method, request.url.path)
         try:
             from backend.services.audit_context import set_audit_actor
             set_audit_actor(admin)

@@ -55,6 +55,7 @@ from routes.auth import (
     require_permission,
     require_super_admin,
     require_tenant_access,
+    resolve_panel_tenant,
     security,
     session_tenant_id,
 )
@@ -675,8 +676,10 @@ def _delete_tenant_payload(tenant_id: str, principal: dict) -> dict:
 _MENU_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 class MenuListRequest(BaseModel):
-    """Empty body — tenant comes from username + session_id."""
+    """Tenant from username + session_id — or, for a super admin, from the
+    company admin selected with ``user_id``."""
     model_config = ConfigDict(extra="ignore")
+    user_id: Optional[int] = None
 
 class MenuButtonWriteRequest(BaseModel):
     """Add or update one WhatsApp menu option."""
@@ -692,13 +695,16 @@ class MenuButtonWriteRequest(BaseModel):
     out_of_hours_only: bool = False
     flow: Optional[str] = None
     intent: Optional[str] = None
-    # When true (default), save draft then publish / queue approval.
-    publish: bool = True
+    # No publish field: a menu change always goes live at once.
+    # Super admin only: the company admin selected in the dropdown.
+    user_id: Optional[int] = None
 
 class MenuButtonDeleteRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
-    publish: bool = True
+    # No publish field: a delete always goes live at once.
+    # Super admin only: the company admin selected in the dropdown.
+    user_id: Optional[int] = None
 
 def _slug_menu_id(title: str, existing: set[str]) -> str:
     base = re.sub(r"[^a-z0-9]+", "_", (title or "").strip().lower()).strip("_") or "menu_item"
@@ -779,6 +785,8 @@ def _save_menu_buttons(
     menu_meta: dict,
     publish: bool,
     action: str,
+    target: dict | None = None,
+    change: dict | None = None,
     edited: bool = False,
     changed_fields: dict | None = None,
 ) -> dict:
@@ -800,6 +808,15 @@ def _save_menu_buttons(
         merged, merged.get("vertical") or tenant_record.get("vertical") or "generic"
     )
     tenancy_store.save_draft(tenant_id, merged, updated_by=by)
+    audit_details = {
+        "button_count": len([b for b in buttons if not b.get("__remove__")]),
+        "edited": bool(edited),
+        "changed_fields": changed_fields or {},
+    }
+    if target:
+        audit_details["selected_user_id"] = target.get("user_id")
+    if change:
+        audit_details.update(change)
     record_admin_audit_event(
         None,
         action=action,
@@ -807,11 +824,8 @@ def _save_menu_buttons(
         resource_type="tenant_menu",
         resource_id=tenant_id,
         tenant_id=tenant_id,
-        details={
-            "button_count": len([b for b in buttons if not b.get("__remove__")]),
-            "edited": bool(edited),
-            "changed_fields": changed_fields or {},
-        },
+        target_username=(target or {}).get("username"),
+        details=audit_details,
     )
     publish_result = None
     if publish:
@@ -835,7 +849,7 @@ def menu_list(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
     """List WhatsApp menu options for the session tenant (upload/AI + edits)."""
-    tenant_id = session_tenant_id(request=request)
+    tenant_id, _target = resolve_panel_tenant(request, body.user_id)
     authorize_tenant_access(request, tenant_id, credentials)
     payload = _menu_working_payload(tenant_id)
     shell = _menu_shell(payload)
@@ -861,7 +875,7 @@ def menu_add(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
     """Add a WhatsApp menu option for the session tenant."""
-    tenant_id = session_tenant_id(request=request)
+    tenant_id, target = resolve_panel_tenant(request, body.user_id)
     principal = authorize_tenant_access(request, tenant_id, credentials)
     title = str(body.title or "").strip()
     if not title:
@@ -876,6 +890,25 @@ def menu_add(
         )
     if button_id in existing_ids:
         raise HTTPException(status_code=409, detail=f"Menu id '{button_id}' already exists")
+    new_title = title[:24]
+    if any(
+        str(b.get("title") or "").strip().lower() == new_title.lower()
+        for b in shell["buttons"]
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=f"A menu option titled '{new_title}' already exists",
+        )
+    if bool(body.enabled) and (
+        sum(1 for b in shell["buttons"] if b.get("enabled", True)) >= 10
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "WhatsApp shows only 10 options in one menu and this menu "
+                "already has 10 enabled options — disable or delete one first"
+            ),
+        )
     sort_order = body.sort_order if body.sort_order is not None else len(shell["buttons"])
     new_btn = {
         "id": button_id,
@@ -898,8 +931,12 @@ def menu_add(
         credentials=credentials,
         buttons=buttons,
         menu_meta=shell,
-        publish=bool(body.publish),
+        publish=True,  # always live — publish is not a body field
         action="tenant_menu_add",
+        target=target,
+        change={"button_id": button_id, "title": new_btn["title"]},
+        edited=True,
+        changed_fields={"title": {"old": None, "new": new_btn["title"]}},
     )
 
 @router.post("/menu/update")
@@ -909,22 +946,53 @@ def menu_update(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
     """Edit an existing WhatsApp menu option by id."""
-    tenant_id = session_tenant_id(request=request)
+    tenant_id, target = resolve_panel_tenant(request, body.user_id)
     principal = authorize_tenant_access(request, tenant_id, credentials)
     button_id = str(body.id or "").strip()
     if not button_id:
         raise HTTPException(status_code=400, detail="id is required")
     shell = _menu_shell(_menu_working_payload(tenant_id))
     found = False
+    old_title = None
+    changed_fields: dict = {}
     buttons: list[dict] = []
     for btn in shell["buttons"]:
         if str(btn.get("id") or "") != button_id:
             buttons.append(btn)
             continue
         found = True
+        old_title = btn.get("title")
         title = str(body.title or btn.get("title") or "").strip()
         if not title:
             raise HTTPException(status_code=400, detail="title is required")
+        new_title = title[:24]
+        if any(
+            str(o.get("id") or "") != button_id
+            and str(o.get("title") or "").strip().lower() == new_title.lower()
+            for o in shell["buttons"]
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=f"A menu option titled '{new_title}' already exists",
+            )
+        if (
+            "enabled" in body.model_fields_set
+            and bool(body.enabled)
+            and not bool(btn.get("enabled", True))
+            and sum(
+                1
+                for o in shell["buttons"]
+                if str(o.get("id") or "") != button_id and o.get("enabled", True)
+            )
+            >= 10
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "WhatsApp shows only 10 options in one menu and this menu "
+                    "already has 10 enabled options — disable or delete one first"
+                ),
+            )
         updated = {
             **btn,
             "title": title[:24],
@@ -933,13 +1001,21 @@ def menu_update(
             )[:72],
             "section": str(body.section or btn.get("section") or "General").strip() or "General",
             "icon": str(body.icon if body.icon is not None else btn.get("icon") or ""),
-            "enabled": bool(body.enabled),
+            "enabled": (
+                bool(body.enabled)
+                if "enabled" in body.model_fields_set
+                else bool(btn.get("enabled", True))
+            ),
             "requires_feature": (
                 body.requires_feature
                 if body.requires_feature is not None
                 else btn.get("requires_feature")
             ),
-            "out_of_hours_only": bool(body.out_of_hours_only),
+            "out_of_hours_only": (
+                bool(body.out_of_hours_only)
+                if "out_of_hours_only" in body.model_fields_set
+                else bool(btn.get("out_of_hours_only", False))
+            ),
             "flow": body.flow if body.flow is not None else btn.get("flow"),
             "intent": body.intent if body.intent is not None else btn.get("intent"),
         }
@@ -964,8 +1040,10 @@ def menu_update(
         credentials=credentials,
         buttons=buttons,
         menu_meta=shell,
-        publish=bool(body.publish),
+        publish=True,  # always live — publish is not a body field
         action="tenant_menu_update",
+        target=target,
+        change={"button_id": button_id, "title": title[:24], "old_title": old_title},
         edited=True,
         changed_fields=changed_fields,
     )
@@ -977,7 +1055,7 @@ def menu_delete(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
     """Delete a WhatsApp menu option (tombstone so defaults do not return)."""
-    tenant_id = session_tenant_id(request=request)
+    tenant_id, target = resolve_panel_tenant(request, body.user_id)
     principal = authorize_tenant_access(request, tenant_id, credentials)
     button_id = str(body.id or "").strip()
     if not button_id:
@@ -985,6 +1063,10 @@ def menu_delete(
     shell = _menu_shell(_menu_working_payload(tenant_id))
     if not any(str(b.get("id") or "") == button_id for b in shell["buttons"]):
         raise HTTPException(status_code=404, detail=f"Menu id '{button_id}' not found")
+    deleted_title = next(
+        (b.get("title") for b in shell["buttons"] if str(b.get("id") or "") == button_id),
+        None,
+    )
     kept = [b for b in shell["buttons"] if str(b.get("id") or "") != button_id]
     # Tombstone so layered defaults cannot resurrect the row.
     buttons = kept + [{"id": button_id, "__remove__": True}]
@@ -995,8 +1077,12 @@ def menu_delete(
         credentials=credentials,
         buttons=buttons,
         menu_meta=shell,
-        publish=bool(body.publish),
+        publish=True,  # always live — publish is not a body field
         action="tenant_menu_delete",
+        target=target,
+        change={"button_id": button_id, "title": deleted_title},
+        edited=True,
+        changed_fields={"title": {"old": deleted_title, "new": None}},
     )
 
 # Flat panel segments under /api/admin/tenants/... that must never be treated

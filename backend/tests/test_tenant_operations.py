@@ -68,6 +68,71 @@ class TenantOperationsTests(unittest.TestCase):
             0,
         )
 
+    def test_chat_only_tenant_lists_messengers_without_orders(self):
+        """Spiritual / non-order tenants: show chat_history users by number + name."""
+        Repository("tenants").upsert(
+            {"id": "spiritual"}, {"id": "spiritual", "display_name": "Spiritual"}
+        )
+        Repository("chat_history").insert(
+            {
+                "wa_id": "919512777899",
+                "sender_name": "Pilgrim Ravi",
+                "message": "Yatra info",
+                "response": "Here are details",
+                "created_at": "2026-03-01",
+                "tenant_id": "spiritual",
+            }
+        )
+        Repository("chat_history").insert(
+            {
+                "wa_id": "919512777899",
+                "sender_name": "Pilgrim Ravi",
+                "message": "Temple timings",
+                "response": "Open 6am",
+                "created_at": "2026-03-02",
+                "tenant_id": "spiritual",
+            }
+        )
+        # Seed one directory row so the old customers-only path would have
+        # ignored a second chat-only wa_id — both must appear.
+        Repository("customers").insert(
+            {
+                "tenant_id": "spiritual",
+                "wa_id": "918888888888",
+                "name": "Directory User",
+                "phone": "918888888888",
+                "message_count": 1,
+                "first_seen": "2026-02-01",
+                "last_seen": "2026-02-01",
+            }
+        )
+        Repository("chat_history").insert(
+            {
+                "wa_id": "917777777777",
+                "sender_name": "Chat Only",
+                "message": "Hi",
+                "response": "Namaste",
+                "created_at": "2026-03-03",
+                "tenant_id": "spiritual",
+            }
+        )
+
+        result = tops.tenant_list_customers(tenant_id="spiritual", q="", limit=200)
+        by_wa = {row["wa_id"]: row for row in result["customers"]}
+        self.assertIn("919512777899", by_wa)
+        self.assertIn("918888888888", by_wa)
+        self.assertIn("917777777777", by_wa)
+        pilgrim = by_wa["919512777899"]
+        self.assertEqual(pilgrim["name"], "Pilgrim Ravi")
+        self.assertEqual(pilgrim["mobile"], "919512777899")
+        self.assertEqual(pilgrim["total_orders"], 0)
+        self.assertEqual(pilgrim["total_spent"], 0.0)
+        self.assertGreaterEqual(pilgrim["message_count"], 2)
+        chat_only = by_wa["917777777777"]
+        self.assertEqual(chat_only["name"], "Chat Only")
+        self.assertEqual(chat_only["mobile"], "917777777777")
+        self.assertEqual(chat_only["total_orders"], 0)
+
     def test_orders_and_aggregates_exclude_other_and_unowned_rows(self):
         a = tops.tenant_list_orders(
             tenant_id="tenant-a", status=None, order_type=None, payment_status=None, q="", limit=200

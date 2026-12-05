@@ -211,7 +211,11 @@ def build_tenant_customer(wa_id: str, tenant_id: str, conn=None) -> dict:
             or sender_name
             or wa_id
         )
-        mobile_value = mobile or (cust.get("phone") if cust else None)
+        # WhatsApp id is the phone when no order/profile phone exists —
+        # important for spiritual / chat-only tenants with no orders.
+        mobile_value = mobile or (cust.get("phone") if cust else None) or wa_id
+        chat_count = _mongo_count("chat_history", wa_id, tenant_id=tenant_id)
+        message_count = (cust.get("message_count") if cust else None) or chat_count or 0
         order_count = _mongo_count("orders", wa_id, tenant_id=tenant_id)
         complaint_count = _mongo_count("complaints", wa_id, tenant_id=tenant_id)
         open_complaints = _mongo_count(
@@ -224,6 +228,15 @@ def build_tenant_customer(wa_id: str, tenant_id: str, conn=None) -> dict:
         for order in Repository("orders").find({"tenant_id": tenant_id, "wa_id": wa_id}):
             if str(order.get("status") or "") not in ("cancelled", "returned"):
                 spent += float(order.get("total_amount") or 0)
+        first_seen = (cust.get("first_seen") if cust else None) or None
+        if not first_seen:
+            first_chat = Repository("chat_history").find(
+                {"tenant_id": tenant_id, "wa_id": wa_id},
+                sort=[("created_at", 1)],
+                limit=1,
+            )
+            if first_chat:
+                first_seen = first_chat[0].get("created_at")
         return {
             "wa_id": wa_id,
             "name": name,
@@ -233,8 +246,8 @@ def build_tenant_customer(wa_id: str, tenant_id: str, conn=None) -> dict:
             "state": (cust.get("state") if cust else None) or None,
             "company": (cust.get("company") if cust else None) or None,
             "language": (cust.get("language") if cust else None) or None,
-            "message_count": (cust.get("message_count") if cust else None) or 0,
-            "first_seen": (cust.get("first_seen") if cust else None) or None,
+            "message_count": message_count,
+            "first_seen": first_seen,
             "total_orders": order_count,
             "total_complaints": complaint_count,
             "open_complaints": open_complaints,
@@ -272,10 +285,17 @@ def build_tenant_customer(wa_id: str, tenant_id: str, conn=None) -> dict:
         or (sender_name["sender_name"] if sender_name else None)
         or wa_id
     )
+    # WhatsApp id is the phone when no order/profile phone exists.
     mobile_value = (
         (mobile["customer_mobile"] if mobile else None)
         or (cust["phone"] if cust and cust["phone"] else None)
+        or wa_id
     )
+    chat_count = conn.execute(
+        "SELECT COUNT(*) AS c FROM chat_history WHERE tenant_id = ? AND wa_id = ?",
+        (tenant_id, wa_id),
+    ).fetchone()["c"] or 0
+    message_count = (cust["message_count"] if cust and cust["message_count"] else None) or chat_count or 0
     order_count = conn.execute(
         "SELECT COUNT(*) AS c FROM orders WHERE tenant_id = ? AND wa_id = ?",
         (tenant_id, wa_id),
@@ -306,6 +326,14 @@ def build_tenant_customer(wa_id: str, tenant_id: str, conn=None) -> dict:
            )""",
         (tenant_id, wa_id, tenant_id, wa_id, tenant_id, wa_id, tenant_id, wa_id),
     ).fetchone()["l"]
+    first_seen = (cust["first_seen"] if cust else None) or None
+    if not first_seen:
+        first_chat = conn.execute(
+            """SELECT MIN(created_at) AS f FROM chat_history
+               WHERE tenant_id = ? AND wa_id = ?""",
+            (tenant_id, wa_id),
+        ).fetchone()
+        first_seen = first_chat["f"] if first_chat else None
     return {
         "wa_id": wa_id,
         "name": name,
@@ -315,8 +343,8 @@ def build_tenant_customer(wa_id: str, tenant_id: str, conn=None) -> dict:
         "state": (cust["state"] if cust else None) or None,
         "company": (cust["company"] if cust else None) or None,
         "language": (cust["language"] if cust else None) or None,
-        "message_count": (cust["message_count"] if cust else None) or 0,
-        "first_seen": (cust["first_seen"] if cust else None) or None,
+        "message_count": message_count,
+        "first_seen": first_seen,
         "total_orders": order_count,
         "total_complaints": complaint_count,
         "open_complaints": open_complaints,
@@ -345,64 +373,31 @@ def list_global_customers(*, q: str = "", limit: int = 200) -> dict:
 
 
 def list_tenant_customers(*, tenant_id: str, q: str = "", limit: int = 200) -> dict:
+    """List everyone who contacted this tenant.
+
+    Always unions ``chat_history`` (and orders/complaints/user_states/customers)
+    so spiritual / non-order tenants still show WhatsApp users by number, name,
+    and message activity — even when ``total_orders`` is 0.
+    """
     tables = ("orders", "complaints", "chat_history", "user_states", "customers")
     needle = q.strip().lower()
     limit = max(1, min(int(limit or 200), 500))
     customers = []
+    # Always include chat messengers — do not stop at the customers directory
+    # alone (that missed chat-only users on spiritual / no-order tenants).
+    wa_ids = sorted(_wa_set_from_tables(tables, tenant_id=tenant_id))
+    # Hard cap builds — full per-wa_id aggregates are expensive at large scale.
+    wa_ids = wa_ids[: max(limit * 2, limit)]
     if use_mongodb():
-        from .mongo import Repository
-
-        # Prefer the customers collection (indexed by tenant) before N+1 aggregates.
-        seeded = list(
-            Repository("customers").find_all(
-                {"tenant_id": tenant_id},
-                sort=[("last_seen", -1), ("first_seen", -1)],
-                limit=limit * 3 if needle else limit,
-            )
-        )
-        if seeded:
-            for cust in seeded:
-                wa_id = str(cust.get("wa_id") or "").strip()
-                if not wa_id:
-                    continue
-                row = {
-                    "wa_id": wa_id,
-                    "name": cust.get("name") or wa_id,
-                    "mobile": cust.get("phone") or None,
-                    "email": cust.get("email") or None,
-                    "city": cust.get("city") or None,
-                    "state": cust.get("state") or None,
-                    "company": cust.get("company") or None,
-                    "language": cust.get("language") or None,
-                    "message_count": cust.get("message_count") or 0,
-                    "first_seen": cust.get("first_seen") or None,
-                    "last_active": cust.get("last_seen") or cust.get("first_seen") or None,
-                    "total_orders": 0,
-                    "total_complaints": 0,
-                    "open_complaints": 0,
-                    "total_spent": 0.0,
-                }
-                if needle and not any(
-                    needle in str(value or "").lower()
-                    for value in (wa_id, row.get("name"), row.get("mobile"))
-                ):
-                    continue
-                customers.append(row)
-                if len(customers) >= limit:
-                    break
-        else:
-            wa_ids = sorted(_wa_set_from_tables(tables, tenant_id=tenant_id))
-            # Hard cap builds — full per-wa_id aggregates are what made /customers take minutes.
-            for wa_id in wa_ids[: max(limit * 2, limit)]:
-                row = build_tenant_customer(wa_id, tenant_id)
-                if needle and not any(
-                    needle in str(value or "").lower()
-                    for value in (wa_id, row.get("name"), row.get("mobile"))
-                ):
-                    continue
-                customers.append(row)
+        for wa_id in wa_ids:
+            row = build_tenant_customer(wa_id, tenant_id)
+            if needle and not any(
+                needle in str(value or "").lower()
+                for value in (wa_id, row.get("name"), row.get("mobile"))
+            ):
+                continue
+            customers.append(row)
     else:
-        wa_ids = sorted(_wa_set_from_tables(tables, tenant_id=tenant_id))
         conn = get_db()
         try:
             for wa_id in wa_ids:

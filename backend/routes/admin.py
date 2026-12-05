@@ -4,11 +4,11 @@ import base64
 import logging
 import uuid
 import asyncio
-from typing import List
+from typing import List, Optional
 from pathlib import Path
 from fastapi import APIRouter, Body, UploadFile, File, HTTPException, Depends, Query, Request, Form, BackgroundTasks
 from fastapi.responses import JSONResponse, FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from database import (
     get_files_summary, delete_file_chunks, delete_knowledge_base_file, save_chunks, get_db, get_db_context,
     list_admin_files, list_products, get_products_by_category, save_admin_file, delete_admin_file,
@@ -331,8 +331,17 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
             detail=f"Unsupported page '{body.page}'",
         )
 
+    # Edit flag (setup bot): false while the selected company is still in
+    # its first onboarding; true from the second call onwards — onboarding
+    # is complete, so this call is for CHANGING the existing setup, and the
+    # panel should open the setup in edit mode.
+    edit = bool(data.get("onboarding_complete")) if canonical == "setup_chatbot" else False
+    if canonical == "setup_chatbot":
+        data = {**data, "edit": edit}
+
     return {
         "page": canonical,
+        "edit": edit,
         "selection": selection,
         "data": data,
     }
@@ -421,6 +430,13 @@ def _reset_mongo_client() -> None:
     except Exception:
         logger.debug("mongo client reset skipped", exc_info=True)
 
+
+class DashboardOverviewRequest(BaseModel):
+    """Optional body for dashboard overview. ``user_id`` is super-admin only."""
+    model_config = ConfigDict(extra="ignore")
+    user_id: Optional[int] = None
+
+
 @router.post("/dashboard/overview")
 def dashboard_overview(
     days: int = Query(7, ge=1, le=90),
@@ -429,6 +445,7 @@ def dashboard_overview(
     customers_limit: int = Query(50, ge=1, le=200),
     chat_limit: int = Query(100, ge=1, le=500),
     errors_limit: int = Query(50, ge=1, le=200),
+    body: DashboardOverviewRequest = Body(default_factory=DashboardOverviewRequest),
     current_admin: dict = Depends(get_current_admin),
 ):
     """One call for the whole Dashboard page.
@@ -436,6 +453,10 @@ def dashboard_overview(
     Returns metrics + inbox / chats / crawl / customers / errors / tenant /
     Send2 / change-requests / tenants list / identity. Each section is
     isolated — a failure degrades to empty defaults so the page still loads.
+
+    Super admin may pass ``user_id`` (company admin from the dropdown) to
+    scope every section to that company. Without ``user_id`` the response
+    stays platform-wide — exactly as before.
     """
     # Coerce Query() defaults when the function is called outside FastAPI
     # (unit tests / scripts pass only current_admin).
@@ -448,8 +469,18 @@ def dashboard_overview(
     customers_limit = _as_int(customers_limit, 50)
     chat_limit = _as_int(chat_limit, 100)
     errors_limit = _as_int(errors_limit, 50)
+    # Body() sentinel when called outside FastAPI (unit tests).
+    if not isinstance(body, DashboardOverviewRequest):
+        body = DashboardOverviewRequest()
 
     tenant_id = scoped_tenant_id(current_admin)
+    # Super one-user mode: same target rules as page-data.
+    if (
+        current_admin.get("role") == "super_admin"
+        and body.user_id is not None
+    ):
+        target = _resolve_page_target_admin(body.user_id)
+        tenant_id = target["tenant_id"]
 
     def _safe(label: str, fn, default):
         try:
@@ -664,8 +695,8 @@ def dashboard_overview(
         from shared.tenancy import store as tenancy_store
 
         tenants = list(tenancy_store.list_tenants() or [])
-        role = current_admin.get("role")
-        if role != "super_admin" and tenant_id:
+        # When scoped (tenant admin, or super one-user), only that company.
+        if tenant_id:
             tenants = [t for t in tenants if str(t.get("id") or "") == str(tenant_id)]
         for t in tenants:
             if isinstance(t, dict):

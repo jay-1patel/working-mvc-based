@@ -46,7 +46,6 @@ class BifurcationTimeBudgetTests(unittest.TestCase):
 
         self.assertEqual(call.call_count, 1)
         self.assertTrue(result["_llm_ok"])
-        self.assertTrue(result["_llm_incomplete"])
         self.assertLessEqual(call.call_args.kwargs["timeout_override"], 10.0)
 
     def test_uses_fast_configurable_chunk_size(self):

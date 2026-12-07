@@ -58,7 +58,7 @@ try:  # backend/ on sys.path (the normal import mode)
         deactivate_session_button, delete_template, get_button_click_stats, get_button_clicks, get_session_button, get_template, list_session_buttons, list_templates, log_button_click, save_session_button, save_template, trigger_session_button,
     )
     from db.search import (  # noqa: F401
-        search_faq_db, search_knowledge_base_db,
+        insert_source_chunks, search_faq_db, search_knowledge_base_db, search_source_chunks,
     )
     from db.admins import (  # noqa: F401
         _chat_message_to_dict, _parse_admin_file_row, clear_admin_otp, count_admins, count_admins_by_role, count_tenant_admins, create_admin, delete_admin, delete_admin_chat_message, delete_admin_file, delete_chat_message, get_admin_by_id, get_admin_by_username, get_admin_chat_history, get_admin_chat_message_tenant, get_admin_chat_preview, get_admin_file, get_admin_otp, get_admin_record, get_all_admins_except, get_chat_history, get_chat_last_message, list_admin_files, list_admin_records, list_admins, mark_chat_message_deleted, save_admin_chat_message, save_admin_file, save_chat_message, set_admin_otp, soft_delete_message_for_everyone, soft_delete_message_for_user, update_admin, update_admin_email, update_admin_file_status, update_admin_record,
@@ -149,7 +149,7 @@ except ImportError:  # imported as part of the `backend` package
         deactivate_session_button, delete_template, get_button_click_stats, get_button_clicks, get_session_button, get_template, list_session_buttons, list_templates, log_button_click, save_session_button, save_template, trigger_session_button,
     )
     from backend.db.search import (  # noqa: F401
-        search_faq_db, search_knowledge_base_db,
+        insert_source_chunks, search_faq_db, search_knowledge_base_db, search_source_chunks,
     )
     from backend.db.admins import (  # noqa: F401
         _chat_message_to_dict, _parse_admin_file_row, clear_admin_otp, count_admins, count_admins_by_role, count_tenant_admins, create_admin, delete_admin, delete_admin_chat_message, delete_admin_file, delete_chat_message, get_admin_by_id, get_admin_by_username, get_admin_chat_history, get_admin_chat_message_tenant, get_admin_chat_preview, get_admin_file, get_admin_otp, get_admin_record, get_all_admins_except, get_chat_history, get_chat_last_message, list_admin_files, list_admin_records, list_admins, mark_chat_message_deleted, save_admin_chat_message, save_admin_file, save_chat_message, set_admin_otp, soft_delete_message_for_everyone, soft_delete_message_for_user, update_admin, update_admin_email, update_admin_file_status, update_admin_record,

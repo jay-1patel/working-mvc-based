@@ -1,42 +1,42 @@
 [
   {
     "path": "/api/admin/files/upload",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /api/admin/files/upload (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish "
+    "status": 401,
+    "body": "{\"detail\":\"Not authenticated \u2014 send username and session_id (header or JSON body)\"}"
   },
   {
     "path": "/files/upload",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /files/upload (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish a new conn"
+    "status": 404,
+    "body": "{\"detail\":\"Not Found\",\"error\":\"Not Found\",\"request_id\":\"req_ec7b5743\",\"api\":\"POST /files/upload\"}"
   },
   {
     "path": "/files/image",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /files/image (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish a new conne"
+    "status": 404,
+    "body": "{\"detail\":\"Not Found\",\"error\":\"Not Found\",\"request_id\":\"req_4619320e\",\"api\":\"POST /files/image\"}"
   },
   {
     "path": "/api/tenants/1/kb/upload",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /api/tenants/1/kb/upload (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish"
+    "status": 401,
+    "body": "{\"detail\":\"Not authenticated \u2014 send username and session_id (header or JSON body)\"}"
   },
   {
     "path": "/offerings/upload-pdf",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /offerings/upload-pdf (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish a "
+    "status": 404,
+    "body": "{\"detail\":\"Not Found\",\"error\":\"Not Found\",\"request_id\":\"req_4afa7270\",\"api\":\"POST /offerings/upload-pdf\"}"
   },
   {
     "path": "/brochures/upload",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /brochures/upload (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish a new "
+    "status": 404,
+    "body": "{\"detail\":\"Not Found\",\"error\":\"Not Found\",\"request_id\":\"req_ac3b4fe9\",\"api\":\"POST /brochures/upload\"}"
   },
   {
     "path": "/upload/image",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /upload/image (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish a new conn"
+    "status": 404,
+    "body": "{\"detail\":\"Not Found\",\"error\":\"Not Found\",\"request_id\":\"req_4d81b621\",\"api\":\"POST /upload/image\"}"
   },
   {
     "path": "/upload/logo",
-    "status": null,
-    "error": "HTTPConnectionPool(host='127.0.0.1', port=9000): Max retries exceeded with url: /upload/logo (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=9000): Failed to establish a new conne"
+    "status": 404,
+    "body": "{\"detail\":\"Not Found\",\"error\":\"Not Found\",\"request_id\":\"req_aea23a3a\",\"api\":\"POST /upload/logo\"}"
   }
 ]

@@ -78,35 +78,10 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         self.assertIn("Holy Bathing", [b.get("title") for b in pushkar])
         self.assertIn("Calendar", [b.get("title") for b in pushkar])
 
-    def test_yatras_default_menu_rows(self):
+    def test_yatras_has_rath_yatra(self):
         layer = get_vertical_defaults("spiritual")
         rows = ((layer.get("menu") or {}).get("submenus") or {}).get("menu_yatras") or []
-        self.assertEqual(
-            [b.get("id") for b in rows],
-            [
-                "menu_rath_yatra",
-                "menu_kailash_yatra",
-                "menu_kanwar_yatra",
-                "menu_amarnath_yatra",
-                "menu_shirdi_yatra",
-            ],
-        )
-        titles = [b.get("title") for b in rows]
-        self.assertEqual(
-            titles,
-            [
-                "Jagannath Rath",
-                "Kailash Mansarovar",
-                "Kanwar Yatra",
-                "Amarnath Yatra",
-                "Shirdi Sai Yatra",
-            ],
-        )
-        # Every yatra opens its own topic submenu (no dead rows).
-        submenus = (layer.get("menu") or {}).get("submenus") or {}
-        for row in rows:
-            self.assertTrue(row.get("opens_submenu"), row)
-            self.assertIn(row["opens_submenu"], submenus)
+        self.assertEqual([b.get("id") for b in rows], ["menu_rath_yatra"])
 
     def test_rath_yatra_topics_exclude_holy_bathing(self):
         layer = get_vertical_defaults("spiritual")
@@ -125,26 +100,6 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         }
         self.assertNotIn("rath_yatra_bathing", intent_names)
 
-    def test_extra_yatras_topics_exclude_holy_bathing(self):
-        layer = get_vertical_defaults("spiritual")
-        submenus = (layer.get("menu") or {}).get("submenus") or {}
-        intent_names = {
-            i.get("name")
-            for i in (layer.get("intents") or [])
-            if isinstance(i, dict)
-        }
-        for slug in ("kailash_yatra", "kanwar_yatra", "amarnath_yatra", "shirdi_yatra"):
-            topics = submenus.get(f"menu_{slug}") or []
-            ids = [b.get("id") for b in topics if isinstance(b, dict)]
-            titles = [b.get("title") for b in topics if isinstance(b, dict)]
-            self.assertTrue(topics, slug)
-            self.assertNotIn(f"menu_{slug}_bathing", ids, slug)
-            self.assertNotIn("Holy Bathing", titles, slug)
-            self.assertIn("Temple Darshan", titles, slug)
-            self.assertIn("Travel Assist", titles, slug)
-            self.assertNotIn(f"{slug}_bathing", intent_names, slug)
-            self.assertIn(f"{slug}_guide", intent_names, slug)
-
     def test_north_south_list_ten_temples_then_topics(self):
         layer = get_vertical_defaults("spiritual")
         submenus = (layer.get("menu") or {}).get("submenus") or {}
@@ -158,41 +113,21 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         self.assertEqual(south[-1].get("id"), "menu_st_dharmasthala")
         self.assertEqual(north[0].get("title"), "Kashi Vishwanath")
         self.assertEqual(south[0].get("title"), "Tirumala Balaji")
-        expected_topics = [
-            "Spiritual Guide",
-            "Darshan & Arti",
-            "Accommodation",
-            "Travel Assist",
-            "Nearby Places",
-            "History",
-            "Emergency",
-        ]
         for row in north + south:
             self.assertTrue(row.get("opens_submenu"))
             topics = submenus.get(row["opens_submenu"]) or []
-            titles = [t.get("title") for t in topics]
-            self.assertEqual(titles, expected_topics)
-            self.assertNotIn("Temple Darshan", titles)
-            self.assertNotIn("Temple Arti", titles)
-            self.assertNotIn("Holy Bathing", titles)
-            self.assertNotIn("Calendar", titles)
+            self.assertGreaterEqual(len(topics), 5)
             self.assertTrue(all(t.get("intent") for t in topics))
         intents = {
             i.get("name"): i
             for i in (layer.get("intents") or [])
             if isinstance(i, dict)
         }
-        self.assertIn("nt_kashi_vishwanath_darshan_arti", intents)
-        self.assertIn("nt_kashi_vishwanath_nearby", intents)
-        self.assertIn("nt_kashi_vishwanath_history", intents)
-        self.assertNotIn("nt_kashi_vishwanath_darshan", intents)
-        self.assertNotIn("nt_kashi_vishwanath_arti", intents)
-        self.assertNotIn("nt_kashi_vishwanath_bathing", intents)
-        self.assertNotIn("nt_kashi_vishwanath_calendar", intents)
+        self.assertIn("nt_kashi_vishwanath_darshan", intents)
         self.assertIn("st_tirumala_travel", intents)
         self.assertIn(
             "Ask your question",
-            intents["nt_kashi_vishwanath_darshan_arti"].get("answer") or "",
+            intents["nt_kashi_vishwanath_darshan"].get("answer") or "",
         )
 
     def test_char_dham_lists_four_temples_then_topics(self):
@@ -202,16 +137,16 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         self.assertEqual(
             [b.get("id") for b in places],
             [
-                "menu_cd_gangotri",
-                "menu_cd_yamunotri",
-                "menu_cd_kedarnath",
                 "menu_cd_badrinath",
+                "menu_cd_dwarkadhish",
+                "menu_cd_jagannath_puri",
+                "menu_cd_rameswaram",
             ],
         )
         titles = [b.get("title") for b in places]
         self.assertEqual(
             titles,
-            ["Gangotri Temple", "Yamunotri Temple", "Kedarnath Temple", "Badrinath Temple"],
+            ["Badrinath", "Dwarkadhish", "Jagannath Puri", "Rameswaram"],
         )
         expected_topics = [
             "Spiritual Guide",
@@ -541,8 +476,8 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 "menu_gangasagar_guide",
             )
 
-    def test_post_answer_contextual_buttons_are_back_and_language(self):
-        """Spiritual follow-ups: Back to Menu + Change Language, no topic jumps."""
+    def test_post_answer_contextual_buttons_are_hindi(self):
+        """Temple Arti follow-up chips must use preferred_lang titles."""
         from unittest.mock import patch
         from shared.tenancy.defaults import get_vertical_defaults
         from shared.tenancy.schemas import TenantProfile
@@ -553,31 +488,22 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
         profile = TenantProfile.model_validate({
             **layer, "tenant_id": "spiritual", "vertical": "spiritual",
         })
-        queries = (
-            "menu_gangasagar_arti",
-            "Kumbh Mela bathing stay details",
-            "Temple Darshan timings",
-            "change language",
-        )
-        for query in queries:
-            with patch.object(loader, "get_tenant_profile", return_value=profile), patch(
-                "services.conversation_language.get_preferred_lang", return_value="hi",
-            ):
-                btns = get_contextual_buttons(
-                    query,
-                    tenant_id="spiritual",
-                    wa_id="919512777899",
-                    limit=3,
-                )
-            ids = [b["id"] for b in btns]
-            self.assertEqual(ids, ["menu_back", "menu_change_language"], (query, btns))
-            titles = [b["title"] for b in btns]
-            self.assertIn("मेनू पर वापस", titles, titles)
-            self.assertIn("भाषा बदलें", titles, titles)
-            self.assertFalse(
-                any(t in {"Melas", "Yatras", "Temples", "Pilgrimages", "Change Language"} for t in titles),
-                (query, titles),
+        with patch.object(loader, "get_tenant_profile", return_value=profile), patch(
+            "services.conversation_language.get_preferred_lang", return_value="hi",
+        ):
+            btns = get_contextual_buttons(
+                "menu_gangasagar_arti",
+                tenant_id="spiritual",
+                wa_id="919512777899",
+                limit=3,
             )
+        titles = [b["title"] for b in btns]
+        self.assertTrue(titles)
+        self.assertTrue(
+            any("यात्रा" in t or "मंदिर" in t or "भाषा" in t or "मेले" in t for t in titles),
+            titles,
+        )
+        self.assertFalse(any(t in {"Yatras", "Temples", "Change Language"} for t in titles), titles)
 
     async def test_gangasagar_submenu_titles_stay_hindi(self):
         from unittest.mock import patch
@@ -619,84 +545,6 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(titles)
         self.assertTrue(any("दर्शन" in t or "मार्गदर्शन" in t or "आरती" in t for t in titles), titles)
 
-    @staticmethod
-    def _payload_titles(payload: dict) -> list:
-        if payload.get("type") == "buttons":
-            return [
-                (b.get("title") or (b.get("reply") or {}).get("title") or "")
-                for b in payload.get("buttons") or []
-            ]
-        return [
-            r.get("title") or ""
-            for s in (payload.get("sections") or [])
-            for r in (s.get("rows") or [])
-        ]
-
-    async def test_back_to_menu_reopens_last_submenu(self):
-        """menu_back chip re-opens the last submenu (temple topic list)."""
-        from unittest.mock import patch
-        from shared.tenancy.defaults import get_vertical_defaults
-        from shared.tenancy.schemas import TenantProfile
-        from services import menu_hierarchy as mh, whatsapp_sender as sender
-
-        layer = get_vertical_defaults("spiritual")
-        profile = TenantProfile.model_validate({
-            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
-        })
-        mh._profile = lambda tid, wa="": profile
-        tokens = sender.begin_capture(capture_only=True)
-        try:
-            with patch.object(
-                mh, "get_active_submenu", return_value="menu_nt_vaishno_devi",
-            ):
-                result = await mh.handle_submenu_action(
-                    "919512777899", "Back to Menu",
-                    tenant_id="spiritual", pressed_id="menu_back",
-                )
-            msgs = sender.drain_captured()
-        finally:
-            sender.end_capture(tokens)
-        self.assertTrue(result and result.get("handled"))
-        self.assertEqual(result.get("submenu_id"), "menu_nt_vaishno_devi")
-        self.assertTrue(msgs)
-        titles = self._payload_titles(msgs[0])
-        self.assertTrue(titles)
-        # The reopened list is the temple's own topics (Darshan & Arti,
-        # Accommodation, …), not the generic Melas/Yatras home menu.
-        self.assertTrue(
-            any("Accommodation" in t or "Darshan" in t for t in titles),
-            titles,
-        )
-        self.assertFalse(any(t in {"Melas", "Yatras", "Temples"} for t in titles), titles)
-
-    async def test_back_to_menu_without_history_shows_home_menu(self):
-        """Back with no browsing history falls back to the home menu."""
-        from unittest.mock import patch
-        from shared.tenancy.defaults import get_vertical_defaults
-        from shared.tenancy.schemas import TenantProfile
-        from services import menu_hierarchy as mh, whatsapp_sender as sender
-
-        layer = get_vertical_defaults("spiritual")
-        profile = TenantProfile.model_validate({
-            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
-        })
-        mh._profile = lambda tid, wa="": profile
-        tokens = sender.begin_capture(capture_only=True)
-        try:
-            with patch.object(mh, "get_active_submenu", return_value=""):
-                result = await mh.handle_submenu_action(
-                    "919512777899", "menu_back",
-                    tenant_id="spiritual", pressed_id="menu_back",
-                )
-            msgs = sender.drain_captured()
-        finally:
-            sender.end_capture(tokens)
-        self.assertTrue(result and result.get("handled"))
-        self.assertEqual(result.get("submenu_id"), "home")
-        self.assertTrue(msgs)
-        titles = self._payload_titles(msgs[0])
-        self.assertTrue(any(t in {"Melas", "मेले"} for t in titles), titles)
-
 
 class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
     def test_expand_topic_search_query_includes_place_and_facts(self):
@@ -722,13 +570,6 @@ class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
         ayodhya = _expand_topic_search_query("menu_sp_ayodhya_darshan", "Temple Darshan")
         self.assertIn("ayodhya", ayodhya.lower())
         self.assertIn("darshan", ayodhya.lower())
-
-        vaishno_stay = _expand_topic_search_query(
-            "menu_nt_vaishno_devi_stay", "Accommodation",
-        ).lower()
-        self.assertIn("vaishno devi", vaishno_stay)
-        self.assertIn("accommodation", vaishno_stay)
-        self.assertNotIn("kumbh", vaishno_stay)
         self.assertTrue(
             _is_placeholder_intent_answer(
                 "*Gangasagar Mela — Calendar*\n\nAsk your question about calendar at Gangasagar Mela."

@@ -4,11 +4,11 @@ import base64
 import logging
 import uuid
 import asyncio
-from typing import List, Optional
+from typing import List
 from pathlib import Path
 from fastapi import APIRouter, Body, UploadFile, File, HTTPException, Depends, Query, Request, Form, BackgroundTasks
 from fastapi.responses import JSONResponse, FileResponse, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from database import (
     get_files_summary, delete_file_chunks, delete_knowledge_base_file, save_chunks, get_db, get_db_context,
     list_admin_files, list_products, get_products_by_category, save_admin_file, delete_admin_file,
@@ -120,9 +120,9 @@ class PageDataRequest(BaseModel):
 
 
 def _resolve_page_target_admin(user_id: int | None) -> dict:
-    """Load the selected company admin; refuse missing / platform targets."""
+    """Load the selected company admin; refuse missing / platform / disabled targets."""
     from database import get_admin_by_id
-    from routes.auth import _is_customer_care, _public_username
+    from routes.auth import _is_customer_care, _public_username, _reject_if_disabled
 
     if user_id is None:
         raise HTTPException(status_code=400, detail="user_id is required")
@@ -139,6 +139,8 @@ def _resolve_page_target_admin(user_id: int | None) -> dict:
     tid = str(target.get("tenant_id") or "").strip()
     if not tid:
         raise HTTPException(status_code=400, detail=f"Admin user_id={uid} has no tenant_id")
+    # Soft-disabled admin/tenant stays visible in dropdowns, but page data is blocked.
+    _reject_if_disabled(target)
     return {
         "user_id": uid,
         "username": _public_username(target.get("username")),
@@ -331,17 +333,8 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
             detail=f"Unsupported page '{body.page}'",
         )
 
-    # Edit flag (setup bot): false while the selected company is still in
-    # its first onboarding; true from the second call onwards — onboarding
-    # is complete, so this call is for CHANGING the existing setup, and the
-    # panel should open the setup in edit mode.
-    edit = bool(data.get("onboarding_complete")) if canonical == "setup_chatbot" else False
-    if canonical == "setup_chatbot":
-        data = {**data, "edit": edit}
-
     return {
         "page": canonical,
-        "edit": edit,
         "selection": selection,
         "data": data,
     }
@@ -430,13 +423,6 @@ def _reset_mongo_client() -> None:
     except Exception:
         logger.debug("mongo client reset skipped", exc_info=True)
 
-
-class DashboardOverviewRequest(BaseModel):
-    """Optional body for dashboard overview. ``user_id`` is super-admin only."""
-    model_config = ConfigDict(extra="ignore")
-    user_id: Optional[int] = None
-
-
 @router.post("/dashboard/overview")
 def dashboard_overview(
     days: int = Query(7, ge=1, le=90),
@@ -445,7 +431,6 @@ def dashboard_overview(
     customers_limit: int = Query(50, ge=1, le=200),
     chat_limit: int = Query(100, ge=1, le=500),
     errors_limit: int = Query(50, ge=1, le=200),
-    body: DashboardOverviewRequest = Body(default_factory=DashboardOverviewRequest),
     current_admin: dict = Depends(get_current_admin),
 ):
     """One call for the whole Dashboard page.
@@ -453,10 +438,6 @@ def dashboard_overview(
     Returns metrics + inbox / chats / crawl / customers / errors / tenant /
     Send2 / change-requests / tenants list / identity. Each section is
     isolated — a failure degrades to empty defaults so the page still loads.
-
-    Super admin may pass ``user_id`` (company admin from the dropdown) to
-    scope every section to that company. Without ``user_id`` the response
-    stays platform-wide — exactly as before.
     """
     # Coerce Query() defaults when the function is called outside FastAPI
     # (unit tests / scripts pass only current_admin).
@@ -469,18 +450,8 @@ def dashboard_overview(
     customers_limit = _as_int(customers_limit, 50)
     chat_limit = _as_int(chat_limit, 100)
     errors_limit = _as_int(errors_limit, 50)
-    # Body() sentinel when called outside FastAPI (unit tests).
-    if not isinstance(body, DashboardOverviewRequest):
-        body = DashboardOverviewRequest()
 
     tenant_id = scoped_tenant_id(current_admin)
-    # Super one-user mode: same target rules as page-data.
-    if (
-        current_admin.get("role") == "super_admin"
-        and body.user_id is not None
-    ):
-        target = _resolve_page_target_admin(body.user_id)
-        tenant_id = target["tenant_id"]
 
     def _safe(label: str, fn, default):
         try:
@@ -695,8 +666,8 @@ def dashboard_overview(
         from shared.tenancy import store as tenancy_store
 
         tenants = list(tenancy_store.list_tenants() or [])
-        # When scoped (tenant admin, or super one-user), only that company.
-        if tenant_id:
+        role = current_admin.get("role")
+        if role != "super_admin" and tenant_id:
             tenants = [t for t in tenants if str(t.get("id") or "") == str(tenant_id)]
         for t in tenants:
             if isinstance(t, dict):
@@ -1623,12 +1594,29 @@ def decode_attachment_body(data: dict) -> tuple[str, bytes, str | None]:
         )
     return filename, content, data.get("media_type")
 
-async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
+def _form_text(form, *keys: str) -> str | None:
+    """First non-empty plain form field among ``keys`` (skips UploadFile values)."""
+    for key in keys:
+        value = form.get(key)
+        if value is None or hasattr(value, "read"):
+            continue
+        text = str(value).strip()
+        if text:
+            return text
+    return None
+
+
+async def read_attachment_upload(
+    request,
+) -> tuple[str, bytes, str | None, dict]:
     """Read an inbox/chat attachment from multipart ``file`` or JSON+base64.
 
     Preferred: ``multipart/form-data`` with field ``file`` (raw bytes).
+    Optional form/JSON fields: ``wa_id`` / ``wab_id``, ``message``.
     Also accepted: ``application/json`` body
-    ``{filename, content (base64), media_type?}`` — used by older clients / curl.
+    ``{filename, content (base64), media_type?, wa_id?, message?}``.
+
+    Returns ``(filename, content, media_type, extras)``.
     """
     content_type = (request.headers.get("content-type") or "").lower()
     logger.info(
@@ -1663,7 +1651,11 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
                 status_code=413,
                 detail=f"Attachments must be under {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB",
             )
-        return filename, content, media_type
+        extras = {
+            "wa_id": _form_text(form, "wa_id", "wab_id", "waId"),
+            "message": _form_text(form, "message", "caption", "text") or "",
+        }
+        return filename, content, media_type, extras
 
     if "application/json" in content_type:
         try:
@@ -1678,13 +1670,24 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
                 status_code=400,
                 detail="JSON body must be an object with filename and content",
             )
-        return decode_attachment_body(data)
+        filename, content, media_type = decode_attachment_body(data)
+        extras = {
+            "wa_id": str(
+                data.get("wa_id")
+                or data.get("wab_id")
+                or data.get("waId")
+                or ""
+            ).strip()
+            or None,
+            "message": str(data.get("message") or data.get("caption") or data.get("text") or "").strip(),
+        }
+        return filename, content, media_type, extras
 
     raise HTTPException(
         status_code=400,
         detail=(
             "Send multipart/form-data field 'file', or JSON "
-            "{filename, content (base64), media_type?}"
+            "{filename, content (base64), media_type?, wa_id?, message?}"
             f" (got content-type={content_type[:60] or 'missing'})"
         ),
     )

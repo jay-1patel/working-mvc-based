@@ -36,7 +36,6 @@ VERTICAL_INFO = [
     {"slug": "banking", "title": "Banking & Insurance Services", "icon": "💳"},
     {"slug": "finance", "title": "Finance, Accounting & Tax Advisory", "icon": "📊"},
     {"slug": "automotive", "title": "Automotive OEM & Dealers", "icon": "🚗"},
-    {"slug": "spiritual", "title": "Spiritual & Pilgrimage Guidance", "icon": "🕉️"},
     {"slug": "generic", "title": "General Business & Enterprise Services", "icon": "📦"},
 ]
 

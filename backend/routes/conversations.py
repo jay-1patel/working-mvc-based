@@ -455,8 +455,17 @@ def reply_to_customer(
     send_as_media = bool(attach_url) and (
         attach_type in ("image", "document")
         or attach_media_type.startswith("image/")
-        or attach_media_type in ("application/pdf", "application/octet-stream")
-        or attach_url.lower().endswith((".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp"))
+        or attach_media_type in (
+            "application/pdf",
+            "application/octet-stream",
+            "text/csv",
+            "text/plain",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        or attach_url.lower().endswith(
+            (".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".csv", ".txt", ".xls", ".xlsx", ".doc", ".docx")
+        )
     )
     if attach_url and not send_as_media:
         line = f"\U0001F4CE {attach_name}: {attach_url}"
@@ -580,12 +589,40 @@ async def attach_inbox_file(
     """Host a file on the public application domain for WhatsApp delivery.
 
     Accepts multipart ``file`` (preferred) or JSON ``{filename, content}`` base64.
+    Optional ``wa_id`` (also ``wab_id``) + ``message``: after upload, send to that
+    WhatsApp number in the same request (same rules as ``/inbox/reply``).
     """
     from routes.admin import read_attachment_upload, store_chat_attachment
 
-    _principal, _tenant_id = _flat_principal(request, credentials, "view_inbox")
-    filename, content, media_type = await read_attachment_upload(request)
-    return await store_chat_attachment(filename, content, media_type)
+    principal, tenant_id = _flat_principal(request, credentials, "view_inbox")
+    filename, content, media_type, extras = await read_attachment_upload(request)
+    stored = await store_chat_attachment(filename, content, media_type)
+
+    wa_id = str((extras or {}).get("wa_id") or "").strip()
+    if not wa_id:
+        return stored
+
+    message = str((extras or {}).get("message") or "").strip()
+    send_result = reply_to_customer(
+        InboxReplyRequest(
+            wa_id=wa_id,
+            message=message,
+            attachment={
+                "url": stored.get("url"),
+                "type": stored.get("type"),
+                "media_type": stored.get("media_type"),
+                "name": stored.get("name") or filename,
+            },
+        ),
+        request,
+        credentials,
+    )
+    return {
+        **stored,
+        "wa_id": wa_id,
+        "sent": bool(send_result.get("sent")),
+        "status": send_result.get("status") or "ok",
+    }
 
 @flat_router.post("/agents")
 def list_agents(

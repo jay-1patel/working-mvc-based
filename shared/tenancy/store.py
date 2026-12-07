@@ -383,6 +383,43 @@ def get_tenant(tenant_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
+def set_tenant_status(tenant_id: str, status: str) -> bool:
+    """Soft status only — never deletes tenant rows or related data.
+
+    Used when disabling/enabling a company admin so panel + inbound access
+    stop while all stored data remains intact.
+    """
+    tid = str(tenant_id or "").strip()
+    st = str(status or "").strip().lower() or "active"
+    if not tid:
+        return False
+    if use_mongodb():
+        tenants = _mongo_repo("tenants")
+        row = get_tenant(tid)
+        if not row:
+            return False
+        tenants.update(
+            {"id": row["id"]},
+            {"status": st, "updated_at": datetime.now(timezone.utc)},
+        )
+        invalidate(str(row["id"]))
+        return True
+    with _db().get_db_context() as conn:
+        row = conn.execute(
+            "SELECT id FROM tenants WHERE id = ? OR slug = ? OR lower(slug) = lower(?)",
+            (tid, tid, tid.lower()),
+        ).fetchone()
+        if not row:
+            return False
+        rid = row["id"] if isinstance(row, dict) or hasattr(row, "keys") else row[0]
+        conn.execute(
+            "UPDATE tenants SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (st, rid),
+        )
+    invalidate(str(rid))
+    return True
+
+
 def list_tenants(status: Optional[str] = None) -> List[dict]:
     if use_mongodb():
         tenants = _mongo_repo("tenants")

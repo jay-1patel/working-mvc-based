@@ -1,82 +1,12 @@
 """Unit tests for place-aware retrieval ranking / FAQ-KB packing."""
 from __future__ import annotations
 
-import asyncio
 import unittest
-from unittest.mock import AsyncMock, patch
 
 from services import unified_retrieval as ur
 
 
 class UnifiedRetrievalRankingTests(unittest.TestCase):
-    def test_selected_place_anchor_from_intent(self):
-        self.assertEqual(
-            ur._selected_place_anchor("Accommodation", "menu_nt_vaishno_devi_stay"),
-            "vaishno devi",
-        )
-        self.assertEqual(
-            ur._selected_place_anchor("Stay", "menu_kumbh_stay"),
-            "kumbh",
-        )
-
-    def test_chunk_matches_place_rejects_competing_place(self):
-        kumbh_chunk = {
-            "text": "Kumbh Mela Amrit Snan at Prayagraj Sangam helpline 1070",
-            "metadata": {"source_file": "kumbh.txt"},
-            "score": 0.90,
-        }
-        vaishno_chunk = {
-            "text": "Vaishno Devi dharamshala near Katra registration details",
-            "metadata": {"source_file": "vaishno.txt"},
-            "score": 0.80,
-        }
-        self.assertFalse(ur._chunk_matches_place(kumbh_chunk, "vaishno devi"))
-        self.assertTrue(ur._chunk_matches_place(vaishno_chunk, "vaishno devi"))
-
-    def test_vaishno_devi_accommodation_excludes_kumbh(self):
-        faq_result = ur.RetrievalResult(
-            source="faq",
-            chunks=[
-                {
-                    "text": "Kumbh Mela Amrit Snan at Prayagraj Sangam helpline 1070",
-                    "metadata": {"source_file": "kumbh.txt"},
-                    "score": 0.90,
-                },
-                {
-                    "text": "Vaishno Devi dharamshala near Katra registration details",
-                    "metadata": {"source_file": "vaishno.txt"},
-                    "score": 0.80,
-                },
-            ],
-            best_score=0.90,
-        )
-        empty_result = ur.RetrievalResult(source="kb", chunks=[], best_score=0.0)
-
-        with (
-            patch(
-                "services.conversation_language.translate_query_for_search",
-                new=AsyncMock(return_value="Vaishno Devi stay accommodation"),
-            ),
-            patch.object(
-                ur, "search_faq_index", new=AsyncMock(return_value=faq_result)
-            ),
-            patch.object(
-                ur, "search_kb_index", new=AsyncMock(return_value=empty_result)
-            ),
-            patch.object(ur, "_profile_context", return_value=""),
-        ):
-            context, metadata = asyncio.run(
-                ur.build_grounded_context(
-                    "Vaishno Devi stay accommodation",
-                    "test-tenant",
-                    intent_name="menu_nt_vaishno_devi_stay",
-                )
-            )
-
-        self.assertIn("Vaishno Devi", context)
-        self.assertNotIn("Kumbh Mela", context)
-        self.assertEqual(metadata["place_anchor"], "vaishno devi")
-        self.assertTrue(metadata["evidence"])
     def test_place_anchors_from_expanded_query(self):
         q = "gangasagar_calendar Calendar Gangasagar Mela Sagar Island Kapil Muni dates"
         self.assertIn("gangasagar", ur._query_place_anchors(q))

@@ -11,21 +11,21 @@
       "label": "local_path",
       "input": "/uploaded_files/kb/x.jpg",
       "public_base": "SET",
-      "output": "https://tunnel.example/uploaded_files/kb/x.jpg",
+      "output": "https://used-tool-buzz-addresses.trycloudflare.com/uploaded_files/kb/x.jpg",
       "ok": true
     },
     {
       "label": "bare_relative",
       "input": "uploaded_files/kb/x.jpg",
       "public_base": "SET",
-      "output": "uploaded_files/kb/x.jpg",
+      "output": null,
       "ok": true
     },
     {
       "label": "bare_filename",
       "input": "x.jpg",
       "public_base": "SET",
-      "output": "x.jpg",
+      "output": null,
       "ok": true
     },
     {
@@ -53,21 +53,21 @@
       "label": "local_path",
       "input": "/uploaded_files/kb/x.jpg",
       "public_base": "EMPTY",
-      "output": "/uploaded_files/kb/x.jpg",
+      "output": "https://used-tool-buzz-addresses.trycloudflare.com/uploaded_files/kb/x.jpg",
       "ok": true
     },
     {
       "label": "bare_relative",
       "input": "uploaded_files/kb/x.jpg",
       "public_base": "EMPTY",
-      "output": "uploaded_files/kb/x.jpg",
+      "output": null,
       "ok": true
     },
     {
       "label": "bare_filename",
       "input": "x.jpg",
       "public_base": "EMPTY",
-      "output": "x.jpg",
+      "output": null,
       "ok": true
     }
   ],

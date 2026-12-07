@@ -1,0 +1,70 @@
+  1) Status
+
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/spiritual/language-menu/status" \
+    -H "Content-Type: application/json" \
+    -H "username: spiritual" \
+    -H "session_id: 3047_1795513426_b7704aeafa" \
+    -d "{}"
+
+  2) Set (enable, draft only)
+
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/spiritual/language-menu/set" \
+    -H "Content-Type: application/json" \
+    -H "username: spiritual" \
+    -H "session_id:   curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/status" \
+    -H "Content-Type: application/json" \
+    -H "username: spiritual" \
+    -H "session_id: 3047_1795513426_b7704aeafa" \
+    -d "{}"" \
+    -d "{\"enabled\": true, \"publish\": false}"
+
+  3) Set (disable, draft only)
+
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/set" \
+    -H "Content-Type: application/json" \
+    -H "username: $USER" \
+    -H "session_id: $SESSION" \
+    -d "{\"enabled\": false, \"publish\": false}"
+
+  4) Enable (+ publish)
+
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/enable" \
+    -H "Content-Type: application/json" \
+    -H "username: $USER" \
+    -H "session_id: $SESSION" \
+    -d "{\"publish\": true}"
+
+  5) Disable (+ publish)
+
+  curl -s -X POST "http://10.100.100.43:9000/api/admin/tenants/$TENANT/language-menu/disable" \
+    -H "Content-Type: application/json" \
+    -H "username: $USER" \
+    -H "session_id: $SESSION" \
+    -d "{\"publish\": true}"
+    
+    
+  ====================================flow:-
+    WhatsApp (Hindi question)
+          │
+          ▼
+  preferred_lang = hi  (already set)
+          │
+          ▼
+  Retrieval uses raw Hindi query as-is
+    1) Dense:  all-MiniLM-L6-v2  → FAISS
+    2) Sparse: BM25 on Hindi tokens
+    3) RRF fuse → tenant filter
+    4) Rerank: ettin-68m (or BAAI/bge-reranker-base)
+          │
+          ▼
+  Top chunks (usually English FAQ/KB text)
+          │
+          ▼
+  LLM gets:
+    - user message: Hindi
+    - context: retrieved chunks (as stored)
+    - system add-on: "Write the entire reply in Hindi only"
+          │
+          ▼
+  WhatsApp reply in Hindi
+  

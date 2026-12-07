@@ -5,9 +5,9 @@ exception handler in backend/main.py reports every unhandled 500 here, so a
 developer can find the exact failing API from this list (or from the
 X-Request-Id / request_id quoted by the user) instead of grepping logs.
 
-Access: super admins see every tenant's errors (or one tenant when
-``tenant_id`` is set). A tenant admin always sees ONLY their own tenant's
-errors — the login tenant wins over any body/query ``tenant_id``.
+Access: super admins see every tenant's errors. A tenant admin sees ONLY
+their own tenant's errors — the tenant filter is forced to their tenant
+and asking for another tenant is refused with 403.
 """
 
 from typing import Optional
@@ -16,39 +16,25 @@ from collections import defaultdict, deque
 from threading import Lock
 from time import monotonic
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from routes.auth import get_current_admin
 from services.error_reporter import get_error, list_recent_errors, count_errors, report_error
 
 router = APIRouter(tags=["api-errors"])
 
-
-class ErrorsListRequest(BaseModel):
-    """Optional JSON body. ``tenant_id`` filters for super; ignored for admin."""
-    model_config = ConfigDict(extra="ignore")
-    tenant_id: Optional[str] = None
-    limit: Optional[int] = None
-    offset: Optional[int] = None
-    search: Optional[str] = None
-    provider: Optional[str] = None
-    severity: Optional[str] = None
-    http_status: Optional[int] = None
-    since: Optional[str] = None
-    until: Optional[str] = None
-
-
 def _scoped_tenant_id(current_admin: dict, requested_tenant_id: Optional[str]) -> Optional[str]:
     role = current_admin.get("role")
     if role == "super_admin":
-        requested = str(requested_tenant_id or "").strip() or None
-        return requested
+        return requested_tenant_id
     if role == "admin":
         own = str(current_admin.get("tenant_id") or "").strip()
         if not own:
             raise HTTPException(status_code=403, detail="Your admin account is not assigned to a tenant")
-        # Login wins: foreign tenant_id is ignored, never honoured.
+        requested = str(requested_tenant_id or "").strip()
+        if requested and requested != own:
+            raise HTTPException(status_code=403, detail="Admins can only view their own tenant's errors")
         return own
     raise HTTPException(status_code=403, detail="Admin access required")
 
@@ -58,7 +44,6 @@ def list_api_errors(
     provider: Optional[str] = Query(None, description="Filter e.g. api, send2, groq"),
     tenant_id: Optional[str] = Query(None, description="Filter by tenant id"),
     current_admin: dict = Depends(get_current_admin),
-    body: ErrorsListRequest = Body(default_factory=ErrorsListRequest),
     offset: int = 0,
     search: Optional[str] = None,
     severity: Optional[str] = None,
@@ -67,28 +52,7 @@ def list_api_errors(
     until: Optional[str] = None,
 ):
     """Recent API/runtime errors, newest first."""
-    # Body() sentinel when called outside FastAPI (unit tests).
-    if not isinstance(body, ErrorsListRequest):
-        body = ErrorsListRequest()
-    # Body tenant_id preferred when present; Query kept for existing clients.
-    requested = body.tenant_id if body.tenant_id not in (None, "") else tenant_id
-    if body.limit is not None:
-        limit = max(1, min(int(body.limit), 500))
-    if body.offset is not None:
-        offset = int(body.offset)
-    if body.search is not None:
-        search = body.search
-    if body.provider is not None:
-        provider = body.provider
-    if body.severity is not None:
-        severity = body.severity
-    if body.http_status is not None:
-        http_status = body.http_status
-    if body.since is not None:
-        since = body.since
-    if body.until is not None:
-        until = body.until
-    tenant_id = _scoped_tenant_id(current_admin, requested)
+    tenant_id = _scoped_tenant_id(current_admin, tenant_id)
     if offset < 0 or (search and len(search) > 200):
         raise HTTPException(status_code=422, detail='Invalid offset or search length')
     if severity not in (None, '', 'error', 'warning'):

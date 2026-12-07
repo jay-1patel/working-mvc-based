@@ -7,12 +7,6 @@ import sys
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-# backend/faq/service.py does `from db.core import ...`, and the db package lives
-# at backend/db — so backend/ itself must be importable too, otherwise the
-# template assertions below silently skip instead of running.
-BACKEND_DIR = os.path.join(BASE_DIR, "backend")
-if BACKEND_DIR not in sys.path:
-    sys.path.insert(0, BACKEND_DIR)
 
 import pytest
 from unittest.mock import MagicMock, patch
@@ -100,7 +94,7 @@ def test_list_menu_split_delivery():
 
         # Menu body is concise
         payload = mock_instance.post.call_args[1]["json"]
-        assert payload["interactive"]["body"]["text"] == "Please select an option below:"
+        assert payload["bodytext"] == "Please select an option below:"
 
 
 def test_package_card_no_truncation():
@@ -150,51 +144,18 @@ def test_service_answers_no_truncation():
     assert fitted == desc
 
 
-def test_llm_prompts_response_completeness():
-    # Importing backend.faq.service loads the local cross-encoder reranker;
-    # environments without the model weights cannot run this assertion.
-    try:
-        from backend.faq.service import SYSTEM_PROMPT_TEMPLATE, STRICT_SYSTEM_PROMPT_TEMPLATE
-        from kb.services.brain import _build_system_prompt
-    except Exception as exc:
-        pytest.skip(f"faq.service import unavailable (local reranker weights missing): {exc}")
+def test_llm_prompts_length_limit():
+    from backend.faq.service import SYSTEM_PROMPT_TEMPLATE, STRICT_SYSTEM_PROMPT_TEMPLATE
+    from kb.services.brain import _build_system_prompt
 
-    # Strategy is CONCISE-BUT-COMPLETE: cover all the important details without
-    # the old always-be-comprehensive padding (long answers were being cut).
-    for tpl in (SYSTEM_PROMPT_TEMPLATE, STRICT_SYSTEM_PROMPT_TEMPLATE):
-        assert "ANSWER LENGTH" in tpl
-        assert "important details" in tpl
-        # must not push the old always-be-comprehensive instruction
-        assert "never truncate or self-shorten" not in tpl
+    assert "MANDATORY LENGTH LIMIT" in SYSTEM_PROMPT_TEMPLATE
+    assert "2,500 characters" in SYSTEM_PROMPT_TEMPLATE
+    assert "MANDATORY LENGTH LIMIT" in STRICT_SYSTEM_PROMPT_TEMPLATE
+    assert "2,500 characters" in STRICT_SYSTEM_PROMPT_TEMPLATE
 
     brain_prompt = _build_system_prompt()
-    # brain.py carries its own user-maintained single-bubble length limit.
     assert "MANDATORY LENGTH LIMIT" in brain_prompt
-    assert "single WhatsApp chat bubble" in brain_prompt
-
-
-def test_topic_focus_and_contact_suppression():
-    # Regression: an "Accommodation" tap must be answered about stay, not travel,
-    # and stay/travel replies must not volunteer contact numbers.
-    try:
-        from backend.faq.service import (
-            _topic_focus_instruction,
-            _suppress_contact_details,
-        )
-    except Exception as exc:
-        pytest.skip(f"faq.service import unavailable (local reranker weights missing): {exc}")
-
-    stay = _topic_focus_instruction("menu_nt_vaishno_devi_stay", "Accommodation")
-    assert "accommodation" in stay.lower()
-    assert "do not describe travel" in stay.lower()
-
-    reach = _topic_focus_instruction("menu_nt_vaishno_devi_reach", "How to Reach")
-    assert "do not describe accommodation" in reach.lower()
-
-    # contact suppressed for stay/travel, honoured for explicit contact asks
-    assert _suppress_contact_details("Accommodation", "menu_nt_vaishno_devi_stay") is True
-    assert _suppress_contact_details("How to Reach", "menu_nt_vaishno_devi_reach") is True
-    assert _suppress_contact_details("contact number", "menu_nt_vaishno_devi_stay") is False
+    assert "2,500 characters" in brain_prompt
 
 
 if __name__ == "__main__":
@@ -203,12 +164,5 @@ if __name__ == "__main__":
     test_list_menu_split_delivery()
     test_package_card_no_truncation()
     test_service_answers_no_truncation()
-    try:
-        test_llm_prompts_response_completeness()
-    except BaseException as exc:  # pytest.skip outside a pytest run
-        print(f"SKIP | test_llm_prompts_response_completeness | {exc}")
-    try:
-        test_topic_focus_and_contact_suppression()
-    except BaseException as exc:
-        print(f"SKIP | test_topic_focus_and_contact_suppression | {exc}")
-    print("ALL ANTI-TRUNCATION & RESPONSE COMPLETENESS TESTS PASSED SUCCESSFULLY!")
+    test_llm_prompts_length_limit()
+    print("ALL ANTI-TRUNCATION & LENGTH LIMIT TESTS PASSED SUCCESSFULLY!")

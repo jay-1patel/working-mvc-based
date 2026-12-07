@@ -493,8 +493,6 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
             logger.debug("menu title resolve failed for %s: %s", wa_id, exc)
 
         # 1b4. Nested profile submenus (e.g. Melas → Gangasagar → topics).
-        #     Also handles the "Back to Menu" follow-up (menu_back), which
-        #     re-opens the last submenu via menu_hierarchy.
         try:
             try:
                 from services import menu_hierarchy

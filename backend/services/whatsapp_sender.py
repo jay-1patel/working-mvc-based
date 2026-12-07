@@ -109,6 +109,7 @@ def _live_sender(kind: str, tenant_id: str = None):
                 from routing.whatsapp import send_whatsapp_interactive, send_whatsapp_list_menu
                 if send_whatsapp_interactive(
                     wa_id, body, api_buttons, tenant_id=tenant_id,
+                    header_media=header_media,
                 ):
                     return True
                 rows = []

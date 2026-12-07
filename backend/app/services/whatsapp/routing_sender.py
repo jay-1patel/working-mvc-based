@@ -792,13 +792,43 @@ def normalize_reply_buttons(buttons):
     return out
 
 
-def send_whatsapp_interactive(to, text, buttons, footer=None, tenant_id=None):
+def _interactive_media_header(header_media):
+    """Cloud interactive header, same shape as kb_sender.send_button_message.
+
+    ``header_media`` is ``{"type": "image"|"video"|"document", "<type>": {"link": url}}``.
+    Returns None when absent or invalid so the payload stays unchanged.
+    """
+    if not header_media or not isinstance(header_media, dict):
+        return None
+    header_type = header_media.get("type")
+    media_obj = header_media.get(header_type) if header_type else None
+    if (
+        header_type in ("image", "video", "document")
+        and isinstance(media_obj, dict)
+        and media_obj.get("link")
+    ):
+        if header_type == "document":
+            document = {"link": media_obj["link"]}
+            if media_obj.get("filename"):
+                document["filename"] = media_obj["filename"]
+            return {"type": "document", "document": document}
+        return {"type": header_type, header_type: {"link": media_obj["link"]}}
+    return None
+
+
+def send_whatsapp_interactive(to, text, buttons, footer=None, tenant_id=None, header_media=None):
     """Send an interactive button message via send2.digital.
 
     Primary path is ``session-msg-send`` Cloud interactive (same as working
     text / list menus). The legacy quick-button endpoint often returns bare
     ``OK`` without delivering to WhatsApp, so it is only a fallback and bare
     ``OK`` there is treated as failure (caller can fall back to plain text).
+
+    ``header_media`` optional, same dict kb_sender accepts:
+        {"type": "image"|"video"|"document", "<type>": {"link": "<url>"}}
+    When valid it is the interactive header (image on top, body, buttons).
+    A long body still sends the full text first; the follow-up button
+    message keeps that header.
 
     `buttons` is a list of button objects in the send2.digital format, e.g.:
         [{"type": "reply", "reply": {"id": "check_moq", "title": "Check MOQ by product"}}]
@@ -844,6 +874,11 @@ def send_whatsapp_interactive(to, text, buttons, footer=None, tenant_id=None):
         "footer": {"text": footer_text},
         "action": {"buttons": formatted_buttons},
     }
+    # Same header construction as kb_sender.send_button_message. Omitted
+    # entirely when header_media is absent, so the payload matches today.
+    media_header = _interactive_media_header(header_media)
+    if media_header:
+        cloud_interactive["header"] = media_header
     cloud_payload = _with_from_number({
         "user_name": username,
         "password": password,
@@ -854,9 +889,10 @@ def send_whatsapp_interactive(to, text, buttons, footer=None, tenant_id=None):
     }, tenant_id)
     try:
         logger.info(
-            "INTERACTIVE_CLOUD_REQUEST | to=%s | buttons=%d | from=%s",
+            "INTERACTIVE_CLOUD_REQUEST | to=%s | buttons=%d | from=%s | header=%s",
             clean_to, len(formatted_buttons),
             cloud_payload.get("from_number") or "",
+            "yes" if media_header else "no",
         )
         with httpx.Client(trust_env=False, timeout=30) as client:
             resp = client.post(SEND2_SESSION_SEND_URL, json=cloud_payload)
@@ -883,6 +919,15 @@ def send_whatsapp_interactive(to, text, buttons, footer=None, tenant_id=None):
             "INTERACTIVE_CLOUD_FAILED | to=%s | error=%s | trying legacy quick-button",
             clean_to, e,
         )
+
+    # Quick-button has no media header. A failed cloud send that included
+    # one must not report success, or the caller never runs the image fallback.
+    if media_header:
+        logger.warning(
+            "INTERACTIVE_HEADER_CLOUD_FAILED | to=%s | skipping text-only quick-button",
+            clean_to,
+        )
+        return False
 
     # Fallback: Quick Button endpoint. Bare "OK" is unreliable — require an
     # explicit success phrase (same policy as list_messages).

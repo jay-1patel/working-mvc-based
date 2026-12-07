@@ -606,36 +606,57 @@ async def send_package_list(wa_id: str, tenant_id: str = None) -> tuple[bool, st
     return bool(ok), stored.strip()
 
 
+def _package_image_link(media_url: str) -> str:
+    """Public URL for a package image header. Falls back to the stored URL."""
+    try:
+        from kb.services.whatsapp import resolve_public_media_url
+        resolved = resolve_public_media_url(media_url)
+        if resolved:
+            return resolved
+    except Exception as exc:
+        logger.debug("PACKAGE_IMAGE_RESOLVE_SKIP | err=%s", exc)
+    return media_url
+
+
+async def _send_package_separate(sender, wa_id, name, media_url, card_text, buttons, body, tenant_id):
+    """Today's three-message sequence: image (if any), card text, then buttons."""
+    if media_url:
+        try:
+            media_ok = await sender.send_image_message(
+                wa_id, media_url, caption=name or "Tour package",
+            )
+            logger.info(
+                "PACKAGE_MEDIA_SENT | wa_id=%s | pkg=%s | kind=image | ok=%s",
+                wa_id, name, media_ok,
+            )
+        except Exception as exc:
+            logger.warning("PACKAGE_MEDIA_FAILED | wa_id=%s | pkg=%s | err=%s", wa_id, name, exc)
+    card_ok = await sender.send_text_message(wa_id, card_text)
+    button_ok = await sender.send_button_message(
+        wa_id, body, buttons, tenant_id=tenant_id,
+    )
+    sent_text = f"{card_text}\n\n{body}".strip()
+    return bool(card_ok and button_ok), sent_text
+
+
 async def send_package_details(wa_id: str, pkg: dict, tenant_id: str = None) -> tuple[bool, str]:
-    """Send package image when available, then the card + booking button.
+    """Send a package image and the Book button as one interactive message.
+
+    Header is the package image, body is the card text, button is Book.
+    No image: text card, then the booking button message, as before.
+    If the combined send fails, fall back to image, then card, then buttons.
 
     Brochure/PDF files are not attached here — only when the user asks for a
     brochure (uploaded file via brochure_service).
 
-    Returns ``(ok, sent_text)`` with the exact card + follow-up body sent
-    to WhatsApp.
+    Returns ``(ok, sent_text)`` with the text actually sent to WhatsApp.
     """
     remember_package(wa_id, pkg, tenant_id)
     sender = _sender()
     name = package_name(pkg)
 
     media_url, media_kind = package_media(pkg)
-    media_ok = True
-    if media_url and media_kind == "image":
-        try:
-            media_ok = await sender.send_image_message(
-                wa_id, media_url, caption=name or "Tour package",
-            )
-            logger.info(
-                "PACKAGE_MEDIA_SENT | wa_id=%s | pkg=%s | kind=%s | ok=%s",
-                wa_id, name, media_kind, media_ok,
-            )
-        except Exception as exc:
-            media_ok = False
-            logger.warning("PACKAGE_MEDIA_FAILED | wa_id=%s | pkg=%s | err=%s", wa_id, name, exc)
-
     card_text = package_card(pkg)
-    card_ok = await sender.send_text_message(wa_id, card_text)
     buttons = [{
         "type": "reply",
         "reply": {
@@ -645,12 +666,36 @@ async def send_package_details(wa_id: str, pkg: dict, tenant_id: str = None) -> 
     }]
     body = (f"Would you like to book *{name}*? "
             "Share your details and our travel team will confirm availability.")
-    button_ok = await sender.send_button_message(
-        wa_id, body, buttons, tenant_id=tenant_id,
+
+    if not (media_url and media_kind == "image"):
+        card_ok = await sender.send_text_message(wa_id, card_text)
+        button_ok = await sender.send_button_message(
+            wa_id, body, buttons, tenant_id=tenant_id,
+        )
+        sent_text = f"{card_text}\n\n{body}".strip()
+        return bool(card_ok and button_ok), sent_text
+
+    header_media = {
+        "type": "image",
+        "image": {"link": _package_image_link(media_url)},
+    }
+    try:
+        combined_ok = bool(await sender.send_button_message(
+            wa_id, card_text, buttons, header_media=header_media, tenant_id=tenant_id,
+        ))
+    except Exception as exc:
+        combined_ok = False
+        logger.warning(
+            "PACKAGE_COMBINED_FAILED | wa_id=%s | pkg=%s | err=%s", wa_id, name, exc,
+        )
+    if combined_ok:
+        logger.info("PACKAGE_COMBINED_SENT | wa_id=%s | pkg=%s", wa_id, name)
+        return True, card_text
+
+    logger.info("PACKAGE_COMBINED_FALLBACK | wa_id=%s | pkg=%s", wa_id, name)
+    return await _send_package_separate(
+        sender, wa_id, name, media_url, card_text, buttons, body, tenant_id,
     )
-    # Card + button are the core reply; media is best-effort when a URL exists.
-    sent_text = f"{card_text}\n\n{body}".strip()
-    return bool(card_ok and button_ok), sent_text
 
 
 # ── the booking hand-off ───────────────────────────────────────────────────

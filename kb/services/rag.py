@@ -420,7 +420,7 @@ def generate_missing_embeddings():
         else:
             with get_db_context() as conn:
                 rows = conn.execute(
-                    "SELECT id, chunks_json FROM knowledge_base WHERE embedding_blob IS NULL"
+                    "SELECT id, title, chunks_json FROM knowledge_base WHERE embedding_blob IS NULL"
                 ).fetchall()
         if not rows:
             return
@@ -435,6 +435,9 @@ def generate_missing_embeddings():
             texts = _normalize_chunks(chunks)
             if not texts:
                 return 0
+            title = str((row.get("title") if isinstance(row, dict) else row["title"]) or "").strip()
+            if title:
+                texts = [f"{title} — {t}" for t in texts]
             embeddings = _get_embeddings(texts)
             embedding_blob = embeddings.tobytes()
             doc_id = row.get("id") if isinstance(row, dict) else row["id"]

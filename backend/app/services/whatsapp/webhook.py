@@ -200,6 +200,23 @@ def _extract_pressed_id(message) -> str:
     return ""
 
 
+def _reply_button_header(media_url, media_type):
+    """Header for one reply-button message, or None when there is no media.
+
+    Resolution matches the button-failure media fallback (``_resolve_media_url``).
+    Only image, video, and document can be an interactive header.
+    """
+    if not media_url or not media_type:
+        return None
+    kind = _normalize_msg_type(media_type)
+    if kind not in ("image", "video", "document"):
+        return None
+    link = _resolve_media_url(media_url)
+    if not link:
+        return None
+    return {"type": kind, kind: {"link": link}}
+
+
 def _resolve_public(url: str) -> str:
     """Resolve a stored/local media URL to a public HTTPS URL."""
     if not url:
@@ -291,16 +308,14 @@ async def _handle_registry_button(
         response_text = response.get("answer", "")
         media_url = response.get("media_url")
         media_type = response.get("media_type")
-        # Media is never sent anymore — replies go out as text only.
-        if media_type:
-            media_url = None
-            media_type = None
         save_chat(wa_id, sender_name, action["title"], response_text, response.get("query_type", "faq"))
         if _send2_ready(tenant_id):
             interactive = response.get("interactive")
             if interactive and interactive.get("type") == "button" and interactive.get("buttons"):
+                header_media = _reply_button_header(media_url, media_type)
                 sent = send_whatsapp_interactive(
                     wa_id, response_text, interactive["buttons"], tenant_id=tenant_id,
+                    header_media=header_media,
                 )
                 if sent and media_url and any(
                     b.get("reply", {}).get("id") == DOCUMENT_BUTTON_ID for b in interactive["buttons"]
@@ -309,7 +324,13 @@ async def _handle_registry_button(
                         "url": media_url, "type": media_type or "document", "created_at": time.time(),
                     }
                 if not sent:
-                    send_whatsapp_message(wa_id, response_text, tenant_id=tenant_id)
+                    if media_url and media_type:
+                        media_url = _resolve_media_url(media_url)
+                        media_type = _normalize_msg_type(media_type)
+                        if not send_whatsapp_message(wa_id, media_url, media_type, tenant_id=tenant_id):
+                            send_whatsapp_message(wa_id, response_text, tenant_id=tenant_id)
+                    else:
+                        send_whatsapp_message(wa_id, response_text, tenant_id=tenant_id)
             else:
                 if media_url and media_type and config.SEND_MEDIA:
                     media_url = _resolve_public(media_url)
@@ -673,18 +694,35 @@ async def _process_and_reply(
         # ── NESTED PROFILE SUBMENUS (Melas → Kumbh → topics, …) ────────
         try:
             from backend.services import menu_hierarchy
-            sub_result = await menu_hierarchy.handle_submenu_action(
-                wa_id,
-                user_text,
-                tenant_id=tenant_id,
-                pressed_id=pressed_id or "",
-            )
+            try:
+                from services import whatsapp_sender as _wa_sender
+            except ImportError:
+                from backend.services import whatsapp_sender as _wa_sender
+            _capture = _wa_sender.begin_capture(capture_only=False)
+            try:
+                sub_result = await menu_hierarchy.handle_submenu_action(
+                    wa_id,
+                    user_text,
+                    tenant_id=tenant_id,
+                    pressed_id=pressed_id or "",
+                )
+                _submenu_sent = _wa_sender.drain_captured()
+            finally:
+                _wa_sender.end_capture(_capture)
             if sub_result and sub_result.get("handled"):
                 action = sub_result.get("action")
                 submenu_id = sub_result.get("submenu_id")
+                from routing.message import _menu_as_stored_text
+                sent_text = "\n\n".join(
+                    part for part in (
+                        str(m.get("text") or "").strip() if m.get("type") == "text"
+                        else _menu_as_stored_text(m)
+                        for m in _submenu_sent
+                    ) if part
+                ).strip()
                 save_chat(
                     wa_id, sender_name, user_text,
-                    f"[submenu] {submenu_id}", "submenu",
+                    sent_text, "submenu",
                 )
                 logger.info(
                     "SUBMENU_ACTION | %s | submenu=%s | trigger=%s",
@@ -956,8 +994,12 @@ async def _process_and_reply(
                         send_status = "sent"
             elif interactive and interactive.get("type") == "button" and interactive.get("buttons"):
                 buttons = interactive["buttons"]
+                # Image (or video/document) + buttons: one bubble. Buttons
+                # alone, or media with no buttons, stay on today's branches.
+                header_media = _reply_button_header(media_url, media_type)
                 sent = send_whatsapp_interactive(
                     wa_id, response_text, buttons, tenant_id=tenant_id,
+                    header_media=header_media,
                 )
                 send_status = "sent_interactive" if sent else "failed_interactive"
                 logger.info(f"Interactive button reply {'sent' if sent else 'failed'} to {wa_id}")

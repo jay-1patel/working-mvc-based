@@ -29,7 +29,6 @@ from database import (
     clear_audit_request_context,
     trusted_client_ip,
 )
-from fastapi.responses import FileResponse
 from dotenv import load_dotenv
 from pathlib import Path as _Path
 
@@ -102,7 +101,6 @@ from core.middleware import (
     unhandled_exception_handler,
     validation_exception_handler,
 )
-from routes.root import build_admin_router
 from routes.root import router as root_router
 
 from core.logging import setup_logging
@@ -286,23 +284,7 @@ BROCHURES_DIR = os.path.join(UPLOADED_DIR, "brochures")
 os.makedirs(BROCHURES_DIR, exist_ok=True)
 app.mount("/api/uploads/brochures", StaticFiles(directory=BROCHURES_DIR), name="brochures")
 
-_backend_dir = os.path.dirname(os.path.abspath(__file__))
-_project_root = os.path.dirname(_backend_dir)
-_frontend_dist = os.path.join(_project_root, "frontend", "dist")
-if os.path.isdir(_frontend_dist) and os.path.isfile(os.path.join(_frontend_dist, "index.html")):
-    ADMIN_BUILD_DIR = _frontend_dist
-else:
-    ADMIN_BUILD_DIR = os.path.join(_backend_dir, "admin_build")
-
-
 app.include_router(root_router)
-
-
-if os.path.isdir(ADMIN_BUILD_DIR):
-    admin_assets_dir = os.path.join(ADMIN_BUILD_DIR, "assets")
-    if os.path.isdir(admin_assets_dir):
-        app.mount("/assets", StaticFiles(directory=admin_assets_dir), name="admin-assets")
-    app.include_router(build_admin_router(ADMIN_BUILD_DIR))
 
 
 if __name__ == "__main__":

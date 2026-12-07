@@ -2119,7 +2119,7 @@ async def handle_faq_query(payload: dict) -> dict:
                 return _unknown_result(tenant_id)
             answer = _preserve_requested_critical_facts(answer, context, message)
 
-        result = {"answer": _append_signature(answer, tenant_id)}
+        result = {"answer": _append_signature(_finish_answer_text(answer), tenant_id)}
         if media_url:
             result["media_url"]  = media_url
             result["media_type"] = media_type
@@ -2151,7 +2151,7 @@ async def handle_faq_query(payload: dict) -> dict:
                 direct_ans = _preserve_requested_critical_facts(direct_ans, context, message)
                 from routing.button_actions import get_contextual_buttons
                 ctx_btns = get_contextual_buttons(message, tenant_id=tenant_id, limit=3)
-                res = {"answer": _append_signature(direct_ans, tenant_id)}
+                res = {"answer": _append_signature(_finish_answer_text(direct_ans), tenant_id)}
                 interactive = _build_interactive(ctx_btns)
                 if interactive:
                     res["interactive"] = interactive
@@ -2180,6 +2180,57 @@ def _format_answer_lines(text: str) -> str:
     # Trim trailing whitespace on each line.
     text = "\n".join(line.rstrip() for line in text.splitlines())
     return text.strip()
+
+
+_SENTENCE_CLOSERS = ".।!?"
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.।!?])\s+")
+
+
+def _finish_answer_text(text: str) -> str:
+    """Keep each repeated sentence once and drop a trailing unfinished sentence.
+
+    A last line without a closing . / । / ! / ? is treated as unfinished only
+    when the reply is prose (single line, or most other lines end with one);
+    list-style replies (phone lines, prices) end without punctuation.
+    """
+    if not text or not text.strip():
+        return text or ""
+    seen = set()
+    kept = []
+    for line in text.strip().split("\n"):
+        if not line.strip():
+            kept.append("")
+            continue
+        parts = []
+        for sentence in _SENTENCE_SPLIT_RE.split(line.strip()):
+            key = re.sub(r"[\s*_•:\-–—]+", " ", sentence).strip().lower()
+            if key and key in seen:
+                continue
+            if key:
+                seen.add(key)
+            parts.append(sentence)
+        if parts:
+            kept.append(" ".join(parts))
+    out = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+
+    def _ends_closed(line: str) -> bool:
+        tail = line.rstrip().rstrip("*_\"')”’")
+        return bool(tail) and tail[-1] in _SENTENCE_CLOSERS
+
+    lines = out.split("\n")
+    last = lines[-1]
+    if _ends_closed(last):
+        return out
+    others = [l for l in lines[:-1] if l.strip()]
+    if others and sum(1 for l in others if _ends_closed(l)) * 2 <= len(others):
+        return out
+    ends = [m.end() for m in re.finditer(r"[.।!?](?=\s)", last)]
+    if ends:
+        lines[-1] = last[: ends[-1]]
+        return "\n".join(lines).strip()
+    if others:
+        return "\n".join(lines[:-1]).strip()
+    return out
 
 
 def _enhanced_format_answer(text: str, message_type: MessageType = MessageType.FAQ_ANSWER,
@@ -2750,7 +2801,7 @@ async def synthesize_intent_answer(
     # unrelated FAQ hits and produced empty WhatsApp bullets.
     is_stub = _is_placeholder_intent_answer(raw_content)
     if len(raw_content) >= 200 and not is_stub:
-        return await _finish(_format_answer_lines(raw_content))
+        return await _finish(_finish_answer_text(_format_answer_lines(raw_content)))
 
     # Jyotirlinga topic taps: answer from the uploaded PDF in knowledge_base
     # (deterministic DB extract) so Senior Help / How to Reach etc. are never
@@ -2760,7 +2811,7 @@ async def synthesize_intent_answer(
         jy_slug, jy_topic = jy_parsed
         kb_answer = _jyotirling_answer_from_kb(resolved_tenant, jy_slug, jy_topic)
         if kb_answer and len(kb_answer.strip()) >= 80:
-            return await _finish(_format_answer_lines(kb_answer))
+            return await _finish(_finish_answer_text(_format_answer_lines(kb_answer)))
 
     search_query = _expand_topic_search_query(intent_name, user_query, raw_content)
     # Placeholder "Ask your question…" stubs must not count as grounded evidence.
@@ -2786,7 +2837,7 @@ async def synthesize_intent_answer(
             jy_slug, jy_topic = jy_parsed
             kb_answer = _jyotirling_answer_from_kb(resolved_tenant, jy_slug, jy_topic)
             if kb_answer and len(kb_answer.strip()) >= 80:
-                return await _finish(_format_answer_lines(kb_answer))
+                return await _finish(_finish_answer_text(_format_answer_lines(kb_answer)))
         return await _finish(UNKNOWN_ANSWER)
     if not retrieval_meta.get("evidence"):
         return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
@@ -2869,7 +2920,7 @@ async def synthesize_intent_answer(
                     return _append_signature(fallback, resolved_tenant)
             return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
         answer = _preserve_requested_critical_facts(answer, combined_context, user_query)
-        return _append_signature(answer.strip(), resolved_tenant)
+        return _append_signature(_finish_answer_text(answer.strip()), resolved_tenant)
 
     # LLM produced no usable answer — deliver the sourced context content
     # (tenant profile / FAQ / KB document) instead of dead-ending with a
@@ -2887,5 +2938,5 @@ async def synthesize_intent_answer(
                     "GROUNDED_CONTEXT_FALLBACK | intent=%s | chars=%d | query=%r",
                     intent_name, len(fallback_answer), user_query,
                 )
-                return _append_signature(fallback_answer, resolved_tenant)
+                return _append_signature(_finish_answer_text(fallback_answer), resolved_tenant)
     return _append_signature(UNKNOWN_ANSWER, resolved_tenant)

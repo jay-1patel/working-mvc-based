@@ -22,6 +22,21 @@ from services.whatsapp_sender import begin_capture, drain_captured, end_capture
 logger = logging.getLogger("orchestrator")
 
 
+async def _send_answer_then_buttons(wa_id: str, answer: str, buttons: list, tenant_id: str = None) -> None:
+    """Answer text first (split at the send2 text limit), then buttons as their own message."""
+    from routing.whatsapp import _chunk_text
+    from services.whatsapp_sender import send_button_message, send_text_message
+    for part in _chunk_text(answer) or [answer]:
+        await send_text_message(wa_id, part, tenant_id=tenant_id)
+    if buttons:
+        try:
+            from services.conversation_language import get_preferred_lang, ui
+            body = ui("choose_option", get_preferred_lang(wa_id, tenant_id) or "en")
+        except Exception:
+            body = "What would you like help with?"
+        await send_button_message(wa_id, body, buttons, tenant_id=tenant_id)
+
+
 async def process_incoming_message(
     wa_id: str, message: str, *, capture_only: bool = False, tenant_id: str = None
 ) -> dict:
@@ -608,12 +623,8 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                 wa_id=wa_id,
             )
             from routing.button_actions import get_contextual_buttons
-            from services.whatsapp_sender import send_button_message
             buttons = get_contextual_buttons(message, tenant_id=tenant_id, wa_id=wa_id, limit=3)
-            if buttons:
-                await send_button_message(wa_id, synthesized, buttons, tenant_id=tenant_id)
-            else:
-                await send_text_message(wa_id, synthesized, tenant_id=tenant_id)
+            await _send_answer_then_buttons(wa_id, synthesized, buttons, tenant_id=tenant_id)
             return {
                 "status": "processed",
                 "messages": drain_captured(),
@@ -644,12 +655,8 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                     tenant_id=tenant_id,
                 )
                 from routing.button_actions import get_contextual_buttons
-                from services.whatsapp_sender import send_button_message
                 buttons = get_contextual_buttons("services", tenant_id=tenant_id, wa_id=wa_id, limit=3)
-                if buttons:
-                    await send_button_message(wa_id, synthesized, buttons, tenant_id=tenant_id)
-                else:
-                    await send_text_message(wa_id, synthesized, tenant_id=tenant_id)
+                await _send_answer_then_buttons(wa_id, synthesized, buttons, tenant_id=tenant_id)
                 return {
                     "status": "processed",
                     "messages": drain_captured(),

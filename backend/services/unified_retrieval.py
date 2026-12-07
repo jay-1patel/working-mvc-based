@@ -477,12 +477,30 @@ _TOPIC_WORDS = {
 }
 
 
+def _known_place_phrase(text: str) -> str:
+    """Return one known shrine/mela phrase, or "" when the text names none or several."""
+    norm = _normalize_match(text)
+    if not norm:
+        return ""
+    for key, aliases in _PLACE_ANCHORS:
+        names = {_normalize_match(key.replace("_", " "))}
+        names.update(_normalize_match(alias) for alias in aliases if alias)
+        names.discard("")
+        if norm in names:
+            return key.replace("_", " ")
+    found = _query_place_anchors(text)
+    if len(found) == 1:
+        return found[0].replace("_", " ")
+    return ""
+
+
 def _selected_place_anchor(query: str, intent_name: str = "") -> str:
     """Infer the selected place from a menu intent or conversational query.
 
     Menu intents are treated as ``<region>_<place>_<topic>`` where the region
-    prefix is dropped and the trailing topic is removed. Text queries strip
-    generic request words and topic labels, keeping place names intact.
+    prefix is dropped and the trailing topic is removed. A leftover phrase is
+    used only when it is a known shrine or mela. Generic text such as
+    "regular train guide" is not a place, so it must not filter every chunk out.
     """
     key = str(intent_name or "").strip().lower()
     if key.startswith("menu_"):
@@ -493,17 +511,20 @@ def _selected_place_anchor(query: str, intent_name: str = "") -> str:
 
     for topic in sorted(_PLACE_INTENT_TOPICS, key=lambda value: len(value.split("_")), reverse=True):
         suffix = topic.split("_")
-        if tokens[-len(suffix):] == suffix:
+        if len(tokens) >= len(suffix) and tokens[-len(suffix):] == suffix:
             tokens = tokens[:-len(suffix)]
-            if tokens:
-                return " ".join(tokens)
             break
+
+    if tokens:
+        picked = _known_place_phrase(" ".join(tokens))
+        if picked:
+            return picked
 
     words = [
         word for word in _normalize_match(query).split()
         if word not in _PLACE_QUERY_STOPWORDS and word not in _TOPIC_WORDS
     ]
-    return " ".join(words)
+    return _known_place_phrase(" ".join(words)) or _known_place_phrase(f"{query} {intent_name}")
 
 
 def _chunk_matches_place(chunk: Dict, place_anchor: str) -> bool:

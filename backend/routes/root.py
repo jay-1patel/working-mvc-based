@@ -1,15 +1,10 @@
 """Root-level routes that used to be defined in the entry point.
 
-The status, legacy chat-history, classify and forward handlers, plus a
-builder for the admin single-page-app router (registered by the entry
-point only when a built admin UI exists on disk). Bodies are unchanged
-from the entry point.
+The webhook alias, legacy chat-history, classify and forward handlers.
+Bodies are unchanged from the entry point.
 """
 
-import os
-
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 
 from routing import classify_query
 from routing.message import forward_to_bot
@@ -78,17 +73,3 @@ async def forward(request: Request, current_admin: dict = Depends(get_current_ad
         qtype, text, wa_id=body.get("wa_id"), tenant_id=tenant_id,
     )
     return {"type": qtype, "answer": answer}
-
-def build_admin_router(admin_build_dir: str) -> APIRouter:
-    """Router serving the built admin UI from ``admin_build_dir``."""
-    admin_router = APIRouter()
-
-    @admin_router.get("/admin")
-    @admin_router.get("/admin/{full_path:path}")
-    def serve_admin(full_path: str = ""):
-        file_path = os.path.join(admin_build_dir, full_path)
-        if full_path and os.path.isfile(file_path):
-            return FileResponse(file_path)
-        return FileResponse(os.path.join(admin_build_dir, "index.html"))
-
-    return admin_router

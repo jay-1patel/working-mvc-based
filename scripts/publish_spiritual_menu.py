@@ -3,10 +3,7 @@
 Menu 1 (language): English · Hindi · Bengali
 Menu 2 (after pick): Melas · Yatras · Pilgrimages · Temples · Change Language
 Melas → Kumbh / Gangasagar → guide, darshan, arti, stay, travel, …
-Yatras → Jagannath Rath / Kailash Mansarovar / Kanwar / Amarnath / Shirdi Sai
-  → guide, darshan, arti, stay, travel, calendar, emergency → FAQ/KB+LLM
-Pilgrimages → Char Dham (Gangotri / Yamunotri / Kedarnath / Badrinath) /
-  Sapta Puri (7 cities) →
+Pilgrimages → Char Dham (4 temples) / Sapta Puri (7 cities) →
   guide / darshan / arti / stay / travel / history / nearby / emergency → FAQ/KB+LLM
 (Language-first UX is enforced in get_main_menu / conversation_language.)
 """
@@ -163,14 +160,6 @@ def main() -> int:
     print(
         "char dham temples:",
         [b.title for b in profile.menu.submenu_buttons("menu_char_dham", profile.features)],
-    )
-    print(
-        "yatras:",
-        [b.title for b in profile.menu.submenu_buttons("menu_yatras", profile.features)],
-    )
-    print(
-        "kailash yatra topics:",
-        [b.title for b in profile.menu.submenu_buttons("menu_kailash_yatra", profile.features)],
     )
     print(
         "sapta puri cities:",

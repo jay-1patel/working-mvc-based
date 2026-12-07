@@ -129,14 +129,14 @@
   },
   {
     "input": "5876543210",
-    "expect_valid": true,
-    "expect_norm": "+915876543210",
+    "expect_valid": false,
+    "expect_norm": null,
     "validate_mobile": {
-      "valid": true,
-      "normalized": "+915876543210"
+      "valid": false,
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
-    "is_valid_phone_input": true,
-    "bifurcation_normalize_phone": "+915876543210",
+    "is_valid_phone_input": false,
+    "bifurcation_normalize_phone": "",
     "extract_first_valid_phone": "",
     "require_phone_ok": false,
     "require_phone_val": null,
@@ -145,14 +145,14 @@
   },
   {
     "input": "1234567890",
-    "expect_valid": true,
-    "expect_norm": "+911234567890",
+    "expect_valid": false,
+    "expect_norm": null,
     "validate_mobile": {
-      "valid": true,
-      "normalized": "+911234567890"
+      "valid": false,
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
-    "is_valid_phone_input": true,
-    "bifurcation_normalize_phone": "+911234567890",
+    "is_valid_phone_input": false,
+    "bifurcation_normalize_phone": "",
     "extract_first_valid_phone": "",
     "require_phone_ok": false,
     "require_phone_val": null,
@@ -165,7 +165,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -180,16 +180,16 @@
     "expect_valid": false,
     "expect_norm": null,
     "validate_mobile": {
-      "valid": true,
-      "normalized": "+910987654321"
+      "valid": false,
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
-    "is_valid_phone_input": true,
-    "bifurcation_normalize_phone": "+910987654321",
+    "is_valid_phone_input": false,
+    "bifurcation_normalize_phone": "",
     "extract_first_valid_phone": "",
     "require_phone_ok": false,
     "require_phone_val": null,
     "require_phone_err": "test.phone must be a country code followed by a 10-digit number, e.g. +91 98765 43210 (got '0987654321')",
-    "verdict_vs_expected": "FAIL"
+    "verdict_vs_expected": "PASS"
   },
   {
     "input": "98765432109",
@@ -197,7 +197,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -213,7 +213,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -229,7 +229,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -261,7 +261,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -277,7 +277,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -293,7 +293,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -309,7 +309,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -325,7 +325,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -341,7 +341,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": true,
     "bifurcation_normalize_phone": "+12025550123",
@@ -357,7 +357,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",
@@ -373,7 +373,7 @@
     "expect_norm": null,
     "validate_mobile": {
       "valid": false,
-      "error": "Invalid mobile number. Enter a 10-digit number (or +91 followed by 10 digits)."
+      "error": "Invalid mobile number. Enter 10 digits starting with 6-9."
     },
     "is_valid_phone_input": false,
     "bifurcation_normalize_phone": "",

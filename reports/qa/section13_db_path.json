@@ -1,5 +1,5 @@
 {
-  "DB_PATH": "D:\\tmp\\wa-routing-test.sqlite3",
-  "PROJECT_ROOT": "D:\\leeway\\New folder\\New folder\\working-mvc-based",
-  "outside_project": true
+  "DB_PATH": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main\\faq.db",
+  "PROJECT_ROOT": "C:\\Users\\admin\\Desktop\\whatsapp-chatbot\\mvc-based-code-main",
+  "outside_project": false
 }

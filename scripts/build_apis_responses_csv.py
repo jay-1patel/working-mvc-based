@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "apis-responses.csv"
-BASE = "http://192.168.0.122:9000"
+BASE = "http://10.100.100.43:9000"
 
 FIELDS = [
     "flow_order",
@@ -58,30 +58,37 @@ add(
     api_name="Signup",
     url=f"{BASE}/api/auth/signup",
     auth_headers="(public — no auth)",
-    request_body_json='{"username":"japan","id":"12234","password":"Secret1!"}',
+    request_body_json=(
+        '{"username":"japan","id":"12234","password":"Secret1!",'
+        '"tenant_type":"automotive"}'
+    ),
     response_json=(
         '{"success":1,"status":"ok","action":"created","user_id":12234,"id":12234,'
-        '"username":"japan","tenant_id":"a1b2c3d4e5f6",'
-        '"session_id":"<token>","role":"admin"}'
+        '"username":"japan","tenant_id":"a1b2c3d4e5f6","tenant_type":"automotive",'
+        '"session_id":"<token>","role":"admin","send2_validated":false}'
     ),
-
     curl=(
         f"curl --location '{BASE}/api/auth/signup' "
         "--header 'Content-Type: application/json' "
-        "--data '{\"username\":\"japan\",\"id\":\"12234\",\"password\":\"Secret1!\"}'"
+        "--data '{\"username\":\"japan\",\"id\":\"12234\",\"password\":\"Secret1!\","
+        "\"tenant_type\":\"automotive\"}'"
     ),
 )
 
-# ── Unified dropdown (one call per page) ──────────────────────────────────
-DROPDOWN_PAGES = [
-    ("customer", "tenants"),
-    ("chats", "tenants"),
-    ("menu", "tenants"),
-    ("crawler", "tenants"),
-    ("audit", "tenants"),
-    ("errors", "tenants"),
-    ("privileges", "admins"),
-]
+# ── Unified dropdown + page-data (one API each; page selects the screen) ─
+# Exact canonical page names from privileges + frontend route views.
+SUPPORTED_PAGES = (
+    "customer",          # Customers
+    "chats",             # Chats (nav: inbox)
+    "website_crawler",   # Website crawler (nav: website-crawler)
+    "menu",              # WhatsApp menu
+    "profile-menu",      # Profile menu / menu setup
+    "setup_chatbot",     # Set up chatbot
+    "audit-history",     # Activity log
+    "errors",            # Errors & health
+    "privileges",        # Privileges (kind=admins; others kind=tenants)
+)
+PAGES_LIST = ", ".join(SUPPORTED_PAGES)
 TENANT_OPTION = (
     '{"id":"c","slug":"c","display_name":"Automobile","tenant_type":"automotive",'
     '"vertical":"automotive","user_id":12234,"username":"japan","role":"admin"}'
@@ -89,101 +96,68 @@ TENANT_OPTION = (
 ADMIN_OPTION = (
     '{"id":12234,"user_id":12234,"username":"japan","role":"admin","tenant_id":"c"}'
 )
-
-for page, kind in DROPDOWN_PAGES:
-    opt = ADMIN_OPTION if kind == "admins" else TENANT_OPTION
-    add(
-        ui_screen=f"Superadmin — {page} page dropdown",
-        api_name=f"Dropdown ({page})",
-        url=f"{BASE}/api/admin/dropdown",
-        auth_headers="username: Customercare | session_id: YOUR_SESSION",
-        request_body_json=f'{{"page":"{page}"}}',
-        response_json=(
-            f'{{"success":1,"page":"{page}","kind":"{kind}",'
-            f'"options":[{opt}],"count":1}}'
-        ),
-        curl=curl("/api/admin/dropdown", f'{{"page":"{page}"}}'),
-    )
-
-# ── Unified page-data (after select) ──────────────────────────────────────
-PAGE_DATA = [
-    (
-        "customer",
-        '{"customers":[{"wa_id":"919512777899","name":"Ravi","phone":"919512777899",'
-        '"email":"","city":"","message_count":3,"first_seen":"...","last_seen":"..."}],'
-        '"count":1}',
-    ),
-    (
-        "chats",
-        '{"queue":[{"wa_id":"919512777899","name":"Ravi","last_message":"Hi",'
-        '"last_message_at":"...","turns":2,"bot_state":null,"handover_mode":"bot",'
-        '"assigned_agent_id":null,"resolved":false}],"count":1,"handoff_count":0}',
-    ),
-    (
-        "menu",
-        '{"ok":true,"tenant_id":"c","has_draft":false,"current_version":1,'
-        '"menu":{"buttons":[{"id":"our_packages","title":"Our Packages","enabled":true}]},'
-        '"count":1,"live_menu":null}',
-    ),
-    (
-        "crawler",
-        '{"ok":true,"tenant_id":"c","latest":{"id":1,"status":"done","url":"https://example.com"},'
-        '"history":[{"id":1,"status":"done"}],"schedule":null}',
-    ),
-    (
-        "audit",
-        '{"events":[{"id":101,"action":"login","actor_username":"japan","tenant_id":"c",'
-        '"created_at":"...","outcome":"success"}],"total":1,"limit":50,"offset":0}',
-    ),
-    (
-        "errors",
-        '{"count":1,"total":1,"offset":0,"has_more":false,'
-        '"errors":[{"id":55,"api":"POST /api/admin/tenants/files/delete","http_status":403,'
-        '"tenant_id":"c","message":"...","created_at":"..."}]}',
-    ),
-    (
-        "privileges",
-        '{"ok":true,"id":12234,"user_id":12234,"username":"japan","role":"admin",'
-        '"editable":true,"items":[{"key":"graphic","active":true},{"key":"chats","active":true},'
-        '{"key":"customer","active":false}]}',
-    ),
-    (
-        "uploads",
-        '{"files":[{"name":"note.pdf","module":"kb","size":12345,"tenant_id":"11"}],"count":1}',
-    ),
-    (
-        "orders",
-        '{"orders":[{"id":1,"order_number":"ORD-1","status":"placed","wa_id":"9195...",'
-        '"customer_name":"Ravi"}],"count":1}',
-    ),
-    (
-        "complaints",
-        '{"complaints":[{"ticket_id":"T1","status":"open","wa_id":"9195...","subject":"..."}],'
-        '"count":1,"open_count":1}',
-    ),
-    (
-        "profile",
-        '{"tenant_id":"c","vertical":"automotive","tenant_type":"automotive","version":1,'
-        '"brand":{"name":"Automobile"},"features":{},"menu":{}}',
-    ),
-]
-
 SELECTION = (
     '{"user_id":12234,"username":"japan","role":"admin","tenant_id":"c"}'
 )
+AUDIT_EVENT = (
+    '{"id":101,"created_at":"02-12-2026 14:21","actor_id":12234,'
+    '"actor_username":"japan","actor_role":"admin","action":"login",'
+    '"outcome":"success","resource_type":null,"resource_id":null,'
+    '"target_username":null,"tenant_id":"c","tenant_name":"Automobile",'
+    '"tenant_slug":"c","actor_kind":"admin","actor_label":"japan",'
+    '"details":{},"ip_address":"10.100.100.43","user_agent":"...",'
+    '"tenant_label":"Automobile · c · c"}'
+)
+AUDIT_LIST_DATA = (
+    f'{{"events":[{AUDIT_EVENT}],"total":1,"limit":50,"offset":0}}'
+)
 
-for page, data in PAGE_DATA:
-    add(
-        ui_screen=f"Superadmin — {page} page data after select",
-        api_name=f"Page data ({page})",
-        url=f"{BASE}/api/admin/page-data",
-        auth_headers="username: Customercare | session_id: YOUR_SESSION",
-        request_body_json=f'{{"page":"{page}","user_id":12234}}',
-        response_json=(
-            f'{{"success":1,"page":"{page}","selection":{SELECTION},"data":{data}}}'
-        ),
-        curl=curl("/api/admin/page-data", f'{{"page":"{page}","user_id":12234}}'),
-    )
+add(
+    ui_screen=(
+        "Superadmin — unified dropdown for all pages "
+        f"({PAGES_LIST})"
+    ),
+    api_name="Dropdown (unified)",
+    url=f"{BASE}/api/admin/dropdown",
+    auth_headers="username: Customercare | session_id: YOUR_SESSION",
+    request_body_json=(
+        '{"page":"customer"}  '
+        f'// page must be one of: {PAGES_LIST}  '
+        '// privileges → kind=admins; all others → kind=tenants'
+    ),
+    response_json=(
+        '{"success":1,"page":"customer","kind":"tenants",'
+        f'"options":[{TENANT_OPTION}],"count":1}}  '
+        f'// privileges example: {{"success":1,"page":"privileges","kind":"admins",'
+        f'"options":[{ADMIN_OPTION}],"count":1}}'
+    ),
+    curl=curl("/api/admin/dropdown", '{"page":"customer"}'),
+)
+
+# One API for all screens — only change "page" (+ user_id from dropdown).
+add(
+    ui_screen=(
+        "Superadmin — unified page-data after dropdown select "
+        f"({PAGES_LIST})"
+    ),
+    api_name="Page data (unified)",
+    url=f"{BASE}/api/admin/page-data",
+    auth_headers="username: Customercare | session_id: YOUR_SESSION",
+    request_body_json=(
+        '{"page":"customer","user_id":12234}  '
+        f'// same API for every screen — only change page to one of: {PAGES_LIST}  '
+        '// user_id = company admin id from dropdown option'
+    ),
+    response_json=(
+        f'{{"success":1,"page":"customer","selection":{SELECTION},'
+        '"data":{"customers":[{"wa_id":"919512777899","name":"Ravi"}],"count":1}}}  '
+        '// data shape depends on page name: '
+        'customer→customers; chats→queue; website_crawler→history/staged/schedule; '
+        'menu/profile-menu→menu; setup_chatbot→brand/features/onboarding_complete; '
+        f'audit-history→events (incl. actor_id); errors→errors; privileges→items'
+    ),
+    curl=curl("/api/admin/page-data", '{"page":"customer","user_id":12234}'),
+)
 
 # ── Privileges save / onboarded / setup ───────────────────────────────────
 add(
@@ -521,14 +495,15 @@ add(
     api_name="Audit history",
     url=f"{BASE}/api/admin/audit-history",
     auth_headers="username: Customercare | session_id: YOUR_SESSION",
-    request_body_json='{"actor_id":1801,"limit":50,"offset":0,"sort_by":"created_at","sort_order":"desc"}',
-    response_json=(
-        '{"success":1,"events":[{"id":101,"action":"login","actor_username":"Test!ing",'
-        '"tenant_id":"c","created_at":"...","outcome":"success"}],"total":1,"limit":50,"offset":0}'
+    request_body_json=(
+        '{"actor_id":12234,"tenant_id":"c","limit":50,"offset":0,'
+        '"sort_by":"created_at","sort_order":"desc"}'
     ),
+    response_json=f'{{"success":1,{AUDIT_LIST_DATA[1:]}}}',
     curl=curl(
         "/api/admin/audit-history",
-        '{"actor_id":1801,"limit":50,"offset":0,"sort_by":"created_at","sort_order":"desc"}',
+        '{"actor_id":12234,"tenant_id":"c","limit":50,"offset":0,'
+        '"sort_by":"created_at","sort_order":"desc"}',
     ),
 )
 

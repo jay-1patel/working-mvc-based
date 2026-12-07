@@ -227,6 +227,16 @@ class DashboardOverviewTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 404)
         _resolve.assert_called_once_with(999)
 
+    @patch(
+        "database.get_admin_by_id",
+        return_value={"id": 3042, "role": "super_admin", "username": "Customercare", "tenant_id": ""},
+    )
+    def test_super_platform_user_id_is_clean_error(self, _get):
+        with self.assertRaises(HTTPException) as ctx:
+            admin_routes._resolve_page_target_admin(3042)
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertIn("platform", str(ctx.exception.detail).lower())
+
 
 class DashboardErrorsScopeTests(unittest.TestCase):
     def test_super_honours_tenant_id_filter(self):

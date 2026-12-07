@@ -50,11 +50,13 @@ from db.conversations_ops import (
     tenant_owns_conversation,
     update_tenant_complaint,
 )
+from database import record_admin_audit_event
 from routes.auth import (
     authorize_tenant_access,
     get_current_admin,
     has_permission,
     require_tenant_access,
+    resolve_panel_tenant,
     security,
     session_tenant_id,
 )
@@ -92,6 +94,7 @@ class InboxListRequest(BaseModel):
 class InboxHandoverRequest(BaseModel):
     wa_id: str
     mode: str
+    user_id: Optional[int] = None
 
 class InboxAssignRequest(BaseModel):
     wa_id: str
@@ -100,14 +103,17 @@ class InboxAssignRequest(BaseModel):
 class InboxResolveRequest(BaseModel):
     wa_id: str
     reply: bool = True
+    user_id: Optional[int] = None
 
 class InboxReplyRequest(BaseModel):
     wa_id: str
     message: str = ""
     attachment: Optional[dict] = None
+    user_id: Optional[int] = None
 
 class InboxMenuRequest(BaseModel):
     wa_id: str
+    user_id: Optional[int] = None
 
 class InboxAttachmentRequest(BaseModel):
     filename: str
@@ -164,6 +170,51 @@ def _flat_principal(request: Request, credentials, perm: str) -> tuple[dict, str
     if not has_permission(admin, perm):
         raise HTTPException(status_code=403, detail="You do not have permission to perform this action")
     return principal, tenant_id
+
+def _inbox_action_scope(request: Request, credentials, perm: str, user_id):
+    """Tenant for a chat action.
+
+    Super admin + user_id uses resolve_panel_tenant (the menu/crawler/files
+    rule). A tenant admin's user_id is ignored. Super without user_id is
+    refused by that helper, same as before.
+    """
+    tenant_id, target = resolve_panel_tenant(request, user_id)
+    principal = authorize_tenant_access(request, tenant_id, credentials)
+    if principal.get("type") != "tenant":
+        admin = get_current_admin(request, credentials)
+        if not has_permission(admin, perm):
+            raise HTTPException(
+                status_code=403,
+                detail="You do not have permission to perform this action",
+            )
+    return principal, tenant_id, target
+
+def _require_owned_chat(tenant_id: str, wa_id: str) -> None:
+    if not tenant_owns_conversation(tenant_id, wa_id):
+        raise HTTPException(
+            status_code=404,
+            detail="This conversation does not belong to this tenant",
+        )
+
+def _audit_super_inbox(request: Request, principal: dict, target: dict | None, tenant_id: str) -> None:
+    """One audit row for a successful super action. Tenant-admin audits stay on the middleware."""
+    if not target:
+        return
+    record_admin_audit_event(
+        None,
+        action=f"POST {request.url.path}",
+        actor={
+            "id": principal.get("id"),
+            "username": principal.get("username"),
+            "role": principal.get("role"),
+        },
+        resource_type="inbox",
+        resource_id=tenant_id,
+        tenant_id=tenant_id,
+        target_username=target.get("username"),
+        details={"user_id": target.get("user_id")},
+    )
+    request.state.skip_mutation_audit = True
 
 def _tenant_scope(alias: str) -> str:
     """Tenant-scope predicate for a chat_history table aliased `alias`.
@@ -373,13 +424,18 @@ def set_handover(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
     wa_id = body.wa_id
-    principal, tenant_id = _flat_principal(request, credentials, "view_inbox")
+    principal, tenant_id, target = _inbox_action_scope(
+        request, credentials, "view_inbox", body.user_id,
+    )
+    if target is not None:
+        _require_owned_chat(tenant_id, wa_id)
     if body.mode not in ("bot", "human"):
         raise HTTPException(status_code=400, detail="mode must be 'bot' or 'human'")
     set_human_handover(wa_id, active=(body.mode == "human"))
     from services.inbox_events import publish_inbox_event
     publish_inbox_event(tenant_id, wa_id, "handover")
     logger.info(f"INBOX_HANDOVER | tenant={tenant_id} | wa={wa_id} | mode={body.mode}")
+    _audit_super_inbox(request, principal, target, tenant_id)
     return {"status": "ok", "wa_id": wa_id, "mode": body.mode}
 
 @flat_router.post("/inbox/assign")
@@ -406,7 +462,11 @@ def resolve_handoff(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
     wa_id, reply = body.wa_id, body.reply
-    principal, tenant_id = _flat_principal(request, credentials, "view_inbox")
+    principal, tenant_id, target = _inbox_action_scope(
+        request, credentials, "view_inbox", body.user_id,
+    )
+    if target is not None:
+        _require_owned_chat(tenant_id, wa_id)
     set_human_handover(wa_id, active=False)
     from services.inbox_events import publish_inbox_event
     publish_inbox_event(tenant_id, wa_id, "resolve")
@@ -429,6 +489,7 @@ def resolve_handoff(
         except Exception as exc:  # pragma: no cover - depends on live credentials
             logger.warning(f"Could not send resolve message to {wa_id}: {exc}")
     logger.info(f"INBOX_RESOLVED | tenant={tenant_id} | wa={wa_id} | notified={sent}")
+    _audit_super_inbox(request, principal, target, tenant_id)
     return {"status": "ok", "wa_id": wa_id, "notified": sent, "message": RESOLVED_MESSAGE}
 
 class InboxReply(BaseModel):
@@ -443,7 +504,9 @@ def reply_to_customer(
 ):
     """Send an agent's message to the customer and keep the bot out of the way."""
     wa_id = body.wa_id
-    principal, tenant_id = _flat_principal(request, credentials, "view_inbox")
+    principal, tenant_id, target = _inbox_action_scope(
+        request, credentials, "view_inbox", body.user_id,
+    )
     message = (body.message or "").strip()
     attach = body.attachment or None
     attach_url = (attach or {}).get("url") or ""
@@ -529,6 +592,7 @@ def reply_to_customer(
     from services.inbox_events import publish_inbox_event
     publish_inbox_event(tenant_id, wa_id, "reply")
     logger.info(f"INBOX_REPLIED | tenant={tenant_id} | wa={wa_id} | by={principal.get('username')}")
+    _audit_super_inbox(request, principal, target, tenant_id)
     return {"status": "ok", "wa_id": wa_id, "sent": sent}
 
 @flat_router.post("/inbox/menu")
@@ -538,7 +602,9 @@ def send_menu_to_customer(
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
     """Send the tenant's published interactive menu during human handover."""
-    principal, tenant_id = _flat_principal(request, credentials, "view_inbox")
+    principal, tenant_id, target = _inbox_action_scope(
+        request, credentials, "view_inbox", body.user_id,
+    )
     if not tenant_owns_conversation(tenant_id, body.wa_id):
         raise HTTPException(status_code=404, detail="This conversation does not belong to this tenant")
 
@@ -570,6 +636,7 @@ def send_menu_to_customer(
     set_human_handover(body.wa_id, active=True)
     from services.inbox_events import publish_inbox_event
     publish_inbox_event(tenant_id, body.wa_id, "reply")
+    _audit_super_inbox(request, principal, target, tenant_id)
     return {"status": "ok", "wa_id": body.wa_id, "sent": True}
 
 @flat_router.post("/inbox/attach")
@@ -583,9 +650,28 @@ async def attach_inbox_file(
     """
     from routes.admin import read_attachment_upload, store_chat_attachment
 
-    _principal, _tenant_id = _flat_principal(request, credentials, "view_inbox")
     filename, content, media_type = await read_attachment_upload(request)
-    return await store_chat_attachment(filename, content, media_type)
+    user_id = getattr(request.state, "attach_user_id", None)
+    wa_id = getattr(request.state, "attach_wa_id", None)
+    principal, tenant_id, target = _inbox_action_scope(
+        request, credentials, "view_inbox", user_id,
+    )
+    if target is not None:
+        if not str(wa_id or "").strip():
+            raise HTTPException(status_code=400, detail="wa_id is required")
+        _require_owned_chat(tenant_id, str(wa_id))
+    stored = await store_chat_attachment(filename, content, media_type)
+    if target is None:
+        return stored
+    from routing.whatsapp import send_whatsapp_message
+    msg_type = "image" if stored.get("type") == "image" else "document"
+    sent = bool(send_whatsapp_message(
+        str(wa_id), stored.get("url") or "", msg_type=msg_type, tenant_id=tenant_id,
+    ))
+    if not sent:
+        raise HTTPException(status_code=502, detail="WhatsApp message could not be sent")
+    _audit_super_inbox(request, principal, target, tenant_id)
+    return stored
 
 @flat_router.post("/agents")
 def list_agents(

@@ -385,6 +385,42 @@ def is_tenant_data_write(method: str, path: str) -> bool:
         return False
     return any((path or "").startswith(prefix) for prefix in TENANT_DATA_WRITE_PREFIXES)
 
+# Super may act on these five chat APIs only after a company admin is
+# selected (user_id). Without user_id the view-only refusal stays as today.
+SUPER_PANEL_INBOX_WRITE_PATHS = frozenset({
+    "/api/admin/tenants/inbox/handover",
+    "/api/admin/tenants/inbox/resolve",
+    "/api/admin/tenants/inbox/reply",
+    "/api/admin/tenants/inbox/attach",
+    "/api/admin/tenants/inbox/menu",
+})
+
+
+def inbox_write_selects_company(path: str, body: bytes | None, content_type: str | None) -> bool:
+    """True when a super-admin chat action carries a selected company user_id."""
+    if (path or "") not in SUPER_PANEL_INBOX_WRITE_PATHS:
+        return False
+    raw = body or b""
+    if not raw:
+        return False
+    ctype = (content_type or "").lower()
+    if "application/json" in ctype or not ctype:
+        try:
+            payload = json.loads(raw)
+        except Exception:
+            payload = None
+        if isinstance(payload, dict) and payload.get("user_id") not in (None, ""):
+            return True
+        if "application/json" in ctype:
+            return False
+    text = raw.decode("utf-8", errors="ignore")
+    match = re.search(
+        r'name="user_id"(?:[^>\r\n]*)\r?\n\r?\n\s*([^\r\n]+)',
+        text,
+    )
+    return bool(match and match.group(1).strip())
+
+
 def ensure_super_admin_view_only(admin: dict | None, method: str, path: str) -> None:
     """Refuse a tenant-data write attempted by a super-admin principal."""
     if not admin or admin.get("role") != "super_admin":

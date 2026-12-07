@@ -208,33 +208,43 @@ def _setup_chatbot_page_data(tenant_id: str) -> dict:
     }
 
 
-def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
-    """Dispatch page data for the admin selected in the dropdown."""
-    if current_admin.get("role") != "super_admin":
-        raise HTTPException(status_code=403, detail="Super admin access required")
+_PAGE_DATA_LIST_PAGES = frozenset({
+    "customer", "chats", "website_crawler", "menu", "audit-history",
+})
+_PAGE_DATA_OBJECT_PAGES = frozenset({"setup_chatbot", "profile-menu"})
+_PAGE_DATA_OVERALL_PAGES = _PAGE_DATA_LIST_PAGES | _PAGE_DATA_OBJECT_PAGES
 
-    canonical = _require_canonical_page(body.page)
-    uid = body.user_id if body.user_id is not None else body.id
-    target = _resolve_page_target_admin(uid)
-    tenant_id = target["tenant_id"]
+
+def _page_limit_and_query(body: PageDataRequest) -> tuple[int, str]:
     limit = int(body.limit or 50)
     if limit < 1:
         limit = 1
     if limit > 500:
         limit = 500
-    q = str(body.q or "").strip()
+    return limit, str(body.q or "").strip()
 
-    selection = {
-        "user_id": target["user_id"],
-        "username": target["username"],
-        "role": target["role"],
-        "tenant_id": tenant_id,
-    }
-    data: dict
 
+def _stamp_company(item: dict, tenant_id: str, company_name: str) -> dict:
+    """Add the owning company beside the fields the row already has."""
+    stamped = dict(item)
+    stamped["tenant_id"] = tenant_id
+    stamped["company_name"] = company_name
+    return stamped
+
+
+def _load_page_data(
+    canonical: str,
+    tenant_id: str,
+    body: PageDataRequest,
+    current_admin: dict,
+    target_user_id: int | None,
+    limit: int,
+    q: str,
+) -> dict:
+    """One company's page payload. Shared by one-user and overall mode."""
     if canonical == "privileges":
         from routes.auth import MenuPrivilegeGetRequest, _menu_privileges_get
-        data = _menu_privileges_get(MenuPrivilegeGetRequest(id=target["user_id"]))
+        data = _menu_privileges_get(MenuPrivilegeGetRequest(id=target_user_id))
 
     elif canonical == "customer":
         from db.tenant_operations_ops import tenant_list_customers
@@ -335,14 +345,152 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
     # its first onboarding; true from the second call onwards — onboarding
     # is complete, so this call is for CHANGING the existing setup, and the
     # panel should open the setup in edit mode.
-    edit = bool(data.get("onboarding_complete")) if canonical == "setup_chatbot" else False
     if canonical == "setup_chatbot":
-        data = {**data, "edit": edit}
+        data = {**data, "edit": bool(data.get("onboarding_complete"))}
+    return data
+
+
+def _page_data_overall(current_admin: dict, body: PageDataRequest, canonical: str) -> dict:
+    """All companies together. Fetch only — no selected admin, edit stays false."""
+    from shared.tenancy import store as tenancy_store
+
+    limit, q = _page_limit_and_query(body)
+    companies = []
+    for row in tenancy_store.list_tenants() or []:
+        tenant_id = str(row.get("id") or "").strip()
+        if not tenant_id:
+            continue
+        company_name = str(
+            row.get("display_name") or row.get("name") or tenant_id
+        ).strip() or tenant_id
+        payload = _load_page_data(
+            canonical, tenant_id, body, current_admin, None, limit, q,
+        )
+        companies.append((tenant_id, company_name, payload))
+
+    if canonical in _PAGE_DATA_OBJECT_PAGES:
+        data = [
+            _stamp_company(payload, tenant_id, company_name)
+            for tenant_id, company_name, payload in companies
+        ]
+    elif canonical == "customer":
+        customers = []
+        for tenant_id, company_name, payload in companies:
+            for item in payload.get("customers") or []:
+                customers.append(_stamp_company(item, tenant_id, company_name))
+        customers.sort(key=lambda c: c.get("last_active") or "", reverse=True)
+        data = {"customers": customers[:limit], "count": min(len(customers), limit)}
+    elif canonical == "chats":
+        queue = []
+        for tenant_id, company_name, payload in companies:
+            for item in payload.get("queue") or []:
+                queue.append(_stamp_company(item, tenant_id, company_name))
+        queue.sort(
+            key=lambda item: (
+                item.get("handover_mode") != "human",
+                str(item.get("last_message_at") or ""),
+            )
+        )
+        queue = queue[:limit]
+        handoff = sum(1 for item in queue if item.get("handover_mode") == "human")
+        data = {"queue": queue, "count": len(queue), "handoff_count": handoff}
+    elif canonical == "website_crawler":
+        history = []
+        for tenant_id, company_name, payload in companies:
+            for item in payload.get("history") or []:
+                if isinstance(item, dict):
+                    history.append(_stamp_company(item, tenant_id, company_name))
+        data = {
+            "ok": True,
+            "tenant_id": None,
+            "latest": None,
+            "history": history[:limit],
+            "staged": None,
+            "schedule": None,
+        }
+    elif canonical == "menu":
+        buttons = []
+        shell = {"buttons": []}
+        for tenant_id, company_name, payload in companies:
+            menu = payload.get("menu") or {}
+            if not shell.get("header") and isinstance(menu, dict):
+                shell = {k: v for k, v in menu.items() if k != "buttons"}
+            for item in (menu.get("buttons") or []) if isinstance(menu, dict) else []:
+                if isinstance(item, dict):
+                    buttons.append(_stamp_company(item, tenant_id, company_name))
+        shell = {**shell, "buttons": buttons[:limit]}
+        data = {
+            "ok": True,
+            "tenant_id": None,
+            "has_draft": False,
+            "current_version": None,
+            "menu": shell,
+            "count": len(shell["buttons"]),
+            "live_menu": None,
+        }
+    elif canonical == "audit-history":
+        events = []
+        for tenant_id, company_name, payload in companies:
+            for item in payload.get("events") or []:
+                if isinstance(item, dict):
+                    events.append(_stamp_company(item, tenant_id, company_name))
+        events.sort(key=lambda item: str(item.get("created_at") or ""), reverse=True)
+        events = events[:limit]
+        data = {
+            "events": events,
+            "total": len(events),
+            "limit": limit,
+            "offset": 0,
+        }
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported page '{body.page}'")
 
     return {
         "page": canonical,
+        "edit": False,
+        "selection": {
+            "user_id": None,
+            "username": None,
+            "role": None,
+            "tenant_id": None,
+        },
+        "data": data,
+    }
+
+
+def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
+    """Dispatch page data for the admin selected in the dropdown.
+
+    No ``user_id`` (super admin only) returns every company together.
+    Privileges always needs one admin. With ``user_id`` the payload is
+    that one company, exactly as before.
+    """
+    if current_admin.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="Super admin access required")
+
+    canonical = _require_canonical_page(body.page)
+    uid = body.user_id if body.user_id is not None else body.id
+    if uid is None:
+        if canonical == "privileges":
+            raise HTTPException(status_code=400, detail="Select an admin")
+        if canonical in _PAGE_DATA_OVERALL_PAGES:
+            return _page_data_overall(current_admin, body, canonical)
+    target = _resolve_page_target_admin(uid)
+    tenant_id = target["tenant_id"]
+    limit, q = _page_limit_and_query(body)
+    data = _load_page_data(
+        canonical, tenant_id, body, current_admin, target["user_id"], limit, q,
+    )
+    edit = bool(data.get("edit")) if canonical == "setup_chatbot" else False
+    return {
+        "page": canonical,
         "edit": edit,
-        "selection": selection,
+        "selection": {
+            "user_id": target["user_id"],
+            "username": target["username"],
+            "role": target["role"],
+            "tenant_id": tenant_id,
+        },
         "data": data,
     }
 
@@ -1639,6 +1787,10 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
 
     if "multipart/form-data" in content_type:
         form = await request.form()
+        if form.get("user_id") not in (None, ""):
+            request.state.attach_user_id = form.get("user_id")
+        if form.get("wa_id") not in (None, ""):
+            request.state.attach_wa_id = form.get("wa_id")
         upload = form.get("file") or form.get("attachment")
         if upload is None or not hasattr(upload, "read"):
             raise HTTPException(
@@ -1678,6 +1830,10 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
                 status_code=400,
                 detail="JSON body must be an object with filename and content",
             )
+        if data.get("user_id") not in (None, ""):
+            request.state.attach_user_id = data.get("user_id")
+        if data.get("wa_id") not in (None, ""):
+            request.state.attach_wa_id = data.get("wa_id")
         return decode_attachment_body(data)
 
     raise HTTPException(

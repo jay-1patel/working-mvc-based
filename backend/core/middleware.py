@@ -303,6 +303,22 @@ async def super_admin_view_only_middleware(request: Request, call_next):
         return await call_next(request)
     role = (getattr(request.state, "current_admin", None) or {}).get("role")
     if role == "super_admin":
+        # Selected-company chat actions are resolved in the handler via
+        # resolve_panel_tenant. No user_id still hits the refusal below.
+        try:
+            from routes.auth import inbox_write_selects_company
+        except ImportError:
+            from backend.routes.auth import inbox_write_selects_company
+        try:
+            body_bytes = await request.body()
+        except Exception:
+            body_bytes = b""
+        if inbox_write_selects_company(
+            request.url.path,
+            body_bytes,
+            request.headers.get("content-type"),
+        ):
+            return await call_next(request)
         request.state.api_code = 403
         return json_fail(
             (
@@ -359,6 +375,8 @@ async def audit_mutations_middleware(request: Request, call_next):
     logical = getattr(request.state, "api_code", None)
     if logical is None:
         logical = response.status_code
+    if getattr(request.state, "skip_mutation_audit", False):
+        return response
     if 200 <= int(logical) < 300 and getattr(request.state, "api_success", 1) != 0:
         actor_username = (getattr(request.state, "current_admin", None) or {}).get("username", "unknown")
         

@@ -216,13 +216,22 @@ class UnifiedAdminPageApiTests(unittest.TestCase):
                 self.assertEqual(res.json().get("code"), 400)
 
     def test_missing_user_id(self):
+        # List and object pages without user_id are overall mode.
         res = self.client.post(
             "/api/admin/page-data",
             headers=self.cc,
             json={"page": "customer"},
         )
-        self.assertEqual(res.status_code, 400, res.text)
-        blob = str(res.json().get("detail") or res.json().get("error") or "").lower()
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIsNone(res.json()["selection"]["user_id"])
+        # Pages outside overall mode still require one admin.
+        errors = self.client.post(
+            "/api/admin/page-data",
+            headers=self.cc,
+            json={"page": "errors"},
+        )
+        self.assertEqual(errors.status_code, 400, errors.text)
+        blob = str(errors.json().get("detail") or errors.json().get("error") or "").lower()
         self.assertIn("user_id", blob)
 
     def test_invalid_user_id(self):

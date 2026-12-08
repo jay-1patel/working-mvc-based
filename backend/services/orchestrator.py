@@ -21,6 +21,29 @@ from services.whatsapp_sender import begin_capture, drain_captured, end_capture
 
 logger = logging.getLogger("orchestrator")
 
+_PILGRIM_CTX_KEYS = (
+    "preferred_lang",
+    "preferred_lang_set",
+    "active_submenu_id",
+    "submenu_stack",
+)
+
+
+def _keep_pilgrim_context(wa_id: str, tenant_id: str | None) -> tuple[dict, str | None]:
+    """Preserve language + nested menu navigation across hi/menu resets."""
+    keep_ctx: dict = {}
+    keep_lang = None
+    try:
+        cur = get_user_state(wa_id, tenant_id=tenant_id) or {}
+        cur_ctx = cur.get("context_json") if isinstance(cur.get("context_json"), dict) else {}
+        for key in _PILGRIM_CTX_KEYS:
+            if key in cur_ctx:
+                keep_ctx[key] = cur_ctx[key]
+        keep_lang = cur.get("lang") or None
+    except Exception:
+        logger.debug("pilgrim context preserve skipped | wa=%s", wa_id, exc_info=True)
+    return keep_ctx, keep_lang
+
 
 async def _send_answer_then_buttons(wa_id: str, answer: str, buttons: list, tenant_id: str = None) -> None:
     """Answer text first (split at the send2 text limit), then buttons as their own message."""
@@ -269,7 +292,10 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
 
         if is_menu_cmd or is_cancel_cmd:
             flow_runner.clear_flow(wa_id)
-            set_user_state(wa_id, menu_state, {}, tenant_id=tenant_id)
+            keep_ctx, keep_lang = _keep_pilgrim_context(wa_id, tenant_id)
+            set_user_state(
+                wa_id, menu_state, keep_ctx, lang=keep_lang, tenant_id=tenant_id,
+            )
             if is_cancel_cmd:
                 await send_text_message(
                     wa_id,
@@ -302,21 +328,7 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
         # after Hindi/Bengali was chosen (Send2 often returns menu_* ids on tap).
         if message and (message.startswith(("menu_", "b2c_", "flow:", "flow_")) or clean_btn.startswith("menu_")):
             flow_runner.clear_flow(wa_id)
-            keep_ctx = {}
-            keep_lang = None
-            try:
-                cur = get_user_state(wa_id, tenant_id=tenant_id) or {}
-                cur_ctx = cur.get("context_json") if isinstance(cur.get("context_json"), dict) else {}
-                for key in (
-                    "preferred_lang",
-                    "preferred_lang_set",
-                    "active_submenu_id",
-                ):
-                    if key in cur_ctx:
-                        keep_ctx[key] = cur_ctx[key]
-                keep_lang = cur.get("lang") or None
-            except Exception:
-                pass
+            keep_ctx, keep_lang = _keep_pilgrim_context(wa_id, tenant_id)
             set_user_state(
                 wa_id, menu_state, keep_ctx, lang=keep_lang, tenant_id=tenant_id,
             )
@@ -346,8 +358,11 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
             # here we only clear leftover flow state.
             if outcome and not outcome.get("handled"):
                 flow_runner.clear_flow(wa_id)
-                set_user_state(wa_id, "B2C_MAIN_MENU", {}, tenant_id=tenant_id)
-                user_state = ("B2C_MAIN_MENU", "{}")
+                keep_ctx, keep_lang = _keep_pilgrim_context(wa_id, tenant_id)
+                set_user_state(
+                    wa_id, "B2C_MAIN_MENU", keep_ctx, lang=keep_lang, tenant_id=tenant_id,
+                )
+                user_state = ("B2C_MAIN_MENU", json.dumps(keep_ctx))
                 if outcome.get("greeting_reset"):
                     await _send_b2c_menu(wa_id, tenant_id=tenant_id)
                     return {
@@ -653,6 +668,7 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                     intent_name="Services",
                     user_query=message,
                     tenant_id=tenant_id,
+                    wa_id=wa_id,
                 )
                 from routing.button_actions import get_contextual_buttons
                 buttons = get_contextual_buttons("services", tenant_id=tenant_id, wa_id=wa_id, limit=3)

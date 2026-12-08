@@ -273,7 +273,9 @@ def ensure_conversation_row(wa_id: str, tenant_id: str | None = None) -> None:
     try:
         if _use_mongodb():
             repo = _states_repo()
-            if not repo.find_one({"tenant_id": t_id, "wa_id": wa_id}):
+            if repo.find_one({"tenant_id": t_id, "wa_id": wa_id}):
+                return
+            try:
                 repo.insert({
                     "tenant_id": t_id,
                     "wa_id": wa_id,
@@ -283,19 +285,35 @@ def ensure_conversation_row(wa_id: str, tenant_id: str | None = None) -> None:
                     "status": STATUS_BOT,
                     "version": 0,
                 })
+            except Exception as insert_err:
+                # Poll + webhook can both create the row at once.
+                if "duplicate key" not in str(insert_err).lower() and "E11000" not in str(insert_err):
+                    raise
         else:
             raise RuntimeError(_SQLITE_DISABLED)
     except Exception as e:
         logger.error(f"ensure_conversation_row failed for {wa_id}: {e}")
 
 
-def read_conversation(wa_id: str) -> dict:
+def _find_conversation_row(wa_id: str, tenant_id: str | None = None):
+    """Tenant-scoped user_states row; same rules as database.get_user_state."""
+    t_id = _resolve_state_tenant(wa_id, tenant_id)
+    repo = _states_repo()
+    row = None
+    if t_id:
+        row = repo.find_one({"tenant_id": t_id, "wa_id": wa_id})
+    if row is None and not tenant_id:
+        row = repo.find_one({"wa_id": wa_id})
+    return row, t_id
+
+
+def read_conversation(wa_id: str, tenant_id: str | None = None) -> dict:
     """Full conversation row: state, context, tenant, flow progress, status."""
     try:
         if _use_mongodb():
-            row = _states_repo().find_one({"wa_id": wa_id})
+            row, t_id = _find_conversation_row(wa_id, tenant_id)
             if row is None:
-                ensure_conversation_row(wa_id)
+                ensure_conversation_row(wa_id, tenant_id=t_id)
                 return {
                     "wa_id": wa_id,
                     "state": "MAIN_MENU",
@@ -379,18 +397,23 @@ def update_conversation_with_retry(wa_id: str, mutate, max_retries: int = 3) -> 
         try:
             if _use_mongodb():
                 repo = _states_repo()
+                # Never re-key a row by tenant_id on a wa_id-only match — that
+                # collides with mongo_primary_key (tenant_id, wa_id).
+                filters = {"wa_id": wa_id, "version": convo.get("version", 0)}
+                if tid:
+                    filters["tenant_id"] = tid
+                extra = {
+                    "active_flow": convo.get("active_flow"),
+                    "current_step": convo.get("current_step"),
+                    "collected": convo.get("collected") or {},
+                    "status": convo.get("status") or STATUS_BOT,
+                    "updated_at": datetime.now(timezone.utc),
+                }
                 updated = repo.inc(
-                    {"wa_id": wa_id, "version": convo.get("version", 0)},
+                    filters,
                     "version",
                     1,
-                    extra={
-                        "tenant_id": tid,
-                        "active_flow": convo.get("active_flow"),
-                        "current_step": convo.get("current_step"),
-                        "collected": convo.get("collected") or {},
-                        "status": convo.get("status") or STATUS_BOT,
-                        "updated_at": datetime.now(timezone.utc),
-                    },
+                    extra=extra,
                 )
                 if updated > 0:
                     return convo
@@ -406,9 +429,23 @@ def update_conversation_with_retry(wa_id: str, mutate, max_retries: int = 3) -> 
 
 
 def set_tenant(wa_id: str, tenant_id: str) -> bool:
-    def mutate(c):
-        c["tenant_id"] = str(tenant_id)
-    return bool(update_conversation_with_retry(wa_id, mutate))
+    """Ensure spiritual (etc.) owns this wa_id without mutating another tenant's row."""
+    tid = str(tenant_id)
+    try:
+        from database import get_user_state, set_user_state
+    except ImportError:
+        from backend.database import get_user_state, set_user_state
+    cur = get_user_state(wa_id, tenant_id=tid)
+    ctx = cur.get("context_json") if isinstance(cur.get("context_json"), dict) else {}
+    return bool(
+        set_user_state(
+            wa_id,
+            cur.get("state") or "B2C_MAIN_MENU",
+            ctx,
+            lang=cur.get("lang"),
+            tenant_id=tid,
+        )
+    )
 
 
 def start_flow(wa_id: str, flow_name: str, step_id: str = "") -> bool:

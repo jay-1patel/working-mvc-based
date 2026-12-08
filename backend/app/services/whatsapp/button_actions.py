@@ -125,6 +125,7 @@ BUTTONS: dict[str, str] = {
     "lang_bn": "Bengali",
     "menu_change_language": "Change Language",
     "menu_back": "Back to Menu",
+    "menu_back_parent": "Back to Menu",
     "menu_melas": "Melas",
     "menu_yatras": "Yatras",
     "menu_pilgrimages": "Pilgrimages",
@@ -965,7 +966,9 @@ def get_contextual_buttons(
             continue
         # Honor the tenant's actual menu: tombstoned/disabled rows stay hidden.
         # `menu_back` is a navigation pseudo-button (not a tenant row) — always allowed.
-        if tenant_registry is not None and bid not in tenant_registry and bid not in ("main_menu", "menu_back"):
+        if tenant_registry is not None and bid not in tenant_registry and bid not in (
+            "main_menu", "menu_back", "menu_back_parent",
+        ):
             continue
         seen.add(bid)
         title = BUTTONS.get(bid) or bid

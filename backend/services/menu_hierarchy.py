@@ -14,6 +14,8 @@ logger = logging.getLogger("services.menu_hierarchy")
 # Last opened nested list — used so shared topic titles ("Spiritual Guide")
 # resolve to the place the user is actually browsing (Gangasagar vs Kumbh).
 ACTIVE_SUBMENU_KEY = "active_submenu_id"
+# Breadcrumb stack of parent submenu ids (e.g. home → South Temples → Meenakshi topics).
+SUBMENU_STACK_KEY = "submenu_stack"
 
 
 def _clean_title(text: str) -> str:
@@ -90,6 +92,63 @@ def get_active_submenu(wa_id: str, tenant_id: str | None = None) -> str:
     except Exception:
         logger.debug("active submenu load failed", exc_info=True)
         return ""
+
+
+def get_submenu_stack(wa_id: str, tenant_id: str | None = None) -> list[str]:
+    if not wa_id:
+        return []
+    try:
+        from database import get_user_state
+        row = get_user_state(wa_id, tenant_id=tenant_id) or {}
+        ctx = row.get("context_json") if isinstance(row.get("context_json"), dict) else {}
+        raw = ctx.get(SUBMENU_STACK_KEY)
+        if not isinstance(raw, list):
+            return []
+        return [str(x).strip() for x in raw if str(x).strip()]
+    except Exception:
+        logger.debug("submenu stack load failed", exc_info=True)
+        return []
+
+
+def _set_submenu_stack(
+    wa_id: str,
+    stack: list[str],
+    *,
+    tenant_id: str | None = None,
+) -> None:
+    if not wa_id:
+        return
+    try:
+        from database import update_user_context
+        update_user_context(
+            wa_id, {SUBMENU_STACK_KEY: stack}, tenant_id=tenant_id,
+        )
+    except Exception:
+        logger.debug("submenu stack save failed", exc_info=True)
+
+
+def push_submenu_stack(
+    wa_id: str,
+    parent_submenu_id: str,
+    *,
+    tenant_id: str | None = None,
+) -> None:
+    parent = str(parent_submenu_id or "").strip()
+    if not wa_id or not parent:
+        return
+    stack = get_submenu_stack(wa_id, tenant_id)
+    if not stack or stack[-1] != parent:
+        stack.append(parent)
+    _set_submenu_stack(wa_id, stack, tenant_id=tenant_id)
+
+
+def pop_submenu_stack(wa_id: str, tenant_id: str | None = None) -> str:
+    stack = get_submenu_stack(wa_id, tenant_id)
+    if not stack:
+        return ""
+    parent = stack.pop()
+    _set_submenu_stack(wa_id, stack, tenant_id=tenant_id)
+    return parent
 
 
 def set_active_submenu(
@@ -179,10 +238,19 @@ def _find_button(
 _BACK_MENU_TITLES = frozenset({"menu_back", "back to menu"})
 
 
+def _is_back_parent_tap(pressed_id: str, message: str) -> bool:
+    """In-list chip: go up one level (South Temples, home, …)."""
+    if str(pressed_id or "").strip().lower() == "menu_back_parent":
+        return True
+    return False
+
+
 def _is_back_to_menu_tap(pressed_id: str, message: str) -> bool:
     """True for the ``menu_back`` follow-up button (any language title)."""
     if str(pressed_id or "").strip().lower() == "menu_back":
         return True
+    if _is_back_parent_tap(pressed_id, message):
+        return False
     title = _clean_title(message)
     if not title:
         return False
@@ -398,11 +466,177 @@ async def _deliver_home_menu(
     if not sent:
         logger.error("home menu deliver failed | wa=%s", wa_id)
         return None
+    try:
+        from database import update_user_context
+        update_user_context(
+            wa_id,
+            {ACTIVE_SUBMENU_KEY: "", SUBMENU_STACK_KEY: []},
+            tenant_id=tenant_id or getattr(profile, "tenant_id", None),
+        )
+    except Exception:
+        _set_submenu_stack(wa_id, [], tenant_id=tenant_id or getattr(profile, "tenant_id", None))
     return {
         "handled": True,
         "action": "menu",
         "submenu_id": "home",
         "trigger": "menu_back",
+    }
+
+
+def _button_for_opens_submenu(profile, submenu_id: str):
+    key = str(submenu_id or "").strip()
+    if not key:
+        return None
+    for b in _iter_all_buttons(profile):
+        if str(getattr(b, "opens_submenu", None) or "").strip() == key:
+            return b
+    return None
+
+
+def _submenu_opened_from_home(profile, submenu_id: str) -> bool:
+    menu = getattr(profile, "menu", None)
+    for b in getattr(menu, "buttons", None) or []:
+        if str(getattr(b, "opens_submenu", None) or "").strip() == str(submenu_id or "").strip():
+            return True
+    return False
+
+
+def _append_back_parent_row(
+    list_rows: list[dict],
+    wa_id: str,
+    tenant_id: str | None,
+    profile,
+) -> None:
+    """One level up (South Temples, Melas, home) when the pilgrim is in a nested list."""
+    if not get_submenu_stack(wa_id, tenant_id):
+        return
+    if len(list_rows) >= _LIST_ROW_LIMIT:
+        return
+    try:
+        try:
+            from services.conversation_language import (
+                get_preferred_lang,
+                localized_menu_title,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                get_preferred_lang,
+                localized_menu_title,
+            )
+        lang = get_preferred_lang(wa_id, tenant_id or getattr(profile, "tenant_id", None))
+        label = localized_menu_title("menu_back", lang or "en", "Back to Menu")[:20]
+    except Exception:
+        label = "Back to Menu"[:20]
+    list_rows.append({"id": "menu_back_parent", "title": label})
+
+
+async def _open_submenu_by_id(
+    wa_id: str,
+    submenu_id: str,
+    profile,
+    tenant_id: str | None,
+    *,
+    push_parent: bool = True,
+    trigger: str = "",
+) -> Optional[dict[str, Any]]:
+    """Deliver a nested list by stable submenu id (e.g. menu_st_meenakshi)."""
+    tid = tenant_id or getattr(profile, "tenant_id", None)
+    submenu_id = str(submenu_id or "").strip()
+    if not submenu_id:
+        return None
+
+    prev_active = get_active_submenu(wa_id, tid)
+    if push_parent and submenu_id != prev_active:
+        if prev_active:
+            push_submenu_stack(wa_id, prev_active, tenant_id=tid)
+        elif _submenu_opened_from_home(profile, submenu_id):
+            push_submenu_stack(wa_id, "home", tenant_id=tid)
+
+    features = getattr(profile, "features", None)
+    try:
+        rows = profile.menu.submenu_buttons(submenu_id, features)
+    except Exception:
+        rows = []
+    if not rows:
+        return None
+
+    parent = _button_for_opens_submenu(profile, submenu_id)
+    header = (getattr(parent, "title", None) or submenu_id.replace("menu_", "").replace("_", " "))[:60]
+    section_title = (getattr(parent, "section", None) or header or "Options")[:24]
+    body = f"Choose an option under {header}:"
+    try:
+        try:
+            from services.conversation_language import (
+                apply_localized_titles,
+                get_preferred_lang,
+                localized_menu_title,
+                ui,
+            )
+        except ImportError:
+            from backend.services.conversation_language import (
+                apply_localized_titles,
+                get_preferred_lang,
+                localized_menu_title,
+                ui,
+            )
+        preferred = get_preferred_lang(wa_id, tid)
+        if preferred:
+            rows = apply_localized_titles(rows, preferred)
+            parent_id = str(getattr(parent, "id", "") or "")
+            if parent_id:
+                header = localized_menu_title(parent_id, preferred, header)[:60]
+                section_title = header[:24]
+            try:
+                body = ui("choose_option", preferred)
+            except Exception:
+                pass
+    except Exception:
+        logger.debug("submenu localize skipped", exc_info=True)
+
+    list_rows: list[dict] = []
+    for b in rows:
+        bid = str(getattr(b, "id", "") or "")
+        title = str(getattr(b, "title", "") or "")[:24]
+        desc = str(getattr(b, "description", "") or "").replace("\u00b7", "-")[:72]
+        if not bid or not title:
+            continue
+        row: dict[str, str] = {"id": bid, "title": title}
+        if desc:
+            row["description"] = desc
+        list_rows.append(row)
+    if not list_rows:
+        return None
+
+    _append_back_parent_row(list_rows, wa_id, tid, profile)
+
+    try:
+        try:
+            from services import whatsapp_sender as sender
+        except ImportError:
+            from backend.services import whatsapp_sender as sender
+        sent = await _deliver_submenu(
+            wa_id,
+            header=header,
+            body=body,
+            section_title=section_title,
+            list_rows=list_rows,
+            tenant_id=tid,
+            sender=sender,
+        )
+    except Exception:
+        logger.exception("submenu send failed | wa=%s submenu=%s", wa_id, submenu_id)
+        return None
+
+    if not sent:
+        logger.error("submenu deliver failed | wa=%s submenu=%s", wa_id, submenu_id)
+        return None
+
+    set_active_submenu(wa_id, submenu_id, tenant_id=tid)
+    return {
+        "handled": True,
+        "action": "submenu",
+        "submenu_id": submenu_id,
+        "trigger": trigger or submenu_id,
     }
 
 
@@ -418,23 +652,35 @@ async def handle_submenu_action(
     if profile is None:
         return None
 
-    # "Back to Menu" follow-up chip: re-open the last submenu the user was
-    # browsing (a temple's Darshan / Arti / Accommodation list, a mela's
-    # topics, …). With no browsing history it falls back to the home menu.
-    if _is_back_to_menu_tap(pressed_id, message):
-        active = get_active_submenu(
-            wa_id, tenant_id or getattr(profile, "tenant_id", None),
-        )
-        if active:
-            logger.info(
-                "BACK_TO_MENU | wa=%s | reopening submenu=%s", wa_id, active,
-            )
-            pressed_id = active
-            message = active
-        else:
-            return await _deliver_home_menu(wa_id, profile, tenant_id)
+    tid = tenant_id or getattr(profile, "tenant_id", None)
 
-    prefer = get_active_submenu(wa_id, tenant_id or getattr(profile, "tenant_id", None))
+    # In-list "Back to Menu" — pop one level (e.g. Meenakshi topics → South Temples).
+    if _is_back_parent_tap(pressed_id, message):
+        parent = pop_submenu_stack(wa_id, tid)
+        logger.info(
+            "BACK_TO_PARENT | wa=%s | parent=%s | stack=%s",
+            wa_id, parent or "home", get_submenu_stack(wa_id, tid),
+        )
+        if not parent or parent == "home":
+            return await _deliver_home_menu(wa_id, profile, tenant_id)
+        return await _open_submenu_by_id(
+            wa_id, parent, profile, tenant_id,
+            push_parent=False, trigger="menu_back_parent",
+        )
+
+    # Post-answer follow-up ``menu_back``: re-open the temple/mela topic list
+    # the pilgrim was browsing (Darshan & Arti, …), not the parent region.
+    if _is_back_to_menu_tap(pressed_id, message):
+        active = get_active_submenu(wa_id, tid)
+        if active:
+            logger.info("BACK_TO_MENU | wa=%s | reopening submenu=%s", wa_id, active)
+            return await _open_submenu_by_id(
+                wa_id, active, profile, tenant_id,
+                push_parent=False, trigger="menu_back",
+            )
+        return await _deliver_home_menu(wa_id, profile, tenant_id)
+
+    prefer = get_active_submenu(wa_id, tid)
     submenu_id = resolve_submenu_id(
         profile,
         pressed_id=pressed_id,
@@ -444,97 +690,11 @@ async def handle_submenu_action(
     if not submenu_id:
         return None
 
-    features = getattr(profile, "features", None)
-    try:
-        rows = profile.menu.submenu_buttons(submenu_id, features)
-    except Exception:
-        rows = []
-    if not rows:
-        return None
-
-    parent = _find_button(
-        profile,
-        pressed_id=pressed_id,
-        message=message,
-        prefer_submenu=prefer,
-    )
-    header = (getattr(parent, "title", None) or "Options")[:60]
-    section_title = (getattr(parent, "section", None) or header or "Options")[:24]
-    body = f"Choose an option under {header}:"
-    # Prefer localized titles/body when conversation language is set.
-    try:
-        from services.conversation_language import (
-            apply_localized_titles,
-            get_preferred_lang,
-            localized_menu_title,
-            ui,
-        )
-    except ImportError:
-        from backend.services.conversation_language import (
-            apply_localized_titles,
-            get_preferred_lang,
-            localized_menu_title,
-            ui,
-        )
-    preferred = get_preferred_lang(wa_id, tenant_id or profile.tenant_id)
-    if preferred:
-        rows = apply_localized_titles(rows, preferred)
-        parent_id = str(getattr(parent, "id", "") or "")
-        if parent_id:
-            header = localized_menu_title(parent_id, preferred, header)[:60]
-            section_title = header[:24]
-        try:
-            body = ui("choose_option", preferred)
-        except Exception:
-            pass
-
-    list_rows = []
-    for b in rows:
-        bid = str(getattr(b, "id", "") or "")
-        title = str(getattr(b, "title", "") or "")[:24]
-        desc = str(getattr(b, "description", "") or "").replace("\u00b7", "-")[:72]
-        if not bid or not title:
-            continue
-        row: dict[str, str] = {"id": bid, "title": title}
-        if desc:
-            row["description"] = desc
-        list_rows.append(row)
-    if not list_rows:
-        return None
-
-    try:
-        try:
-            from services import whatsapp_sender as sender
-        except ImportError:
-            from backend.services import whatsapp_sender as sender
-        sent = await _deliver_submenu(
-            wa_id,
-            header=header,
-            body=body,
-            section_title=section_title,
-            list_rows=list_rows,
-            tenant_id=tenant_id or profile.tenant_id,
-            sender=sender,
-        )
-    except Exception:
-        logger.exception("submenu send failed | wa=%s submenu=%s", wa_id, submenu_id)
-        return None
-
-    if not sent:
-        logger.error("submenu deliver failed | wa=%s submenu=%s", wa_id, submenu_id)
-        return None
-
-    # Remember this nested list so the next title-only Send2 tap
-    # ("Spiritual Guide") maps to THIS place, not the first mela (Kumbh).
-    set_active_submenu(
+    return await _open_submenu_by_id(
         wa_id,
         submenu_id,
-        tenant_id=tenant_id or getattr(profile, "tenant_id", None),
+        profile,
+        tenant_id,
+        push_parent=True,
+        trigger=pressed_id or message,
     )
-
-    return {
-        "handled": True,
-        "action": "submenu",
-        "submenu_id": submenu_id,
-        "trigger": pressed_id or message,
-    }

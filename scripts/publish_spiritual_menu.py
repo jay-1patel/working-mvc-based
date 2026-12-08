@@ -19,7 +19,11 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 env_path = ROOT / "routing" / ".env"
-for line in env_path.read_text(encoding="utf-8").splitlines():
+if env_path.is_file():
+    env_lines = env_path.read_text(encoding="utf-8").splitlines()
+else:
+    env_lines = []
+for line in env_lines:
     line = line.strip()
     if not line or line.startswith("#") or "=" not in line:
         continue

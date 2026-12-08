@@ -57,8 +57,14 @@ def _float_setting(name: str, default: float) -> float:
         return default
 
 
-FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.25)
-KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.30)
+# Score-scale note: when the cross-encoder reranker loads, chunks carry CE-style
+# 0-1 scores and 0.25/0.30 are sensible floors. When it does NOT load (weights
+# missing), search() returns RRF-fusion scores (~0.016) and those floors filter
+# out EVERY chunk -> build_grounded_context reports no evidence -> the bot
+# replies "I don't have enough information". Default to 0.0 so retrieval never
+# silently starves; operators with a working reranker can raise these via env.
+FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.0)
+KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.0)
 MAX_GROUNDED_CONTEXT_CHARS = _positive_int_setting("FAQ_CONTEXT_MAX_CHARS", 12000)
 _CONTEXT_SEPARATOR = "\n\n---\n\n"
 
@@ -664,7 +670,6 @@ async def build_grounded_context(
     retrieval_k = max(int(k or 5), FAQ_CONTEXT_K, FAQ_RETRIEVAL_TOP_K, 8)
     filtered_empty = 0
     filtered_score = 0
-    filtered_destination = 0
     filtered_entity = 0
     faq_result, kb_result = await asyncio.gather(
         search_faq_index(
@@ -690,17 +695,24 @@ async def build_grounded_context(
         if not text.strip():
             filtered_empty += 1
             continue
+        if chunk.get("score", 0) < FAQ_CONTEXT_MIN_SCORE:
+            filtered_score += 1
+            continue
         if chunk_conflicts(text, None, named, catalog):
             filtered_entity += 1
             continue
         faq_chunks.append({**chunk, "retrieval_source": "tenant_faq"})
 
     def _accept_kb(rows: List[Dict]) -> List[Dict]:
-        nonlocal filtered_entity
+        nonlocal filtered_empty, filtered_entity, filtered_score
         accepted = []
         for chunk in rows:
             text = chunk.get("text", "")
-            if not text.strip() or chunk.get("score", 0) < KB_CONTEXT_MIN_SCORE:
+            if not text.strip():
+                filtered_empty += 1
+                continue
+            if chunk.get("score", 0) < KB_CONTEXT_MIN_SCORE:
+                filtered_score += 1
                 continue
             if chunk_conflicts(text, _chunk_doc_id(chunk), named, catalog):
                 filtered_entity += 1
@@ -712,10 +724,10 @@ async def build_grounded_context(
     if named and not any(_chunk_doc_id(c) in catalog["doc_entities"] for c in kb_chunks):
         kb_chunks += _accept_kb(_expand_kb_neighbors(_entity_rows_fallback(query, named, catalog, tid), tid))
 
-    if filtered_entity:
+    if filtered_empty or filtered_score or filtered_entity:
         logger.warning(
-            "GROUNDED_CONTEXT_FILTERED | entity=%d | entities=%r | query=%r",
-            filtered_entity, entity_names, query[:100],
+            "GROUNDED_CONTEXT_FILTERED | empty=%d | score=%d | entity=%d | entities=%r | query=%r",
+            filtered_empty, filtered_score, filtered_entity, entity_names, query[:100],
         )
 
     chunks = _pack_grounded_chunks(

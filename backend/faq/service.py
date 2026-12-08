@@ -331,6 +331,54 @@ def _is_contact_query(message: str) -> bool:
     return any(kw in m for kw in _CONTACT_KEYWORDS)
 
 
+_CONTACT_PHONE_RE = re.compile(
+    r"(?:(?:\+|00)?91[\s-]*)?(?:1800[\s-]?\d{3}[\s-]?\d{4}|0?\d{2,5}[\s-]?\d{6,8}|\d{3,5}[\s-]?\d{5,8})",
+    re.IGNORECASE,
+)
+_CONTACT_EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
+_CONTACT_LABEL_RE = re.compile(
+    r"(?P<label>(?:helpline|toll[\s-]?free|phone|mobile|contact|control room|"
+    r"police|hospital|ambulance|email|e-mail|department)[^:\n]{0,40})[:\-]?\s*"
+    r"(?P<value>(?:\+?\d[\d\s().-]{6,}\d|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}))",
+    re.IGNORECASE,
+)
+_CONTACT_NOISE_RE = re.compile(
+    r"(?:-{2,}\s*page\s+\d+\s*-{2,}|reformatted for ai similarity search|"
+    r"compiled\s+\d{1,2}\s+\w+\s+\d{4}|sources?:|table of contents|"
+    r"\.{3,}|page\s+\d+\s+of\s+\d+)",
+    re.IGNORECASE,
+)
+
+
+def _extract_contact_facts(text: str) -> list[str]:
+    """Pull pilgrim-facing contact lines from a raw FAQ/KB chunk."""
+    facts: list[str] = []
+    seen: set[str] = set()
+    for match in _CONTACT_LABEL_RE.finditer(text or ""):
+        label = re.sub(r"\s+", " ", match.group("label")).strip(" :-")
+        value = re.sub(r"\s+", " ", match.group("value")).strip()
+        key = value.casefold()
+        if not value or key in seen:
+            continue
+        seen.add(key)
+        facts.append(f"{label}: {value}" if label else value)
+    for match in _CONTACT_PHONE_RE.finditer(text or ""):
+        value = re.sub(r"\s+", " ", match.group(0)).strip()
+        key = re.sub(r"\D", "", value)
+        if len(key) < 8 or key in seen:
+            continue
+        seen.add(key)
+        facts.append(value)
+    for match in _CONTACT_EMAIL_RE.finditer(text or ""):
+        value = match.group(0).strip()
+        key = value.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        facts.append(value)
+    return facts
+
+
 def _deterministic_contact_answer(message: str, tenant_id) -> str:
     """Grounded contact-details reply built from stored tenant FAQ evidence.
 
@@ -350,7 +398,7 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
         if not faq_index.is_built:
             return ""
         results = faq_index.search(message, k=10, tenant_id=tenant_id) or []
-        place, _topic = _resolve_spiritual_place_topic(message)
+        place, _topic = _detect_spiritual_place_in_text(message)
         place_terms = []
         if place:
             place_terms = [
@@ -384,7 +432,21 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
                 t in top for t in place_terms
             ):
                 return ""
-        lines = [f"- {text}" for _, text, _ in hits[:3]]
+        facts: list[str] = []
+        seen_facts: set[str] = set()
+        for _, text, _ in hits[:5]:
+            for fact in _extract_contact_facts(_CONTACT_NOISE_RE.sub(" ", text)):
+                key = fact.casefold()
+                if key in seen_facts:
+                    continue
+                seen_facts.add(key)
+                facts.append(fact)
+            if len(facts) >= 6:
+                break
+        if not facts:
+            # Raw PDF dumps are worse than falling through to grounded synthesis.
+            return ""
+        lines = [f"• {fact}" for fact in facts[:6]]
         return "Here are the contact details from the available information:\n" + "\n".join(lines)
     except Exception as exc:
         logger.debug(f"CONTACT_GROUNDING_LOOKUP_FAILED | tenant=%s", tenant_id, exc_info=True)
@@ -1897,8 +1959,16 @@ async def handle_faq_query(payload: dict) -> dict:
         indic_anchors.append("Prayagraj Triveni Sangam")
     if any(k in msg_str for k in ["जगन्नाथ", "જગન્નાથ", "জগন্নাথ", "रथयात्रा", "રથયાત્રા", "রথযাত্রা", "puri", "पुरी", "પુરી", "পুরী"]):
         indic_anchors.append("Jagannath Puri Rath Yatra chariot festival")
-    if any(k in msg_str for k in ["गंगासागर", "ગંગાસાગર", "গঙ্গাসাগর", "कपिल", "કપિલ"]):
+    if any(k in msg_str for k in [
+        "गंगासागर", "ગંગાસાગર", "গঙ্গাসাগর", "कपिल", "કપિલ",
+        "gangasagar", "ganga sagar", "ganga sugar", "sagar island", "kapil muni",
+    ]):
         indic_anchors.append("Gangasagar Mela Sagar Island Makar Sankranti Kapil Muni")
+    else:
+        # Near-miss English spellings ("ganga sugar") still need the place lock.
+        _place_hit, _ = _detect_spiritual_place_in_text(search_query)
+        if _place_hit == "gangasagar":
+            indic_anchors.append("Gangasagar Mela Sagar Island Makar Sankranti Kapil Muni")
     if any(k in msg_str for k in ["अयोध्या", "અયોધ્યા", "অযোধ্যা", "राम मंदिर", "રામ મંદિર", "রাম মন্দির"]):
         indic_anchors.append("Ayodhya Ram Mandir darshan timing")
     if any(k in msg_str for k in ["काशी", "वाराणसी", "કાશી", "বারাণসী", "विश्वनाथ"]):
@@ -2619,6 +2689,106 @@ def _resolve_spiritual_place_topic(intent_or_query: str) -> tuple[str, str]:
     return "", ""
 
 
+# Common free-text aliases / misspellings for pilgrim places. Keys are place
+# ids from ``_SPIRITUAL_PLACE_QUERY``; values are phrases that may appear in
+# chat (including frequent typos like "ganga sugar").
+_SPIRITUAL_PLACE_ALIASES: dict[str, tuple[str, ...]] = {
+    "gangasagar": (
+        "gangasagar", "ganga sagar", "ganga sugar", "gangasagar mela",
+        "ganga sagar mela", "sagar island", "kapil muni",
+    ),
+    "kumbh": ("kumbh", "mahakumbh", "maha kumbh", "prayagraj kumbh"),
+    "rath_yatra": ("rath yatra", "jagannath", "puri rath"),
+    "pushkar": ("pushkar", "pushkar mela"),
+    "nt_vaishno_devi": ("vaishno devi", "vaishnodevi", "katra"),
+    "nt_amarnath": ("amarnath",),
+    "st_tirumala": ("tirumala", "tirupati", "balaji"),
+    "sp_ayodhya": ("ayodhya", "ram janmabhoomi", "ram mandir"),
+    "sp_varanasi": ("varanasi", "kashi", "vishwanath"),
+    "sp_mathura": ("mathura", "vrindavan"),
+    "sp_haridwar": ("haridwar", "har ki pauri"),
+}
+
+
+def _collapse_place_token(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", (text or "").lower())
+
+
+def _edit_distance_le(a: str, b: str, limit: int = 2) -> bool:
+    """True when Levenshtein distance(a, b) <= limit (early-exit)."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > limit:
+        return False
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        curr = [i]
+        row_min = i
+        for j, cb in enumerate(b, 1):
+            cost = 0 if ca == cb else 1
+            val = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+            curr.append(val)
+            if val < row_min:
+                row_min = val
+        if row_min > limit:
+            return False
+        prev = curr
+    return prev[-1] <= limit
+
+
+def _detect_spiritual_place_in_text(text: str) -> tuple[str, str]:
+    """Find a pilgrim place mentioned anywhere in free text (not only menu ids).
+
+    Prefers exact / spaced aliases, then near-miss collapsed spellings so
+    typos like "Ganga sugar" still lock retrieval onto Gangasagar instead of
+    letting the LLM invent unrelated sweets or temples.
+    """
+    place, topic = _resolve_spiritual_place_topic(text)
+    if place:
+        return place, topic
+
+    low = re.sub(r"[_-]+", " ", str(text or "").lower())
+    collapsed = _collapse_place_token(low)
+    if not collapsed:
+        return "", ""
+
+    # Exact alias / phrase hits first (longest phrase wins).
+    best_key = ""
+    best_len = 0
+    for key, aliases in _SPIRITUAL_PLACE_ALIASES.items():
+        phrases = list(aliases) + [key.replace("_", " ")]
+        if key in _SPIRITUAL_PLACE_QUERY:
+            phrases.append(_SPIRITUAL_PLACE_QUERY[key].lower())
+        for phrase in phrases:
+            phrase_l = phrase.lower().strip()
+            if not phrase_l:
+                continue
+            if phrase_l in low or _collapse_place_token(phrase_l) in collapsed:
+                if len(phrase_l) > best_len:
+                    best_key, best_len = key, len(phrase_l)
+    if best_key:
+        return best_key, ""
+
+    # Near-miss: collapsed query tokens vs collapsed place names (edit <= 2).
+    query_tokens = [t for t in re.findall(r"[a-z0-9]{5,}", low)]
+    query_collapsed_parts = [_collapse_place_token(t) for t in query_tokens]
+    # Also try adjacent word pairs: "ganga sugar" -> "gangasugar".
+    words = re.findall(r"[a-z0-9]+", low)
+    for i in range(len(words) - 1):
+        query_collapsed_parts.append(_collapse_place_token(words[i] + words[i + 1]))
+
+    for key, aliases in _SPIRITUAL_PLACE_ALIASES.items():
+        targets = {_collapse_place_token(key)}
+        targets.update(_collapse_place_token(a) for a in aliases)
+        targets = {t for t in targets if len(t) >= 6}
+        for part in query_collapsed_parts:
+            if len(part) < 6:
+                continue
+            if any(_edit_distance_le(part, target, 2) for target in targets):
+                return key, ""
+    return "", ""
+
+
 def _topic_fact_bias(topic: str) -> str:
     """Retrieval bias terms for one topic — avoid always pulling Kumbh helplines."""
     topic = str(topic or "").strip().lower()
@@ -2662,6 +2832,8 @@ def _expand_topic_search_query(
     else:
         place, topic = _resolve_spiritual_place_topic(intent_name)
         if not place:
+            place, topic = _detect_spiritual_place_in_text(user_query)
+        if not place:
             place, topic = _resolve_spiritual_place_topic(user_query)
         if place:
             parts.append(_SPIRITUAL_PLACE_QUERY[place])
@@ -2669,9 +2841,10 @@ def _expand_topic_search_query(
             parts.append(_SPIRITUAL_TOPIC_QUERY[topic])
         elif topic:
             parts.append(topic.replace("_", " "))
-        elif any(t in str(intent_name or user_query or "").lower() for t in _SPIRITUAL_TOPIC_QUERY):
+        else:
+            hay = f"{intent_name or ''} {user_query or ''}".lower()
             for t, q in _SPIRITUAL_TOPIC_QUERY.items():
-                if t in str(intent_name or user_query or "").lower():
+                if t.replace("_", " ") in hay or t in hay:
                     topic = t
                     parts.append(q)
                     break
@@ -2840,6 +3013,10 @@ async def synthesize_intent_answer(
         )
 
     place_key, _topic_key = _resolve_spiritual_place_topic(intent_name or search_query)
+    if not place_key:
+        place_key, _topic_key = _detect_spiritual_place_in_text(
+            f"{intent_name or ''} {user_query or ''} {search_query or ''}"
+        )
     place_lock = ""
     if place_key and place_key not in ("kumbh", "ardha_kumbh", "purna_kumbh", "magh"):
         place_label = _SPIRITUAL_PLACE_QUERY.get(place_key, place_key)
@@ -2849,7 +3026,8 @@ async def synthesize_intent_answer(
             f"Ignore Mahakumbh / Prayagraj Kumbh / kumbh.gov.in / Kumbh booking or helpline "
             f"details unless they explicitly belong to this same place. "
             f"If the context only has another mela's website or helpline, say you do not have "
-            f"enough information for this place instead of substituting Kumbh contacts."
+            f"enough information for this place instead of substituting Kumbh contacts. "
+            f"Never invent sweets, unrelated temples, or general-knowledge facts."
         )
     system_prompt = (
         f"You are a helpful WhatsApp assistant for {brand}. "

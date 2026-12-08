@@ -441,8 +441,38 @@ def tenant_entity_catalog(tenant_id: str) -> dict:
     return catalog
 
 
+def _collapse(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
+
+
+def _edit_distance_le(a: str, b: str, limit: int = 2) -> bool:
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > limit:
+        return False
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        curr = [i]
+        row_min = i
+        for j, cb in enumerate(b, 1):
+            cost = 0 if ca == cb else 1
+            val = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+            curr.append(val)
+            if val < row_min:
+                row_min = val
+        if row_min > limit:
+            return False
+        prev = curr
+    return prev[-1] <= limit
+
+
 def named_entities(text: str, catalog: dict) -> set:
-    """Entities (normalized heads) that the text names."""
+    """Entities (normalized heads) that the text names.
+
+    Exact token / phrase matches win first. Near-miss collapsed spellings
+    (edit distance <= 2 on names of length >= 6) then catch typos such as
+    "ganga sugar" for "gangasagar" so retrieval stays on the right entity.
+    """
     norm = _norm(text)
     if not norm or not catalog.get("entities"):
         return set()
@@ -453,6 +483,29 @@ def named_entities(text: str, catalog: dict) -> set:
     padded = f" {norm} "
     for head in catalog["entities"]:
         if len(head.split()) >= 2 and f" {head} " in padded:
+            named.add(head)
+        collapsed_head = _collapse(head)
+        if collapsed_head and collapsed_head in _collapse(norm):
+            named.add(head)
+    if named:
+        return named
+
+    # Fuzzy: adjacent word pairs and long tokens vs collapsed entity heads.
+    words = norm.split()
+    candidates = [_collapse(w) for w in words if len(_collapse(w)) >= 6]
+    for i in range(len(words) - 1):
+        pair = _collapse(words[i] + words[i + 1])
+        if len(pair) >= 6:
+            candidates.append(pair)
+    for head, ent in catalog["entities"].items():
+        targets = {_collapse(head)}
+        targets.update(_collapse(tok) for tok in ent.get("key_tokens") or ())
+        targets = {t for t in targets if len(t) >= 6}
+        if any(
+            _edit_distance_le(cand, target, 2)
+            for cand in candidates
+            for target in targets
+        ):
             named.add(head)
     return named
 

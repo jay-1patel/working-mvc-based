@@ -669,6 +669,78 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertFalse(any(t in {"Melas", "Yatras", "Temples"} for t in titles), titles)
 
+    async def test_back_parent_from_temple_topics_to_region_list(self):
+        """In-list Back goes up: Meenakshi topics → South Temples."""
+        from unittest.mock import patch
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_hierarchy as mh, whatsapp_sender as sender
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        mh._profile = lambda tid, wa="": profile
+        wa = "919512777899"
+        tokens = sender.begin_capture(capture_only=True)
+        try:
+            with patch.object(mh, "get_submenu_stack", return_value=["home", "menu_south_temples"]):
+                with patch.object(
+                    mh, "pop_submenu_stack", return_value="menu_south_temples",
+                ) as pop_mock:
+                    result = await mh.handle_submenu_action(
+                        wa, "menu_back_parent",
+                        tenant_id="spiritual", pressed_id="menu_back_parent",
+                    )
+            pop_mock.assert_called_once()
+            msgs = sender.drain_captured()
+        finally:
+            sender.end_capture(tokens)
+        self.assertTrue(result and result.get("handled"))
+        self.assertEqual(result.get("submenu_id"), "menu_south_temples")
+        titles = self._payload_titles(msgs[0])
+        self.assertTrue(any("Meenakshi" in t or "Meenakshi" in t for t in titles) or any(
+            "South" in t or "दक्षिण" in t for t in titles
+        ), titles)
+
+    async def test_opening_meenakshi_pushes_south_temples_on_stack(self):
+        from unittest.mock import patch
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_hierarchy as mh, whatsapp_sender as sender
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        mh._profile = lambda tid, wa="": profile
+        wa = "919512777899"
+        tokens = sender.begin_capture(capture_only=True)
+        try:
+            with patch.object(mh, "get_active_submenu", return_value="menu_south_temples"):
+                with patch.object(
+                    mh, "get_submenu_stack", return_value=["home", "menu_south_temples"],
+                ):
+                    with patch.object(mh, "push_submenu_stack") as push_mock:
+                        result = await mh.handle_submenu_action(
+                            wa, "menu_st_meenakshi",
+                            tenant_id="spiritual", pressed_id="menu_st_meenakshi",
+                        )
+            push_mock.assert_called_once_with(
+                wa, "menu_south_temples", tenant_id="spiritual",
+            )
+            msgs = sender.drain_captured()
+        finally:
+            sender.end_capture(tokens)
+        self.assertTrue(result and result.get("handled"))
+        self.assertEqual(result.get("submenu_id"), "menu_st_meenakshi")
+        titles = self._payload_titles(msgs[0])
+        self.assertTrue(
+            any("Darshan" in t or "दर्शन" in t or "Accommodation" in t for t in titles),
+            titles,
+        )
+        self.assertTrue(any("Back" in t or "मेनू" in t or "মেনু" in t for t in titles), titles)
+
     async def test_back_to_menu_without_history_shows_home_menu(self):
         """Back with no browsing history falls back to the home menu."""
         from unittest.mock import patch

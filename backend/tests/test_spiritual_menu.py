@@ -801,6 +801,20 @@ class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
         self.assertIn("vaishno devi", vaishno_stay)
         self.assertIn("accommodation", vaishno_stay)
         self.assertNotIn("kumbh", vaishno_stay)
+
+        gangotri_emergency = _expand_topic_search_query(
+            "menu_cd_gangotri_emergency", "Emergency Helpline",
+        ).lower()
+        self.assertIn("gangotri", gangotri_emergency)
+        self.assertIn("helpline", gangotri_emergency)
+        self.assertNotIn("vaishno", gangotri_emergency)
+
+        srirangam = _expand_topic_search_query(
+            "menu_st_ranganathaswamy_travel", "How to Reach",
+        ).lower()
+        self.assertIn("srirangam", srirangam)
+        self.assertIn("reach", srirangam)
+        self.assertNotIn("dwarka", srirangam)
         self.assertTrue(
             _is_placeholder_intent_answer(
                 "*Gangasagar Mela — Calendar*\n\nAsk your question about calendar at Gangasagar Mela."
@@ -812,6 +826,27 @@ class SpiritualDetailAnswerHelpersTests(unittest.TestCase):
                 "• Primary bathing day: 15 January 2027\n• Helpline: 1070"
             )
         )
+
+    def test_expand_query_uses_active_submenu_for_followups(self):
+        try:
+            from unittest.mock import patch
+            from faq.service import _expand_topic_search_query
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"faq.service unavailable: {exc}")
+
+        with patch(
+            "services.menu_hierarchy.get_active_submenu",
+            return_value="menu_gangasagar",
+        ):
+            reach = _expand_topic_search_query(
+                "",
+                "How to reach there?",
+                wa_id="919512777899",
+                tenant_id="spiritual",
+            ).lower()
+        self.assertIn("gangasagar", reach)
+        self.assertIn("reach", reach)
+        self.assertNotIn("somnath", reach)
 
     def test_menu_republish_keeps_enriched_answers(self):
         import importlib.util

@@ -2339,12 +2339,19 @@ _SPIRITUAL_PLACE_QUERY = {
     "nauchandi": "Nauchandi Mela Meerut",
     # Yatras / groups
     "rath_yatra": "Jagannath Rath Yatra Puri",
+    "kailash_yatra": "Kailash Mansarovar Yatra Lake Mansarovar",
+    "kanwar_yatra": "Kanwar Yatra Shiv devotees Ganga water Haridwar",
+    "amarnath_yatra": "Amarnath Cave Yatra Pahalgam Baltal",
+    "shirdi_yatra": "Shirdi Sai Baba Temple darshan stay",
     "char_dham": "Char Dham Yatra",
     "sapta_puri": "Sapta Puri",
     "north_temples": "North India temples",
     "south_temples": "South India temples",
     "jyotirling": "12 Jyotirlingas",
     # Char Dham temples
+    "cd_gangotri": "Gangotri Temple Uttarakhand Char Dham Bhagirathi",
+    "cd_yamunotri": "Yamunotri Temple Uttarakhand Char Dham",
+    "cd_kedarnath": "Kedarnath Temple Uttarakhand Char Dham",
     "cd_badrinath": "Badrinath Temple Uttarakhand Char Dham",
     "cd_dwarkadhish": "Dwarkadhish Temple Dwarka Gujarat Char Dham",
     "cd_jagannath_puri": "Jagannath Puri Temple Odisha Char Dham",
@@ -2728,6 +2735,10 @@ _SPIRITUAL_PLACE_ALIASES: dict[str, tuple[str, ...]] = {
     "sp_varanasi": ("varanasi", "kashi", "vishwanath"),
     "sp_mathura": ("mathura", "vrindavan"),
     "sp_haridwar": ("haridwar", "har ki pauri"),
+    "cd_gangotri": ("gangotri", "bhagirathi"),
+    "cd_yamunotri": ("yamunotri",),
+    "cd_kedarnath": ("kedarnath",),
+    "kanwar_yatra": ("kanwar", "kanwar yatra"),
 }
 
 
@@ -2831,10 +2842,68 @@ def _topic_fact_bias(topic: str) -> str:
     return "dates timings place address"
 
 
+_DEICTIC_FOLLOWUP_MARKERS = (
+    "how to reach",
+    "nearest",
+    "nearby",
+    "there",
+    "this temple",
+    "this place",
+    "this mela",
+    "emergency",
+    "helpline",
+    "accommodation",
+    "darshan",
+    "arti",
+    "aarti",
+    "timings",
+)
+
+
+def _needs_conversation_place_anchor(intent_name: str, user_query: str) -> bool:
+    """True when retrieval should inherit the pilgrim's open submenu context."""
+    place, _ = _resolve_spiritual_place_topic(intent_name)
+    if place:
+        return False
+    if _detect_spiritual_place_in_text(user_query)[0]:
+        return False
+    if _resolve_spiritual_place_topic(user_query)[0]:
+        return False
+    hay = f"{intent_name or ''} {user_query or ''}".lower()
+    if any(m in hay for m in _DEICTIC_FOLLOWUP_MARKERS):
+        return True
+    # Menu rows like "Emergency Helpline" with no place token in the title.
+    if intent_name and not str(intent_name).lower().startswith("menu_"):
+        return True
+    return False
+
+
+def _place_topic_from_active_submenu(
+    wa_id: str,
+    tenant_id: str | None,
+) -> tuple[str, str]:
+    if not wa_id:
+        return "", ""
+    try:
+        try:
+            from services import menu_hierarchy as mh
+        except ImportError:
+            from backend.services import menu_hierarchy as mh
+        active = str(mh.get_active_submenu(wa_id, tenant_id) or "").strip()
+        if not active:
+            return "", ""
+        return _resolve_spiritual_place_topic(active)
+    except Exception:
+        return "", ""
+
+
 def _expand_topic_search_query(
     intent_name: str,
     user_query: str,
     raw_content: str = "",
+    *,
+    wa_id: str | None = None,
+    tenant_id: str | None = None,
 ) -> str:
     """Build a place+topic retrieval query so menu taps find dates/contacts."""
     parts: list[str] = []
@@ -2856,6 +2925,12 @@ def _expand_topic_search_query(
             place, topic = _detect_spiritual_place_in_text(user_query)
         if not place:
             place, topic = _resolve_spiritual_place_topic(user_query)
+        if not place and wa_id and _needs_conversation_place_anchor(intent_name, user_query):
+            anchor_place, anchor_topic = _place_topic_from_active_submenu(wa_id, tenant_id)
+            if anchor_place:
+                place = anchor_place
+                if not topic:
+                    topic = anchor_topic
         if place:
             parts.append(_SPIRITUAL_PLACE_QUERY[place])
         if topic and topic in _SPIRITUAL_TOPIC_QUERY:
@@ -2951,7 +3026,13 @@ async def synthesize_intent_answer(
         if kb_answer and len(kb_answer.strip()) >= 80:
             jy_kb_boost = kb_answer.strip()
 
-    search_query = _expand_topic_search_query(intent_name, user_query, raw_content)
+    search_query = _expand_topic_search_query(
+        intent_name,
+        user_query,
+        raw_content,
+        wa_id=wa_id,
+        tenant_id=resolved_tenant,
+    )
 
     # Contact / helpline taps must search with the place-expanded query.
     # Bare titles like "Emergency Helpline" previously hit Mahakumbh FAQ and
@@ -3038,6 +3119,8 @@ async def synthesize_intent_answer(
         place_key, _topic_key = _detect_spiritual_place_in_text(
             f"{intent_name or ''} {user_query or ''} {search_query or ''}"
         )
+    if not place_key and wa_id:
+        place_key, _topic_key = _place_topic_from_active_submenu(wa_id, resolved_tenant)
     place_lock = ""
     if place_key and place_key not in ("kumbh", "ardha_kumbh", "purna_kumbh", "magh"):
         place_label = _SPIRITUAL_PLACE_QUERY.get(place_key, place_key)

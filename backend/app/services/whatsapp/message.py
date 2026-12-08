@@ -780,6 +780,7 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
                 intent_name="Services",
                 user_query=user_text,
                 tenant_id=tid,
+                wa_id=wa_id or "",
             )
         result["answer"] = answer or "We don't have any services listed right now. Please contact our team for details."
         result["query_type"] = "service_enquiry"
@@ -970,6 +971,7 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
                 intent_name="Services",
                 user_query=user_text,
                 tenant_id=tenant_id,
+                wa_id=wa_id or "",
             )
             result["query_type"] = "service_enquiry"
             from routing.button_actions import get_contextual_buttons
@@ -997,6 +999,7 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
                 intent_name=user_text,
                 user_query=user_text,
                 tenant_id=tenant_id,
+                wa_id=wa_id or "",
             )
             result["query_type"] = "intent"
             logger.info(f"INTENT_REPLY | {wa_id} | matched informational intent")

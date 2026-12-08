@@ -668,6 +668,7 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                     intent_name="Services",
                     user_query=message,
                     tenant_id=tenant_id,
+                    wa_id=wa_id,
                 )
                 from routing.button_actions import get_contextual_buttons
                 buttons = get_contextual_buttons("services", tenant_id=tenant_id, wa_id=wa_id, limit=3)

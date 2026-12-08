@@ -44,6 +44,7 @@ from shared.tenancy import loader as tenancy_loader
 from shared.tenancy import schemas as tenancy_schemas
 from shared.tenancy import store as tenancy_store
 from shared.tenancy.defaults import get_vertical_defaults
+from shared.tenancy.merge import merge_menu_buttons_additive
 from shared.tenancy.paths import BACKEND_CLIENTS_DIR
 from services.kit_profile_extract import (
     fields_to_brand_bundle,
@@ -218,7 +219,12 @@ def _menu_replacement_tombstones(
     previous_buttons: List[Dict[str, Any]],
     defaults: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    """Remove stale menu entries when an uploaded menu adds PDF-specific options."""
+    """Tombstone defaults a first upload's menu does not repeat.
+
+    Used only when the tenant has no menu yet. A later PDF must not call this:
+    options already on the menu stay, and only new ones are appended
+    (``merge_menu_buttons_additive``).
+    """
     default_ids = {
         _normalize_menu_button_key(str(button.get("id") or ""))
         for button in defaults
@@ -274,6 +280,88 @@ def _menu_replacement_tombstones(
         seen_ids.add(normalized_id)
         removals.append({"id": button_id, "__remove__": True})
     return removals
+
+
+_MENU_CHROME_FIELDS = ("header", "body", "footer", "button_text")
+
+
+def _menu_button_rows(menu: Any) -> List[Dict[str, Any]]:
+    """Dict rows on a menu, including deliberate ``__remove__`` tombstones."""
+    if not isinstance(menu, dict):
+        return []
+    buttons = menu.get("buttons")
+    if not isinstance(buttons, list):
+        return []
+    return [button for button in buttons if isinstance(button, dict)]
+
+
+def _existing_menu_for_reupload(draft: Dict[str, Any], tenant_id: str) -> Dict[str, Any]:
+    """Menu a re-upload must extend: the draft, or the published menu if the draft has none."""
+    draft_menu = draft.get("menu") if isinstance(draft.get("menu"), dict) else {}
+    if _menu_button_rows(draft_menu):
+        return draft_menu
+    published: Any = {}
+    try:
+        published = tenancy_store.get_current_payload(tenant_id) or {}
+    except Exception:
+        logger.debug(
+            "PUBLISHED_MENU_LOOKUP_FAILED | tenant=%s",
+            tenant_id,
+            exc_info=True,
+        )
+        published = {}
+    if isinstance(published, dict):
+        published_menu = published.get("menu")
+        if isinstance(published_menu, dict) and _menu_button_rows(published_menu):
+            return published_menu
+    return draft_menu
+
+
+def _locked_menu_chrome(menu: Dict[str, Any]) -> Dict[str, str]:
+    """Header/body/footer/button text that a re-upload must not replace."""
+    locked: Dict[str, str] = {}
+    if not isinstance(menu, dict):
+        return locked
+    for field in _MENU_CHROME_FIELDS:
+        value = menu.get(field)
+        if isinstance(value, str) and value.strip():
+            locked[field] = value
+    return locked
+
+
+def _menu_chrome_fallbacks(header: str) -> Dict[str, str]:
+    return {
+        "header": header,
+        "body": "Welcome! How can we assist you today?",
+        "footer": "Select an option or type your query directly",
+        "button_text": "Select Option",
+    }
+
+
+def _menu_keeping_chrome(
+    previous: Dict[str, Any],
+    buttons: List[Any],
+    fallbacks: Dict[str, str],
+) -> Dict[str, Any]:
+    """Copy the saved menu and fill only chrome fields that are still blank."""
+    menu = dict(previous) if isinstance(previous, dict) else {}
+    if not str(menu.get("key") or "").strip():
+        menu["key"] = "kb_main"
+    for field, fallback in fallbacks.items():
+        current = menu.get(field)
+        if not (isinstance(current, str) and current.strip()):
+            menu[field] = fallback
+    menu["buttons"] = buttons
+    return menu
+
+
+def _restore_menu_chrome(draft: Dict[str, Any], locked: Dict[str, str]) -> None:
+    """Put saved chrome back after greeting/brand extras write the menu body."""
+    menu = draft.get("menu") if isinstance(draft, dict) else None
+    if not locked or not isinstance(menu, dict):
+        return
+    for field, value in locked.items():
+        menu[field] = value
 
 
 def _attach_pdf_images_to_offerings(
@@ -2779,6 +2867,7 @@ class AutoBifurcator:
         auto_publish: bool = False,
         careful_brand_merge: bool = True,
         source_file: Optional[str] = None,
+        menu_merge_mode: str = "replace",
     ) -> Dict[str, Any]:
         """Apply extracted data across database tables, profile draft, and knowledge base.
 
@@ -2787,6 +2876,10 @@ class AutoBifurcator:
           * ``careful_brand_merge=True`` — only fill empty/placeholder brand fields
           * Tenant vertical is locked; PDF-guessed vertical cannot flip it
           * Off-vertical and junk offering names are rejected
+          * ``menu_merge_mode="replace"`` — a PDF menu replaces the saved one
+            (tombstones for options the file does not repeat). ``"append"`` is
+            set only by the auto-bifurcate API: keep every saved option and
+            append options the menu does not already have.
         """
         tenant_id = self.tenant_id
         kb_source = source_file or "auto_bifurcated_docs.md"
@@ -2971,32 +3064,69 @@ class AutoBifurcator:
                 draft["brand"] = clean_brand
                 summary["brand_updated"] = True
 
-            # Keep an existing menu unless this extract truly brought buttons
-            # (or caller opted into a full non-careful reconfigure).
+            # Default ("replace") is the historical upload behaviour: the PDF
+            # menu wins and options it does not repeat are tombstoned. Only
+            # menu_merge_mode="append" (the auto-bifurcate API) keeps the saved
+            # menu and adds options that are not already there. A tenant with
+            # no menu yet still gets the first-upload replacement.
+            append_menu = str(menu_merge_mode or "replace").strip().lower() == "append"
+            locked_menu_chrome: Dict[str, str] = {}
             if has_real_menu or (not careful_brand_merge and not draft.get("menu")):
                 brand_for_menu = draft.get("brand") or clean_brand
-                previous_menu = draft.get("menu") or {}
-                previous_buttons = (
-                    previous_menu.get("buttons") or []
-                    if isinstance(previous_menu, dict)
-                    else []
+                header_name = brand_for_menu.get("name") or clean_brand["name"]
+                fallbacks = _menu_chrome_fallbacks(header_name)
+                previous_menu = (
+                    _existing_menu_for_reupload(draft, tenant_id) if append_menu else {}
                 )
-                vertical_menu_defaults = (
-                    (get_vertical_defaults(vertical) or {}).get("menu", {}).get("buttons") or []
-                )
-                menu_removals = _menu_replacement_tombstones(
-                    menu_buttons,
-                    previous_buttons if isinstance(previous_buttons, list) else [],
-                    vertical_menu_defaults if isinstance(vertical_menu_defaults, list) else [],
-                )
-                draft["menu"] = {
-                    "key": "kb_main",
-                    "header": brand_for_menu.get("name") or clean_brand["name"],
-                    "body": "Welcome! How can we assist you today?",
-                    "footer": "Select an option or type your query directly",
-                    "button_text": "Select Option",
-                    "buttons": menu_buttons + menu_removals,
-                }
+                existing_rows = _menu_button_rows(previous_menu) if append_menu else []
+                if append_menu and existing_rows:
+                    locked_menu_chrome = _locked_menu_chrome(previous_menu)
+                    merged_buttons, menu_stats = merge_menu_buttons_additive(
+                        existing_rows,
+                        menu_buttons,
+                    )
+                    draft["menu"] = _menu_keeping_chrome(
+                        previous_menu, merged_buttons, fallbacks
+                    )
+                    summary.update(menu_stats)
+                    logger.info(
+                        "MENU_REUPLOAD_APPEND | tenant=%s | kept=%s | added=%s | skipped=%s | disabled=%s",
+                        tenant_id,
+                        len(existing_rows),
+                        menu_stats["menu_buttons_added"],
+                        menu_stats["menu_buttons_skipped_duplicate"],
+                        menu_stats["menu_buttons_added_disabled"],
+                    )
+                else:
+                    # Replace (every non-append caller, and a first append when
+                    # the tenant has no menu yet). Options the PDF does not
+                    # repeat become tombstones, same as before.
+                    raw_previous = draft.get("menu") or {}
+                    previous_buttons = (
+                        raw_previous.get("buttons") or []
+                        if isinstance(raw_previous, dict)
+                        else []
+                    )
+                    vertical_menu_defaults = (
+                        (get_vertical_defaults(vertical) or {}).get("menu", {}).get("buttons") or []
+                    )
+                    menu_removals = _menu_replacement_tombstones(
+                        menu_buttons,
+                        previous_buttons if isinstance(previous_buttons, list) else [],
+                        vertical_menu_defaults if isinstance(vertical_menu_defaults, list) else [],
+                    )
+                    draft["menu"] = {
+                        "key": "kb_main",
+                        "header": fallbacks["header"],
+                        "body": fallbacks["body"],
+                        "footer": fallbacks["footer"],
+                        "button_text": fallbacks["button_text"],
+                        "buttons": menu_buttons + menu_removals,
+                    }
+                    if append_menu:
+                        summary["menu_buttons_added"] = len(menu_buttons)
+                        summary["menu_buttons_skipped_duplicate"] = 0
+                        summary["menu_buttons_added_disabled"] = 0
 
             # Company info-page intents (technologies/projects/careers/benefits)
             # are IT-only — never inject them into banking / ecommerce / etc.
@@ -3102,9 +3232,12 @@ class AutoBifurcator:
                 draft["guardrails"] = existing_rails
                 summary["guardrails_updated"] = True
 
-            # Keep menu greeting when kit brand extras set body before menu overwrite
+            # Keep menu greeting when kit brand extras set body before menu overwrite.
+            # A re-upload leaves header/body/footer/button text alone when the
+            # saved menu already has them; greeting still fills a blank body.
             if extras.get("greeting") and isinstance(draft.get("menu"), dict):
                 draft["menu"]["body"] = str(extras["greeting"])
+            _restore_menu_chrome(draft, locked_menu_chrome)
 
             bot_name = (draft.get("brand") or {}).get("bot_name") or clean_brand["bot_name"]
             if "flows" not in draft or not draft["flows"]:
@@ -3467,6 +3600,7 @@ class AutoBifurcator:
         content: bytes,
         auto_publish: bool = False,
         careful_brand_merge: bool = True,
+        menu_merge_mode: str = "replace",
     ) -> Dict[str, Any]:
         """Extract + bifurcate a single already-saved upload for this tenant."""
         doc_data = self.extract_file_content(filename, content)
@@ -3493,6 +3627,7 @@ class AutoBifurcator:
             auto_publish=auto_publish,
             careful_brand_merge=careful_brand_merge,
             source_file=filename,
+            menu_merge_mode=menu_merge_mode,
         )
         result["files_processed"] = [filename]
         result["tenant_id"] = self.tenant_id
@@ -3507,11 +3642,13 @@ class AutoBifurcator:
         files_data: List[Dict[str, Any]],
         auto_publish: bool = False,
         careful_brand_merge: bool = True,
+        menu_merge_mode: str = "replace",
     ) -> Dict[str, Any]:
         """End-to-end extraction, bifurcation, and system configuration.
 
         Defaults to staged offerings + careful brand merge so a wrong PDF cannot
-        go live or overwrite an existing tenant profile.
+        go live or overwrite an existing tenant profile. ``menu_merge_mode``
+        stays ``"replace"`` unless the auto-bifurcate API passes ``"append"``.
         """
         extracted_docs = []
 
@@ -3600,6 +3737,7 @@ class AutoBifurcator:
             auto_publish=auto_publish,
             careful_brand_merge=careful_brand_merge,
             source_file=primary_source,
+            menu_merge_mode=menu_merge_mode,
         )
 
         result_summary["files_processed"] = [d["filename"] for d in extracted_docs]

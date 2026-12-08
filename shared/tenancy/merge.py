@@ -20,6 +20,12 @@ hatch for genuinely deleting a default:
     {"flows": [{"name": "get_quote", "success_message": "New text"}]}
     {"intents": [{"name": "place_order", "__remove__": true}]}
     {"menu": {"buttons": [{"id": "menu_view_cart", "__remove__": true}]}}
+
+Publish-time menu merge keeps a button the higher layer simply omits, appends
+a new id, and deletes a button only for an explicit ``__remove__`` tombstone.
+``merge_menu_buttons_additive`` is the auto-bifurcate re-upload rule: copy
+every saved row unchanged and append options that are not already there,
+instead of writing tombstones for the ones the new PDF left out.
 """
 
 from __future__ import annotations
@@ -35,6 +41,10 @@ KEYED_PATHS: Dict[tuple, str] = {
 }
 
 REMOVE_KEY = "__remove__"
+
+# WhatsApp list menus show at most 10 rows. menu/add rejects an 11th enabled
+# option; re-upload saves the overflow as disabled instead of dropping it.
+WHATSAPP_MENU_ENABLED_LIMIT = 10
 
 
 def deep_merge(base: Any, override: Any, path: tuple = ()) -> Any:
@@ -254,6 +264,123 @@ def merge_layers(*layers: Any) -> Dict[str, Any]:
             raise TypeError(f"profile layer must be a mapping, got {type(layer).__name__}")
         result = deep_merge(result, layer, ())
     return result
+
+
+def _menu_title_identity(title: Any) -> str:
+    """Case-insensitive title with surrounding whitespace removed."""
+    return str(title or "").strip().casefold()
+
+
+def _menu_option_matches(existing: Mapping, incoming: Mapping) -> bool:
+    """True when ``incoming`` repeats an option already on the menu.
+
+    Same id, hyphen/underscore-normalized id, or the same title
+    (case-insensitive, whitespace-trimmed). The saved row wins. Stem-only
+    similarities (``menu_forex`` vs ``explore_forex``) are different options
+    when the titles differ.
+    """
+    in_id = str(incoming.get("id") or "").strip()
+    ex_id = str(existing.get("id") or "").strip()
+    if in_id and ex_id and in_id == ex_id:
+        return True
+    in_norm = _normalize_keyed_name(in_id, ("menu", "buttons"), "id")
+    ex_norm = _normalize_keyed_name(ex_id, ("menu", "buttons"), "id")
+    if in_norm and ex_norm and in_norm == ex_norm:
+        return True
+    in_title = _menu_title_identity(incoming.get("title"))
+    ex_title = _menu_title_identity(existing.get("title"))
+    if in_title and ex_title and in_title == ex_title:
+        return True
+    return False
+
+
+def _menu_row_enabled(button: Mapping) -> bool:
+    """Enabled rows count toward the WhatsApp cap. Tombstones never do."""
+    if button.get(REMOVE_KEY):
+        return False
+    return bool(button.get("enabled", True))
+
+
+def _next_menu_sort(buttons: List[Any]) -> int:
+    """Sort value that places a new row after every current ``sort_order``."""
+    highest: int | None = None
+    for button in buttons:
+        if not isinstance(button, Mapping) or button.get("sort_order") is None:
+            continue
+        try:
+            value = int(button["sort_order"])
+        except (TypeError, ValueError):
+            continue
+        if highest is None or value > highest:
+            highest = value
+    return 0 if highest is None else highest + 1
+
+
+def merge_menu_buttons_additive(
+    existing: List[Any],
+    incoming: List[Any],
+    *,
+    enabled_limit: int = WHATSAPP_MENU_ENABLED_LIMIT,
+) -> tuple[List[Any], Dict[str, int]]:
+    """Keep every existing menu row and append only new options.
+
+    Existing rows are copied unchanged. That includes manual edits, disabled
+    options, and deliberate ``__remove__`` tombstones — a deleted option stays
+    deleted when a later PDF names it again. An incoming option that matches
+    an existing row by id, normalized id, or case-insensitive trimmed title is
+    skipped. The same check applies to options already accepted from this PDF,
+    so two new rows cannot share a name. Existing wins: the PDF copy is not
+    written over the saved row.
+
+    The enabled cap counts saved rows that are enabled and not tombstoned.
+    New rows that would push that count past ``enabled_limit`` are stored with
+    ``enabled`` false. Already-disabled incoming rows do not consume a slot.
+
+    Returns ``(buttons, stats)`` with ``menu_buttons_added``,
+    ``menu_buttons_skipped_duplicate``, and ``menu_buttons_added_disabled``.
+    ``menu_buttons_added_disabled`` is the subset of added rows that were
+    turned off to stay within the cap.
+    """
+    kept: List[Any] = []
+    for button in existing or []:
+        kept.append(dict(button) if isinstance(button, Mapping) else button)
+
+    match_pool: List[Mapping] = [button for button in kept if isinstance(button, Mapping)]
+    enabled_count = sum(1 for button in match_pool if _menu_row_enabled(button))
+    sort_at = _next_menu_sort(kept)
+
+    added = 0
+    skipped = 0
+    added_disabled = 0
+    for button in incoming or []:
+        if not isinstance(button, Mapping):
+            continue
+        # A PDF must not delete an option. Only an admin tombstone does that,
+        # and those already live in ``existing``.
+        if button.get(REMOVE_KEY):
+            skipped += 1
+            continue
+        if any(_menu_option_matches(known, button) for known in match_pool):
+            skipped += 1
+            continue
+        created = dict(button)
+        wants_enabled = bool(created.get("enabled", True))
+        if wants_enabled and enabled_count >= enabled_limit:
+            created["enabled"] = False
+            added_disabled += 1
+        elif wants_enabled:
+            enabled_count += 1
+        created["sort_order"] = sort_at
+        sort_at += 1
+        kept.append(created)
+        match_pool.append(created)
+        added += 1
+
+    return kept, {
+        "menu_buttons_added": added,
+        "menu_buttons_skipped_duplicate": skipped,
+        "menu_buttons_added_disabled": added_disabled,
+    }
 
 
 def merge_drafts(base: Any, override: Any, path: tuple = ()) -> Any:

@@ -44,45 +44,6 @@ KB_NEIGHBOR_OFFSETS = (-1, 0, 1, 2)  # same-doc neighbors often hold hours/conta
 MAX_FAQ_CONTEXT_CHUNKS = 4
 MAX_KB_CONTEXT_CHUNKS = 6
 
-# Place anchors used to keep calendar/arti hits on the selected shrine/mela.
-# Kept here (not via faq.service) so retrieval tests avoid loading ML models.
-_PLACE_ANCHORS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("gangasagar", ("gangasagar", "ganga sagar", "sagar island", "kapil muni")),
-    ("ardha_kumbh", ("ardha kumbh", "ardh kumbh", "half kumbh")),
-    ("purna_kumbh", ("purna kumbh", "poorna kumbh")),
-    ("magh", ("magh mela",)),
-    ("pushkar", ("pushkar",)),
-    ("sonepur", ("sonepur", "harihar kshetra")),
-    ("ambubachi", ("ambubachi", "kamakhya")),
-    ("bhavnath", ("bhavnath", "girnar")),
-    ("nauchandi", ("nauchandi", "meerut")),
-    # Keep generic kumbh after more-specific kumbh variants so queries can
-    # still demote rival places, but expanded queries should prefer ardha/purna/magh.
-    ("kumbh", ("kumbh", "mahakumbh", "prayagraj", "sangam")),
-    ("rath_yatra", ("rath yatra", "jagannath", "puri")),
-    ("badrinath", ("badrinath",)),
-    ("gangotri", ("gangotri",)),
-    ("yamunotri", ("yamunotri",)),
-    ("kailash", ("kailash", "mansarovar", "kailash parvat")),
-    ("kanwar", ("kanwar", "kanwar yatra")),
-    ("shirdi", ("shirdi", "sai baba")),
-    ("dwarka", ("dwarka", "dwarkadhish", "jagat mandir")),
-    ("rameswaram", ("rameswaram", "rameshwaram", "ramanathaswamy")),
-    ("ayodhya", ("ayodhya", "ram janmabhoomi")),
-    ("mathura", ("mathura", "vrindavan", "janmasthan", "janmabhoomi")),
-    ("haridwar", ("haridwar", "har ki pauri")),
-    ("varanasi", ("varanasi", "kashi", "vishwanath")),
-    ("kanchipuram", ("kanchipuram", "kanchi")),
-    ("ujjain", ("ujjain", "avantika", "mahakaleshwar")),
-    ("tirumala", ("tirumala", "tirupati", "venkateswara", "balaji")),
-    ("meenakshi", ("meenakshi", "madurai")),
-    ("sabarimala", ("sabarimala",)),
-    ("vaishno_devi", ("vaishno devi", "katra", "trikuta")),
-    ("amarnath", ("amarnath", "pahalgam")),
-    ("somnath", ("somnath",)),
-    ("kedarnath", ("kedarnath",)),
-)
-
 _TOPIC_FACT_RE = {
     "calendar": re.compile(
         r"\b20\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|"
@@ -200,48 +161,40 @@ def _detect_query_topic(query: str) -> str:
     return ""
 
 
-def _query_place_anchors(query: str) -> list[str]:
-    """Return place-key anchors present in the (already expanded) search query."""
-    low = _normalize_match(query)
-    hits: list[str] = []
-    for key, aliases in _PLACE_ANCHORS:
-        if any(_normalize_match(a) and _normalize_match(a) in low for a in aliases):
-            hits.append(key)
-    return hits
+def _query_entities(text: str, tenant_id: str) -> Tuple[set, dict]:
+    """Entities from the tenant's own KB titles/tags that the text names."""
+    from kb.services.kb_entities import named_entities, tenant_entity_catalog
+
+    catalog = tenant_entity_catalog(tenant_id)
+    return named_entities(text, catalog), catalog
 
 
-def _chunk_mentions_place(text: str, place_key: str) -> bool:
-    low = _normalize_match(text)
-    aliases = dict(_PLACE_ANCHORS).get(place_key) or ()
-    return any(_normalize_match(a) and _normalize_match(a) in low for a in aliases)
+def _chunk_doc_id(chunk: dict):
+    return (chunk.get("metadata") or {}).get("doc_id")
 
 
-def _adjusted_chunk_score(chunk: dict, query: str, place_anchors: list[str], topic: str) -> float:
-    """Boost place-matched + fact-rich chunks; demote competing-place fragments."""
+def _adjusted_chunk_score(chunk: dict, query: str, entities: Optional[Tuple[set, dict]], topic: str) -> float:
+    """Boost entity-matched + fact-rich chunks; demote other-entity fragments."""
+    from kb.services.kb_entities import chunk_conflicts, chunk_names_entity
+
     base = float(chunk.get("score") or 0.0)
     text = str(chunk.get("text") or "")
+    named, catalog = entities or (set(), {})
     bonus = 0.0
-    if place_anchors:
-        matched = [p for p in place_anchors if _chunk_mentions_place(text, p)]
+    matched = bool(named) and chunk_names_entity(text, _chunk_doc_id(chunk), named, catalog)
+    if named:
         if matched:
-            bonus += 0.12 * len(matched)
-        else:
-            # Competing shrine/mela content for a place-specific query.
-            rivals = [
-                key for key, _aliases in _PLACE_ANCHORS
-                if key not in place_anchors and _chunk_mentions_place(text, key)
-            ]
-            if rivals:
-                bonus -= 0.18
+            bonus += 0.12
+        elif chunk_conflicts(text, _chunk_doc_id(chunk), named, catalog):
+            bonus -= 0.18
     if topic:
         fact_re = _TOPIC_FACT_RE.get(topic)
         if fact_re and fact_re.search(text):
             bonus += 0.10
-        elif topic in ("calendar", "arti", "emergency", "travel") and place_anchors:
-            # Prefer staying with the place even when this fragment lacks facts;
+        elif topic in ("calendar", "arti", "emergency", "travel") and matched:
+            # Prefer staying with the entity even when this fragment lacks facts;
             # neighbors may supply timings after expansion.
-            if any(_chunk_mentions_place(text, p) for p in place_anchors):
-                bonus += 0.04
+            bonus += 0.04
     return base + bonus
 
 
@@ -297,14 +250,14 @@ def _pack_grounded_chunks(
     kb_chunks: List[Dict],
     *,
     query: str,
-    place_anchors: list[str],
+    entities: Optional[Tuple[set, dict]],
     topic: str,
 ) -> List[Dict]:
     """Fair FAQ/KB packing so a strong FAQ hit cannot starve KB timings/contacts."""
     def _rank(rows: List[Dict]) -> List[Dict]:
         scored = []
         for row in rows:
-            adj = _adjusted_chunk_score(row, query, place_anchors, topic)
+            adj = _adjusted_chunk_score(row, query, entities, topic)
             scored.append({**row, "score": adj, "raw_score": float(row.get("score") or 0.0)})
         scored.sort(key=lambda r: r.get("score", 0.0), reverse=True)
         return scored
@@ -458,91 +411,55 @@ def _normalize_match(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
-_PLACE_INTENT_TOPICS = frozenset({
-    "guide", "darshan", "darshan_arti", "arti", "stay", "travel", "bathing",
-    "calendar", "emergency", "overview", "reach", "prasad", "nearby", "senior",
-    "history",
-})
-_PLACE_QUERY_STOPWORDS = frozenset({
-    "a", "about", "accommodation", "address", "at", "best", "booking", "calendar",
-    "contact", "dates", "details", "do", "emergency", "for", "give", "help",
-    "helpline", "hotel", "hotels", "how", "information", "is", "me", "near", "of",
-    "phone", "place", "places", "please", "stay", "tell", "temple", "the", "timings", "to",
-    "travel", "what", "where", "which", "with",
-})
-_TOPIC_WORDS = {
-    word
-    for topic in _PLACE_INTENT_TOPICS
-    for word in _normalize_match(topic).split()
-}
+def _entity_rows_fallback(query: str, named: set, catalog: dict, tenant_id: str) -> List[Dict]:
+    """Best chunks of the named entity's own rows when the top hits were all other entities."""
+    import numpy as np
+    from kb.services.embeddings import get_embedding_dim, get_embedding_model
 
-
-def _known_place_phrase(text: str) -> str:
-    """Return one known shrine/mela phrase, or "" when the text names none or several."""
-    norm = _normalize_match(text)
-    if not norm:
-        return ""
-    for key, aliases in _PLACE_ANCHORS:
-        names = {_normalize_match(key.replace("_", " "))}
-        names.update(_normalize_match(alias) for alias in aliases if alias)
-        names.discard("")
-        if norm in names:
-            return key.replace("_", " ")
-    found = _query_place_anchors(text)
-    if len(found) == 1:
-        return found[0].replace("_", " ")
-    return ""
-
-
-def _selected_place_anchor(query: str, intent_name: str = "") -> str:
-    """Infer the selected place from a menu intent or conversational query.
-
-    Menu intents are treated as ``<region>_<place>_<topic>`` where the region
-    prefix is dropped and the trailing topic is removed. A leftover phrase is
-    used only when it is a known shrine or mela. Generic text such as
-    "regular train guide" is not a place, so it must not filter every chunk out.
-    """
-    key = str(intent_name or "").strip().lower()
-    if key.startswith("menu_"):
-        key = key[5:]
-    tokens = [token for token in key.split("_") if token]
-    if tokens and tokens[0] in {"nt", "st", "sp", "jy"}:
-        tokens.pop(0)
-
-    for topic in sorted(_PLACE_INTENT_TOPICS, key=lambda value: len(value.split("_")), reverse=True):
-        suffix = topic.split("_")
-        if len(tokens) >= len(suffix) and tokens[-len(suffix):] == suffix:
-            tokens = tokens[:-len(suffix)]
-            break
-
-    if tokens:
-        picked = _known_place_phrase(" ".join(tokens))
-        if picked:
-            return picked
-
-    words = [
-        word for word in _normalize_match(query).split()
-        if word not in _PLACE_QUERY_STOPWORDS and word not in _TOPIC_WORDS
-    ]
-    return _known_place_phrase(" ".join(words)) or _known_place_phrase(f"{query} {intent_name}")
-
-
-def _chunk_matches_place(chunk: Dict, place_anchor: str) -> bool:
-    """Return whether a retrieved chunk belongs to the selected place."""
-    if not place_anchor:
-        return True
-    metadata = chunk.get("metadata") or {}
-    haystack = " ".join(
-        part
-        for part in (
-            _normalize_match(str(chunk.get("text") or "")),
-            _normalize_match(str(metadata.get("source_file") or "")),
-            _normalize_match(str(metadata.get("title") or "")),
-            _normalize_match(str(metadata.get("name") or "")),
-        )
-        if part
-    )
-    return _normalize_match(place_anchor) in haystack
+    doc_ids = sorted({d for h in named for d in catalog["entities"].get(h, {}).get("doc_ids", ())})
+    if not doc_ids:
+        return []
+    try:
+        from db.core import use_mongodb
+        if use_mongodb():
+            from db.mongo import Repository
+            rows = Repository("knowledge_base").collection.find(
+                {"id": {"$in": doc_ids}}, {"_id": 0, "id": 1, "chunks_json": 1, "embedding_blob": 1, "tenant_id": 1},
+            )
+            rows = list(rows)
+        else:
+            from database import get_db_context
+            marks = ",".join("?" for _ in doc_ids)
+            with get_db_context() as conn:
+                rows = [dict(r) for r in conn.execute(
+                    f"SELECT id, chunks_json, embedding_blob, tenant_id FROM knowledge_base WHERE id IN ({marks})",
+                    doc_ids,
+                ).fetchall()]
+        dim = get_embedding_dim()
+        q = get_embedding_model().encode([query], normalize_embeddings=True).astype("float32")[0]
+        scored = []
+        for row in rows:
+            chunks, _tenant = _load_kb_chunks_json(row["id"], tenant_id)
+            blob = row.get("embedding_blob")
+            if not chunks or not blob:
+                continue
+            emb = np.frombuffer(blob, dtype="float32")
+            if emb.size != len(chunks) * dim:
+                continue
+            sims = emb.reshape(len(chunks), dim) @ q
+            for idx in np.argsort(-sims)[:MAX_KB_CONTEXT_CHUNKS]:
+                text = str(chunks[int(idx)] or "").strip()
+                if text:
+                    scored.append({
+                        "text": text,
+                        "metadata": {"doc_id": row["id"], "chunk_index": int(idx)},
+                        "score": float(sims[int(idx)]),
+                    })
+        scored.sort(key=lambda c: c["score"], reverse=True)
+        return scored[:MAX_KB_CONTEXT_CHUNKS]
+    except Exception:
+        logger.warning("ENTITY_ROWS_FALLBACK_FAILED | tenant=%s", tenant_id, exc_info=True)
+        return []
 
 
 def _profile_context(query: str, tenant_id: str) -> str:
@@ -620,62 +537,60 @@ async def build_grounded_context(
         except Exception:
             return "", {"sources": [], "tenant_id": ""}
 
-    place_anchor = _selected_place_anchor(query, intent_name)
+    from kb.services.kb_entities import chunk_conflicts, entity_display_names
 
-    # Over-fetch a bit; place/topic rerank + neighbor expansion trim later.
+    entity_text = f"{query} {re.sub(r'[_-]+', ' ', intent_name or '')}"
+    named, catalog = _query_entities(entity_text, tid)
+    entity_names = entity_display_names(named, catalog)
+
+    # Over-fetch a bit; entity/topic rerank + neighbor expansion trim later.
     fetch_k = max(int(k or 5), 8)
     faq_result, kb_result = await asyncio.gather(
         search_faq_index(query, k=fetch_k, tenant_id=tid),
         search_kb_index(query, k=fetch_k, tenant_id=tid),
     )
-    try:
-        from faq.service import _detect_destination, _is_conflicting_dest_chunk
-        target_dest = _detect_destination(query)
-    except Exception:
-        target_dest = None
-        _is_conflicting_dest_chunk = None
 
-    place_anchors = _query_place_anchors(f"{query} {intent_name}")
-    topic = _detect_query_topic(f"{query} {intent_name}")
+    topic = _detect_query_topic(entity_text)
 
-    filtered_empty = 0
-    filtered_score = 0
-    filtered_destination = 0
+    filtered_entity = 0
     faq_chunks = []
     for chunk in faq_result.chunks:
         text = chunk.get("text", "")
         if not text.strip() or chunk.get("score", 0) < FAQ_CONTEXT_MIN_SCORE:
             continue
-        if target_dest and _is_conflicting_dest_chunk and _is_conflicting_dest_chunk(text, chunk.get("metadata", {}), target_dest):
-            continue
-        if not _chunk_matches_place(chunk, place_anchor):
-            filtered_destination += 1
+        if chunk_conflicts(text, None, named, catalog):
+            filtered_entity += 1
             continue
         faq_chunks.append({**chunk, "retrieval_source": "tenant_faq"})
 
-    kb_chunks = []
-    for chunk in kb_result.chunks:
-        text = chunk.get("text", "")
-        if not text.strip() or chunk.get("score", 0) < KB_CONTEXT_MIN_SCORE:
-            continue
-        if target_dest and _is_conflicting_dest_chunk and _is_conflicting_dest_chunk(text, chunk.get("metadata", {}), target_dest):
-            continue
-        if not _chunk_matches_place(chunk, place_anchor):
-            filtered_destination += 1
-            continue
-        kb_chunks.append({**chunk, "retrieval_source": "tenant_kb"})
+    def _accept_kb(rows: List[Dict]) -> List[Dict]:
+        nonlocal filtered_entity
+        accepted = []
+        for chunk in rows:
+            text = chunk.get("text", "")
+            if not text.strip() or chunk.get("score", 0) < KB_CONTEXT_MIN_SCORE:
+                continue
+            if chunk_conflicts(text, _chunk_doc_id(chunk), named, catalog):
+                filtered_entity += 1
+                continue
+            accepted.append({**chunk, "retrieval_source": "tenant_kb"})
+        return accepted
 
-    if filtered_empty or filtered_score or filtered_destination:
+    kb_chunks = _accept_kb(kb_result.chunks)
+    if named and not any(_chunk_doc_id(c) in catalog["doc_entities"] for c in kb_chunks):
+        kb_chunks += _accept_kb(_expand_kb_neighbors(_entity_rows_fallback(query, named, catalog, tid), tid))
+
+    if filtered_entity:
         logger.warning(
-            "GROUNDED_CONTEXT_FILTERED | empty=%d | score=%d | destination=%d | place=%r | query=%r",
-            filtered_empty, filtered_score, filtered_destination, place_anchor, query[:100],
+            "GROUNDED_CONTEXT_FILTERED | entity=%d | entities=%r | query=%r",
+            filtered_entity, entity_names, query[:100],
         )
 
     chunks = _pack_grounded_chunks(
         faq_chunks,
         kb_chunks,
         query=query,
-        place_anchors=place_anchors,
+        entities=(named, catalog),
         topic=topic,
     )
 
@@ -710,8 +625,8 @@ async def build_grounded_context(
         "faq_best_score": max((c.get("score", 0) for c in accepted_faq), default=0.0),
         "kb_best_score": max((c.get("score", 0) for c in accepted_kb), default=0.0),
         "faq_best_metadata": accepted_faq[0].get("metadata", {}) if accepted_faq else {},
-        "place_anchor": place_anchor,
-        "place_anchors": place_anchors,
+        "place_anchor": entity_names[0] if len(entity_names) == 1 else "",
+        "place_anchors": entity_names,
         "topic": topic,
         "source_hits": [
             {"source": c["retrieval_source"], "score": c.get("score", 0), "metadata": c.get("metadata", {})}

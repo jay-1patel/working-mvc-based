@@ -287,44 +287,64 @@ def _normalize_chunks(chunks) -> List[str]:
     return texts
 
 
-def add_document_to_kb(filename: str, text: str, category: str = "", media_url: str = None, media_type: str = None, tenant_id: str = None) -> Dict:
-    """Add an uploaded document to the knowledge base with chunks and embeddings."""
-    text = clean_text(text)
-    chunks = chunk_by_sections(text)
-    if not chunks:
-        chunks = chunk_text(text)
-    if not chunks:
-        return {"success": False, "error": "No text extracted"}
+def _chunk_document(text: str) -> List[str]:
+    return chunk_by_sections(text) or chunk_text(text)
 
-    embeddings = _get_embeddings(chunks)
-    embedding_blob = embeddings.tobytes()
+
+def add_document_to_kb(filename: str, text: str, category: str = "", media_url: str = None, media_type: str = None, tenant_id: str = None) -> Dict:
+    """Add an uploaded document to the knowledge base with chunks and embeddings.
+
+    A multi-entity document is stored as one row per entity section (see
+    ``kb_entities.split_entity_sections``); every row keeps ``source=filename``.
+    """
+    from .kb_entities import invalidate_entity_catalog, split_entity_sections
+
+    text = clean_text(text)
+    if not _chunk_document(text):
+        return {"success": False, "error": "No text extracted"}
     resolved_tid = _resolve_tenant_id(tenant_id)
 
-    if use_mongodb():
-        from db.mongo import Repository
-        inserted = Repository("knowledge_base").insert({
-            "title": filename,
-            "category": category,
-            "content": text,
-            "chunks_json": chunks,
-            "tags": json.dumps([]),
-            "source": filename,
-            "embedding_blob": embedding_blob,
-            "media_url": media_url,
-            "media_type": media_type,
-            "tenant_id": resolved_tid,
-        })
-        doc_id = inserted["id"]
-    else:
-        with get_db_context() as conn:
-            cur = conn.execute(
-                "INSERT INTO knowledge_base (title, category, content, chunks_json, tags, source, embedding_blob, media_url, media_type, tenant_id) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (filename, category, text, json.dumps(chunks), json.dumps([]), filename, embedding_blob, media_url, media_type, resolved_tid),
-            )
-            doc_id = cur.lastrowid
+    split = split_entity_sections(text)
+    parts = [(filename, text, [])] if not split else (
+        ([(filename, split["preamble"], [])] if split["preamble"] else [])
+        + [(s["title"], s["content"], [s["title"]]) for s in split["sections"]]
+    )
 
-    return {"success": True, "chunks": len(chunks), "doc_id": doc_id}
+    doc_ids = []
+    total_chunks = 0
+    for title, content, tags in parts:
+        chunks = _chunk_document(content)
+        if not chunks:
+            continue
+        embedding_blob = _get_embeddings([f"{title} — {c}" for c in chunks]).tobytes()
+        total_chunks += len(chunks)
+        if use_mongodb():
+            from db.mongo import Repository
+            inserted = Repository("knowledge_base").insert({
+                "title": title,
+                "category": category,
+                "content": content,
+                "chunks_json": chunks,
+                "tags": json.dumps(tags),
+                "source": filename,
+                "embedding_blob": embedding_blob,
+                "media_url": media_url,
+                "media_type": media_type,
+                "tenant_id": resolved_tid,
+            })
+            doc_ids.append(inserted["id"])
+        else:
+            with get_db_context() as conn:
+                cur = conn.execute(
+                    "INSERT INTO knowledge_base (title, category, content, chunks_json, tags, source, embedding_blob, media_url, media_type, tenant_id) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (title, category, content, json.dumps(chunks), json.dumps(tags), filename, embedding_blob, media_url, media_type, resolved_tid),
+                )
+                doc_ids.append(cur.lastrowid)
+    if split:
+        invalidate_entity_catalog()
+
+    return {"success": True, "chunks": total_chunks, "doc_id": doc_ids[0] if doc_ids else None}
 
 
 def rebuild_faiss_index():
@@ -403,12 +423,22 @@ def rebuild_faiss_index():
             "rebuild_faiss_index: %d chunks indexed across %d tenants from %d docs",
             len(all_ids), len(_kb_tenant_indexes), len(rows_with_emb)
         )
+        from .kb_entities import invalidate_entity_catalog
+        invalidate_entity_catalog()
     except Exception as e:
         logger.error(f"rebuild_faiss_index failed: {e}")
 
 
 def generate_missing_embeddings():
-    """Generate embeddings for KB documents that are missing them."""
+    """Generate embeddings for KB documents that are missing them.
+
+    New multi-entity documents are first stored as one row per entity section.
+    """
+    try:
+        from .kb_entities import split_multi_entity_rows
+        split_multi_entity_rows(_chunk_document, only_unembedded=True)
+    except Exception as e:
+        logger.error("KB entity split failed: %s", e)
     try:
         if use_mongodb():
             from db.mongo import Repository

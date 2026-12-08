@@ -1,37 +1,63 @@
-"""Unit tests for place-aware retrieval ranking / FAQ-KB packing."""
+"""Unit tests for entity-aware retrieval ranking / FAQ-KB packing."""
 from __future__ import annotations
 
 import asyncio
+import json
 import unittest
 from unittest.mock import AsyncMock, patch
 
+from kb.services import kb_entities as ke
 from services import unified_retrieval as ur
+
+# A tenant KB as the catalogue sees it: tagged entity rows plus one untagged row.
+CATALOG_ROWS = [
+    {"id": 1, "tags": json.dumps(["Vaishno Devi"]),
+     "chunks_json": json.dumps(["Vaishno Devi dharamshala near Katra registration details"])},
+    {"id": 2, "tags": json.dumps(["Kumbh Mela"]),
+     "chunks_json": json.dumps(["Kumbh Mela Amrit Snan at Prayagraj Sangam helpline 1070"])},
+    {"id": 3, "tags": json.dumps(["Gangasagar Mela"]),
+     "chunks_json": json.dumps(["Gangasagar Mela Punya Kaal 15 January 2027 06:19 AM to 05:13 PM IST"])},
+    {"id": 4, "tags": json.dumps(["Jagannath Rath Yatra"]),
+     "chunks_json": json.dumps(["Jagannath Rath Yatra Puri Main Rath Yatra Thursday 16 July 2026"])},
+    {"id": 5, "tags": "[]",
+     "chunks_json": json.dumps(["Cancellation 15 days prior receives an 80% refund.", "Office hours 9 to 6."])},
+    {"id": 6, "title": "FAQ: Do you offer EMI?", "tags": json.dumps(["faq", "knowledge_gap"]),
+     "chunks_json": json.dumps(["EMI options are available."])},
+]
+for _row in CATALOG_ROWS:
+    _row.setdefault("title", (json.loads(_row["tags"]) or ["policies.pdf"])[0])
 
 
 class UnifiedRetrievalRankingTests(unittest.TestCase):
-    def test_selected_place_anchor_from_intent(self):
-        self.assertEqual(
-            ur._selected_place_anchor("Accommodation", "menu_nt_vaishno_devi_stay"),
-            "vaishno devi",
+    def setUp(self):
+        ke.invalidate_entity_catalog()
+        self._patch = patch.multiple(
+            ke,
+            _load_catalog_rows=lambda tid: CATALOG_ROWS,
+            _tenant_variants=lambda tid: [tid],
         )
-        self.assertEqual(
-            ur._selected_place_anchor("Stay", "menu_kumbh_stay"),
-            "kumbh",
-        )
+        self._patch.start()
 
-    def test_chunk_matches_place_rejects_competing_place(self):
-        kumbh_chunk = {
-            "text": "Kumbh Mela Amrit Snan at Prayagraj Sangam helpline 1070",
-            "metadata": {"source_file": "kumbh.txt"},
-            "score": 0.90,
-        }
-        vaishno_chunk = {
-            "text": "Vaishno Devi dharamshala near Katra registration details",
-            "metadata": {"source_file": "vaishno.txt"},
-            "score": 0.80,
-        }
-        self.assertFalse(ur._chunk_matches_place(kumbh_chunk, "vaishno devi"))
-        self.assertTrue(ur._chunk_matches_place(vaishno_chunk, "vaishno devi"))
+    def tearDown(self):
+        self._patch.stop()
+        ke.invalidate_entity_catalog()
+
+    def test_entities_come_from_tenant_tags(self):
+        named, catalog = ur._query_entities("Accommodation menu nt vaishno devi stay", "test-tenant")
+        self.assertEqual(ke.entity_display_names(named, catalog), ["Vaishno Devi"])
+        named, _ = ur._query_entities("What is your refund policy?", "test-tenant")
+        self.assertEqual(named, set())
+
+    def test_tags_that_are_not_the_row_title_are_not_entities(self):
+        named, catalog = ur._query_entities("faq knowledge gap emi", "test-tenant")
+        self.assertEqual(named, set())
+        self.assertNotIn("faq", catalog["entities"])
+
+    def test_no_entities_without_tags(self):
+        with patch.multiple(ke, _load_catalog_rows=lambda tid: [CATALOG_ROWS[4]]):
+            ke.invalidate_entity_catalog()
+            named, _ = ur._query_entities("Vaishno Devi stay", "other-tenant")
+        self.assertEqual(named, set())
 
     def test_vaishno_devi_accommodation_excludes_kumbh(self):
         faq_result = ur.RetrievalResult(
@@ -50,20 +76,31 @@ class UnifiedRetrievalRankingTests(unittest.TestCase):
             ],
             best_score=0.90,
         )
-        empty_result = ur.RetrievalResult(source="kb", chunks=[], best_score=0.0)
+        kb_result = ur.RetrievalResult(
+            source="kb",
+            chunks=[{
+                "text": "Kumbh Mela Amrit Snan at Prayagraj Sangam helpline 1070",
+                "metadata": {"doc_id": 2, "chunk_index": 0},
+                "score": 0.95,
+            }],
+            best_score=0.95,
+        )
+        fallback = [{
+            "text": "Vaishno Devi dharamshala near Katra registration details",
+            "metadata": {"doc_id": 1, "chunk_index": 0},
+            "score": 0.70,
+        }]
 
         with (
             patch(
                 "services.conversation_language.translate_query_for_search",
                 new=AsyncMock(return_value="Vaishno Devi stay accommodation"),
             ),
-            patch.object(
-                ur, "search_faq_index", new=AsyncMock(return_value=faq_result)
-            ),
-            patch.object(
-                ur, "search_kb_index", new=AsyncMock(return_value=empty_result)
-            ),
+            patch.object(ur, "search_faq_index", new=AsyncMock(return_value=faq_result)),
+            patch.object(ur, "search_kb_index", new=AsyncMock(return_value=kb_result)),
             patch.object(ur, "_profile_context", return_value=""),
+            patch.object(ur, "_entity_rows_fallback", return_value=fallback) as fb,
+            patch.object(ur, "_expand_kb_neighbors", side_effect=lambda chunks, tid: chunks),
         ):
             context, metadata = asyncio.run(
                 ur.build_grounded_context(
@@ -73,17 +110,15 @@ class UnifiedRetrievalRankingTests(unittest.TestCase):
                 )
             )
 
+        fb.assert_called_once()
         self.assertIn("Vaishno Devi", context)
         self.assertNotIn("Kumbh Mela", context)
-        self.assertEqual(metadata["place_anchor"], "vaishno devi")
+        self.assertEqual(metadata["place_anchor"], "Vaishno Devi")
         self.assertTrue(metadata["evidence"])
-    def test_place_anchors_from_expanded_query(self):
-        q = "gangasagar_calendar Calendar Gangasagar Mela Sagar Island Kapil Muni dates"
-        self.assertIn("gangasagar", ur._query_place_anchors(q))
 
-    def test_competing_place_chunk_is_demoted(self):
+    def test_competing_entity_chunk_is_demoted(self):
         query = "Gangasagar Mela calendar dates muhurat"
-        anchors = ur._query_place_anchors(query)
+        entities = ur._query_entities(query, "test-tenant")
         topic = ur._detect_query_topic(query)
         good = {
             "text": "Gangasagar Mela Punya Kaal 15 January 2027 06:19 AM to 05:13 PM IST",
@@ -93,13 +128,19 @@ class UnifiedRetrievalRankingTests(unittest.TestCase):
             "text": "Kumbh Mela Amrit Snan at Prayagraj Sangam helpline 1070",
             "score": 0.55,
         }
-        good_s = ur._adjusted_chunk_score(good, query, anchors, topic)
-        bad_s = ur._adjusted_chunk_score(bad, query, anchors, topic)
+        good_s = ur._adjusted_chunk_score(good, query, entities, topic)
+        bad_s = ur._adjusted_chunk_score(bad, query, entities, topic)
         self.assertGreater(good_s, bad_s)
+
+    def test_tagged_row_of_other_entity_conflicts(self):
+        named, catalog = ur._query_entities("Gangasagar dates", "test-tenant")
+        self.assertTrue(ke.chunk_conflicts("Punya Kaal timings", 2, named, catalog))
+        self.assertFalse(ke.chunk_conflicts("Punya Kaal timings", 3, named, catalog))
+        self.assertFalse(ke.chunk_conflicts("Office hours 9 to 6.", 5, named, catalog))
 
     def test_fact_rich_calendar_chunk_boosted(self):
         query = "Jagannath Rath Yatra calendar 2026 dates"
-        anchors = ur._query_place_anchors(query)
+        entities = ur._query_entities(query, "test-tenant")
         topic = "calendar"
         thin = {"text": "Jagannath Rath Yatra is held in Puri each year.", "score": 0.50}
         rich = {
@@ -110,8 +151,8 @@ class UnifiedRetrievalRankingTests(unittest.TestCase):
             "score": 0.45,
         }
         self.assertGreater(
-            ur._adjusted_chunk_score(rich, query, anchors, topic),
-            ur._adjusted_chunk_score(thin, query, anchors, topic),
+            ur._adjusted_chunk_score(rich, query, entities, topic),
+            ur._adjusted_chunk_score(thin, query, entities, topic),
         )
 
     def test_pack_keeps_kb_when_faq_is_strong(self):
@@ -134,14 +175,15 @@ class UnifiedRetrievalRankingTests(unittest.TestCase):
                 "text": "Gangasagar Mela Punya Kaal 06:19 AM to 05:13 PM IST on 15 January 2027. Helpline 1070.",
                 "score": 0.42,
                 "retrieval_source": "tenant_kb",
-                "metadata": {"doc_id": 1, "chunk_index": 4},
+                "metadata": {"doc_id": 3, "chunk_index": 0},
             }
         ]
+        query = "Gangasagar calendar dates timings helpline"
         packed = ur._pack_grounded_chunks(
             faq,
             kb,
-            query="Gangasagar calendar dates timings helpline",
-            place_anchors=["gangasagar"],
+            query=query,
+            entities=ur._query_entities(query, "test-tenant"),
             topic="calendar",
         )
         sources = {c["retrieval_source"] for c in packed}

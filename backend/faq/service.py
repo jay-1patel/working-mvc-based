@@ -1731,94 +1731,15 @@ def build_index() -> dict:
 
 
 # ── Destination Isolation & Regional Filtering ─────────────────────────
-KNOWN_DESTINATIONS = {
-    "north_temples": {
-        "north temple", "north temples", "north india temple", "north india temples",
-    },
-    "kumbh": {
-        "kumbh", "kumbh mela", "maha kumbh", "mahakumbh",
-        "prayagraj kumbh", "prayagraj mahakumbh",
-    },
-    "gujarat": {
-        "gujarat", "ahmedabad", "somnath", "dwarka", "gir", "kutch", "rann",
-        "bhuj", "statue of unity", "sasangir", "rajkot", "vadodara", "gandhinagar",
-        "diu", "daman", "porbandar", "junagadh", "bhavnagar", "modhera", "patan"
-    },
-    "goa": {
-        "goa", "panaji", "panjim", "calangute", "baga", "candolim", "anjuna",
-        "colva", "dona paula", "vasco", "madgaon", "margao", "morjim", "arambol"
-    },
-    "kashmir": {
-        "kashmir", "srinagar", "gulmarg", "pahalgam", "sonmarg", "dal lake", "ladakh", "leh"
-    },
-    "kerala": {
-        "kerala", "munnar", "alleppey", "thekkady", "kochi", "cochin", "kovalam",
-        "wayanad", "kumarakom", "varkala"
-    },
-    "rajasthan": {
-        "rajasthan", "jaipur", "udaipur", "jodhpur", "jaisalmer", "pushkar",
-        "bikaner", "mount abu", "chittorgarh", "ranthambore"
-    },
-    "himachal": {
-        "himachal", "manali", "shimla", "dharamshala", "dalhousie", "kullu",
-        "spiti", "kasol", "kaza", "jispa"
-    },
-    "uttarakhand": {
-        "uttarakhand", "rishikesh", "haridwar", "nainital", "mussoorie",
-        "dehradun", "kedarnath", "badrinath", "corbett", "jim corbett", "auli"
-    },
-    "andaman": {
-        "andaman", "nicobar", "port blair", "havelock", "neil island", "radhanagar"
-    },
-    "dubai": {
-        "dubai", "uae", "abu dhabi", "sharjah"
-    },
-    "bali": {
-        "bali", "indonesia", "ubud", "kuta", "seminyak", "nusa penida"
-    },
-    "thailand": {
-        "thailand", "bangkok", "phuket", "pattaya", "krabi", "koh samui"
-    },
-    "singapore": {
-        "singapore", "sentosa", "marina bay"
-    },
-    "maldives": {
-        "maldives", "male"
-    },
-}
-
-
-def _detect_destination(text: str) -> str | None:
-    if not text:
+def _detect_destination(text: str, tenant_id: str | None = None) -> str | None:
+    """Entity the text names, taken from the tenant's own KB titles/tags."""
+    if not text or not tenant_id:
         return None
-    lower = f" {re.sub(r'[_-]+', ' ', text.lower())} "
-    for dest, keywords in KNOWN_DESTINATIONS.items():
-        for kw in keywords:
-            if re.search(rf"\b{re.escape(kw)}\b", lower):
-                return dest
-    return None
+    from kb.services.kb_entities import entity_display_names, named_entities, tenant_entity_catalog
 
-
-def _is_conflicting_dest_chunk(chunk_text: str, metadata: dict, target_dest: str) -> bool:
-    """Returns True if the chunk explicitly belongs to a competing destination
-    while omitting the target destination."""
-    if not target_dest:
-        return False
-    combined = f"{chunk_text} {metadata.get('source_file') or ''}".lower()
-
-    # If the chunk mentions the target destination (or any of its aliases), it does NOT conflict
-    target_keywords = KNOWN_DESTINATIONS.get(target_dest, {target_dest})
-    if any(re.search(rf"\b{re.escape(kw)}\b", combined) for kw in target_keywords):
-        return False
-
-    # If the chunk does NOT mention target_dest, check if it mentions any other known destination
-    for other_dest, keywords in KNOWN_DESTINATIONS.items():
-        if other_dest == target_dest:
-            continue
-        if any(re.search(rf"\b{re.escape(kw)}\b", combined) for kw in keywords):
-            return True
-
-    return False
+    catalog = tenant_entity_catalog(_resolve_tenant_id(tenant_id))
+    names = entity_display_names(named_entities(re.sub(r"[_-]+", " ", text), catalog), catalog)
+    return names[0] if len(names) == 1 else None
 
 
 async def handle_faq_query(payload: dict) -> dict:
@@ -1866,17 +1787,17 @@ async def handle_faq_query(payload: dict) -> dict:
 
     # ── Detect target destination ────
     # Priority: current message -> active package in state -> recent user history
-    target_dest = _detect_destination(message)
+    target_dest = _detect_destination(message, tenant_id)
     if not target_dest:
         if active_pkg_dest:
-            target_dest = _detect_destination(active_pkg_dest)
+            target_dest = _detect_destination(active_pkg_dest, tenant_id)
         elif active_pkg_name:
-            target_dest = _detect_destination(active_pkg_name)
+            target_dest = _detect_destination(active_pkg_name, tenant_id)
 
     if not target_dest and history_turns:
         for turn in reversed(history_turns):
             user_msg = turn.get("user") or ""
-            d = _detect_destination(user_msg)
+            d = _detect_destination(user_msg, tenant_id)
             if d:
                 target_dest = d
                 break
@@ -1954,7 +1875,7 @@ async def handle_faq_query(payload: dict) -> dict:
     if menu_title_tap:
         is_follow_up = False
 
-    msg_dest = _detect_destination(message)
+    msg_dest = _detect_destination(message, tenant_id)
     if (active_pkg_name or active_pkg_dest) and (not msg_dest or msg_dest == target_dest):
         if is_follow_up or active_pkg_name.lower() not in message.lower():
             anchor_parts = [p for p in (active_pkg_name, active_pkg_dest) if p]
@@ -1981,7 +1902,7 @@ async def handle_faq_query(payload: dict) -> dict:
             search_query = f"{last_user_turn} {message}"
             logger.info(f"FAQ_QUERY_EXPANDED | wa_id={wa_id} | from='{message}' -> to='{search_query}'")
 
-    if target_dest and target_dest not in search_query.lower():
+    if target_dest and target_dest.lower() not in search_query.lower():
         search_query = f"{target_dest} {search_query}"
         logger.info(f"FAQ_QUERY_ANCHORED_DEST | wa_id={wa_id} | dest='{target_dest}' -> search_query='{search_query}'")
 

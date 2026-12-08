@@ -1,4 +1,5 @@
 import asyncio
+import json
 import unittest
 from unittest.mock import AsyncMock, patch, MagicMock
 import os
@@ -9,60 +10,78 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from faq.service import (
-    _detect_destination,
-    _is_conflicting_dest_chunk,
-    KNOWN_DESTINATIONS,
-)
+from faq import service as faq_service
+from faq.service import _detect_destination
 from database import get_recent_history
+from kb.services import kb_entities as ke
 from services import unified_retrieval
+
+# Entities exist only because the tenant's own KB rows are tagged with them.
+CATALOG_ROWS = [
+    {"id": 1, "tags": json.dumps(["Gujarat"]),
+     "chunks_json": json.dumps(["Best of Gujarat 5N/6D covers Ahmedabad, Somnath, Dwarka and Gir."])},
+    {"id": 2, "tags": json.dumps(["Goa"]),
+     "chunks_json": json.dumps(["Stay in 3-star hotels in Goa, ₹18,500 includes breakfast and dinner."])},
+    {"id": 3, "tags": json.dumps(["North Temple"]),
+     "chunks_json": json.dumps(["North Temple timings and darshan."])},
+    {"id": 4, "tags": json.dumps(["Kumbh"]),
+     "chunks_json": json.dumps(["Kumbh information and bathing dates."])},
+    {"id": 5, "tags": "[]",
+     "chunks_json": json.dumps(["Cancellation made 15 days prior to travel date receives an 80% refund."])},
+]
+for _row in CATALOG_ROWS:
+    _row["title"] = (json.loads(_row["tags"]) or ["policies.pdf"])[0]
 
 
 class TestDestinationIsolationAndRAG(unittest.TestCase):
+    def setUp(self):
+        ke.invalidate_entity_catalog()
+        self._patches = [
+            patch.multiple(ke, _load_catalog_rows=lambda tid: CATALOG_ROWS, _tenant_variants=lambda tid: [tid]),
+            patch.object(faq_service, "_resolve_tenant_id", side_effect=lambda tid=None: tid),
+        ]
+        for p in self._patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self._patches:
+            p.stop()
+        ke.invalidate_entity_catalog()
+
     def test_detect_destination(self):
-        self.assertEqual(_detect_destination("In my Gujarat package Which hotel ????"), "gujarat")
-        self.assertEqual(_detect_destination("What are the best places in Goa?"), "goa")
-        self.assertEqual(_detect_destination("Tell me about Srinagar and Gulmarg tour"), "kashmir")
-        self.assertEqual(_detect_destination("Munnar houseboat package"), "kerala")
-        self.assertIsNone(_detect_destination("What is your refund policy?"))
+        self.assertEqual(_detect_destination("In my Gujarat package Which hotel ????", "t"), "Gujarat")
+        self.assertEqual(_detect_destination("What are the best places in Goa?", "t"), "Goa")
+        self.assertIsNone(_detect_destination("What is your refund policy?", "t"))
+        self.assertIsNone(_detect_destination("Gujarat or Goa?", "t"))
+        self.assertIsNone(_detect_destination("In my Gujarat package", None))
 
-    def test_is_conflicting_dest_chunk(self):
-        target = "gujarat"
+    def test_entity_chunk_conflicts(self):
+        catalog = ke.tenant_entity_catalog("t")
+        named = ke.named_entities("Gujarat hotels", catalog)
 
-        # Chunk about Goa
-        goa_chunk = "Stay in comfortable 3-star/4-star hotels in domestic Goa ... ₹18,500 includes hotel, breakfast and dinner"
-        goa_meta = {"source_file": "faq3.txt"}
         self.assertTrue(
-            _is_conflicting_dest_chunk(goa_chunk, goa_meta, target),
-            "Goa chunk should conflict when target is Gujarat",
+            ke.chunk_conflicts("Stay in 3-star hotels in domestic Goa", None, named, catalog),
+            "Goa chunk should conflict when Gujarat is named",
         )
-
-        # Chunk about Gujarat
-        gujarat_chunk = "Best of Gujarat 5N/6D covers Ahmedabad, Somnath, Dwarka and Gir."
-        gujarat_meta = {"source_file": "02_gujarat_packages.md"}
         self.assertFalse(
-            _is_conflicting_dest_chunk(gujarat_chunk, gujarat_meta, target),
-            "Gujarat chunk should NOT conflict when target is Gujarat",
+            ke.chunk_conflicts("Best of Gujarat covers Ahmedabad.", None, named, catalog),
+            "Gujarat chunk should NOT conflict when Gujarat is named",
         )
-
-        # Generic chunk mentioning no specific competing destination
-        policy_chunk = "Cancellation made 15 days prior to travel date receives an 80% refund."
-        policy_meta = {"source_file": "policy.md"}
         self.assertFalse(
-            _is_conflicting_dest_chunk(policy_chunk, policy_meta, target),
+            ke.chunk_conflicts("Cancellation receives an 80% refund.", None, named, catalog),
             "General policy chunk should NOT conflict",
         )
-
-        # Chunk mentioning both (e.g. combined brochure) should not be dropped
-        multi_chunk = "We offer tours in Gujarat as well as Goa and Kerala."
-        multi_meta = {"source_file": "destinations.md"}
         self.assertFalse(
-            _is_conflicting_dest_chunk(multi_chunk, multi_meta, target),
-            "Chunk mentioning target destination should not conflict",
+            ke.chunk_conflicts("We offer tours in Gujarat as well as Goa.", None, named, catalog),
+            "Chunk naming the requested entity should not conflict",
+        )
+        self.assertTrue(
+            ke.chunk_conflicts("Hotel list", 2, named, catalog),
+            "A row tagged with another entity conflicts",
         )
 
     def test_north_temple_retrieval_excludes_kumbh_website(self):
-        self.assertEqual(_detect_destination("North Temple timings"), "north_temples")
+        self.assertEqual(_detect_destination("North Temple timings", "test-tenant"), "North Temple")
         faq_result = unified_retrieval.RetrievalResult(
             source="faq",
             chunks=[
@@ -95,6 +114,7 @@ class TestDestinationIsolationAndRAG(unittest.TestCase):
                 unified_retrieval, "search_kb_index", new=AsyncMock(return_value=empty_result)
             ),
             patch.object(unified_retrieval, "_profile_context", return_value=""),
+            patch.object(unified_retrieval, "_entity_rows_fallback", return_value=[]),
         ):
             context, metadata = asyncio.run(
                 unified_retrieval.build_grounded_context(

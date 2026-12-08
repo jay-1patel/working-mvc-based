@@ -488,6 +488,45 @@ def _principal_from_row(
             trace_context["tenant_id"] = result.get("tenant_id")
     return result
 
+def _admin_account_enabled(row: dict | None) -> bool:
+    """True when the admin row is allowed to use the panel (``flag`` soft-disable)."""
+    if not row:
+        return False
+    return _admin_row_flag_on(row)
+
+
+def _tenant_access_allowed(row: dict | None) -> bool:
+    """Tenant-bound accounts are blocked when the tenant itself is disabled."""
+    if not row:
+        return False
+    tid = str(row.get("tenant_id") or "").strip()
+    if not tid:
+        return True
+    try:
+        from shared.tenancy import store as tenancy_store
+        tenant = tenancy_store.get_tenant(tid) or {}
+    except Exception:
+        return True
+    status_v = str(tenant.get("status") or "active").strip().lower()
+    return status_v in ("", "active")
+
+
+def _reject_if_disabled(row: dict | None) -> None:
+    """Raise 403 when the admin or their tenant is soft-disabled (data kept)."""
+    if not row:
+        return
+    if not _admin_account_enabled(row):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account disabled — contact support to restore access",
+        )
+    if not _tenant_access_allowed(row):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Company account disabled — data is retained but access is blocked",
+        )
+
+
 def _admin_from_username(username: str, session_id: str, request: Request | None = None) -> dict:
     """Authenticate with plain username + live session_id (only panel auth)."""
     supplied_username = str(username or "").strip()
@@ -500,6 +539,7 @@ def _admin_from_username(username: str, session_id: str, request: Request | None
             detail="Invalid credentials",
             headers={"WWW-Authenticate": "Basic"},
         )
+    _reject_if_disabled(row)
     return _principal_from_row(row, request=request, username_fallback=supplied_username)
 
 def authenticate_basic_header(request: Request) -> dict:
@@ -894,12 +934,13 @@ def _looks_like_meta_phone_id(digits: str) -> bool:
 
 
 def _validate_setup_mobile(raw: str, *, field: str = "mobile_number") -> str:
-    """Strict mobile validation for Set up chatbot.
+    """Mobile validation for Set up chatbot (India + international E.164).
 
-    Accepts bare 10-digit Indian mobiles, ``0``-prefixed, ``91`` / ``+91``
-    forms, and other country-code + 10-digit numbers. Returns digits-only
-    (country code + subscriber) suitable for ``tenants.mobile_number``.
-    Bare Indian 10-digit inputs are stored as ``91XXXXXXXXXX``.
+    Accepts:
+    - Indian: ``9876543210``, ``0…``, ``91…``, ``+91…``
+    - International: ``+15558072955``, ``15558072955`` (US etc.)
+
+    Returns digits-only (country code + subscriber) for storage.
     """
     value = str(raw or "").strip()
     if not value:
@@ -915,18 +956,25 @@ def _validate_setup_mobile(raw: str, *, field: str = "mobile_number") -> str:
     except ImportError:
         from backend.services.shared_validators import validate_mobile
 
+    digits = re.sub(r"\D", "", value)
+
     # Prefer Indian E.164 normalization when the number is clearly Indian —
     # stores ``9198…`` instead of a bare 10-digit local number.
     vm = validate_mobile(value)
     if vm.get("valid"):
         value = str(vm.get("normalized") or value)
-    elif not is_valid_phone_input(value, wanted=10):
+    elif is_valid_phone_input(value, wanted=10):
+        pass
+    elif digits and is_valid_phone_input(f"+{digits}", wanted=10):
+        # JSON number / digits-only international (e.g. 15558072955 → +1…)
+        value = f"+{digits}"
+    elif 11 <= len(digits) <= 15:
+        # Broad E.164 digit string for setup (Meta sandbox / non-IN numbers)
+        value = digits
+    else:
         raise ValueError(
-            vm.get("error")
-            or (
-                f"Invalid {field}. Enter a 10-digit mobile number "
-                "(or +91 followed by 10 digits)."
-            )
+            f"Invalid {field}. Enter a mobile like +15558072955, "
+            "9876543210, or +91 followed by 10 digits."
         )
 
     try:
@@ -1112,6 +1160,26 @@ async def admin_login(request: Request, body: LoginRequest):
             with get_db_context() as conn:
                 record_admin_audit_event(conn, **failure_audit)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    if not _admin_account_enabled(admin) or not _tenant_access_allowed(admin):
+        failure_audit = dict(
+            action="login",
+            actor={"username": (public_name or supplied_username)[:100], "role": admin.get("role")},
+            outcome="failure",
+            resource_type="admin_session",
+            target_username=(public_name or supplied_username)[:100],
+            tenant_id=admin.get("tenant_id"),
+            details={"reason": "account_disabled"},
+        )
+        if use_mongodb():
+            record_admin_audit_event(None, **failure_audit)
+        else:
+            with get_db_context() as conn:
+                record_admin_audit_event(conn, **failure_audit)
+        raise HTTPException(
+            status_code=403,
+            detail="Account disabled — contact support to restore access",
+        )
 
     admin_dict = dict(admin)
     admin_dict.pop("session_id", None)
@@ -1339,12 +1407,18 @@ def _list_admins_payload(current_admin: dict) -> dict:
             uid = int(a.get("id")) if a.get("id") is not None else None
         except (TypeError, ValueError):
             uid = a.get("id")
+        enabled = _admin_row_flag_on(a)
+        tenant_status = _tenant_status_for_admin(a)
+        if tenant_status and tenant_status != "active":
+            enabled = False
         result.append({
             "id": uid,
             "user_id": uid,
             "username": _public_username(a.get("username")),
             "role": role,
             "tenant_id": a.get("tenant_id"),
+            "enabled": enabled,
+            "tenant_status": tenant_status,
         })
     return {"admins": result}
 
@@ -1517,6 +1591,216 @@ def _delete_admin_payload(username: str, current_admin: dict) -> dict:
 def delete_admin_post(username: str, current_admin: dict = Depends(get_current_admin)):
     """Delete an admin account (POST twin)."""
     return _delete_admin_payload(username, current_admin)
+
+
+class AdminDisableRequest(BaseModel):
+    """Optional body for disable/enable — ``user_id`` preferred when known."""
+
+    model_config = ConfigDict(extra="ignore")
+    user_id: Optional[int] = None
+    id: Optional[int] = None
+    username: Optional[str] = None
+    # When true (default for company admin), also soft-disable the tenant so
+    # WhatsApp inbound and other tenant users lose access. Data is kept.
+    disable_tenant: Optional[bool] = None
+
+
+def _resolve_disable_target(
+    username: str | None,
+    body: AdminDisableRequest | None,
+    current_admin: dict,
+) -> dict:
+    """Resolve target by user_id (preferred) or username path/body."""
+    req = body or AdminDisableRequest()
+    uid = req.user_id if req.user_id is not None else req.id
+    target = None
+    if uid is not None:
+        try:
+            target = get_admin_by_id(int(uid))
+        except (TypeError, ValueError):
+            target = None
+        if not target:
+            raise HTTPException(status_code=404, detail="Admin not found")
+        # Tenant scope for non-super callers
+        if current_admin.get("role") != "super_admin":
+            scoped = _admin_target(_public_username(target.get("username")), current_admin)
+            if not scoped:
+                raise HTTPException(status_code=404, detail="Admin not found")
+            target = scoped
+    else:
+        name = str(username or req.username or "").strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="username or user_id is required")
+        target = _admin_target(name, current_admin)
+        if not target:
+            raise HTTPException(status_code=404, detail="Admin not found")
+    return target
+
+
+def _set_admin_enabled_payload(
+    *,
+    enabled: bool,
+    username: str | None,
+    body: AdminDisableRequest | None,
+    current_admin: dict,
+) -> dict:
+    """Soft-disable / re-enable an admin without deleting any data.
+
+    Intended for the Onboarded users screen: pass only ``{\"user_id\": …}``.
+
+    Disable: ``admins.flag=0``, clear ``session_id`` (kills live panel access).
+    Company ``admin`` rows also set ``tenants.status=disabled`` (WA inbound off)
+    unless ``disable_tenant=false``. Enable reverses both.
+    """
+    # Same gate as onboarding-users list (Customercare / customer_care).
+    if not _is_customer_care(current_admin) and current_admin.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="Customer care access required")
+    if not has_permission(current_admin, "manage_admins") and current_admin.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="You do not have permission to manage admins")
+
+    target = _resolve_disable_target(username, body, current_admin)
+    public_username = _public_username(target.get("username"))
+    actor_public = _public_username(current_admin.get("username"))
+
+    if public_username == actor_public:
+        raise HTTPException(status_code=400, detail="You cannot disable your own account")
+
+    if str(target.get("role") or "").strip() == "super_admin":
+        raise HTTPException(status_code=403, detail="Super admin accounts cannot be disabled")
+
+    # Soft disable/enable is allowed for super admins on tenant company accounts
+    # (Customercare). Hard update/delete still uses the view-only tenant guard.
+
+    stored_username = _stored_username(target, public_username)
+    tenant_id = str(target.get("tenant_id") or "").strip() or None
+    role = str(target.get("role") or "").strip()
+    touch_tenant = bool(tenant_id) and role == "admin"
+    req = body or AdminDisableRequest()
+    if req.disable_tenant is not None:
+        touch_tenant = bool(req.disable_tenant) and bool(tenant_id)
+
+    flag_val = 1 if enabled else 0
+    new_session: str | None = None
+    updates: dict[str, Any] = {"flag": flag_val, "admin_id": target.get("id")}
+    if enabled:
+        # Issue a fresh session so the restored account can log in again.
+        new_session = secrets.token_urlsafe(32)
+        updates["session_id"] = new_session
+    else:
+        updates["session_id"] = ""  # kill live panel access; data kept
+    if not db_update_admin(stored_username, **updates):
+        raise HTTPException(status_code=404, detail="Admin not found")
+
+    tenant_status = None
+    if touch_tenant:
+        from shared.tenancy import store as tenancy_store
+        tenant_status = "active" if enabled else "disabled"
+        tenancy_store.set_tenant_status(tenant_id, tenant_status)
+
+    action = "admin_enabled" if enabled else "admin_disabled"
+    audit_kwargs = dict(
+        action=action,
+        actor=current_admin,
+        resource_type="admin",
+        resource_id=target.get("id"),
+        target_username=public_username,
+        tenant_id=tenant_id,
+        details={
+            "enabled": enabled,
+            "flag": flag_val,
+            "tenant_id": tenant_id,
+            "tenant_status": tenant_status,
+            "session_cleared": not enabled,
+            "session_rotated": bool(enabled and new_session),
+        },
+    )
+    if use_mongodb():
+        record_admin_audit_event(None, **audit_kwargs)
+    else:
+        with get_db_context() as conn:
+            record_admin_audit_event(conn, **audit_kwargs)
+
+    logger.info(
+        "Admin %s by %s: %s (user_id=%s tenant=%s status=%s)",
+        "enabled" if enabled else "disabled",
+        actor_public,
+        public_username,
+        target.get("id"),
+        tenant_id,
+        tenant_status,
+    )
+    out = {
+        "status": "ok",
+        "enabled": enabled,
+        "user_id": target.get("id"),
+        "id": target.get("id"),
+        "username": public_username,
+        "role": role,
+        "tenant_id": tenant_id,
+        "tenant_status": tenant_status,
+        "flag": flag_val,
+        "data_deleted": False,
+    }
+    if new_session:
+        out["session_id"] = new_session
+    return out
+
+
+@router.post("/admins/disable")
+def disable_admin_by_body(
+    body: AdminDisableRequest,
+    current_admin: dict = Depends(require_customer_care),
+):
+    """Onboarded screen Disable button — body needs only ``user_id``.
+
+    Example: ``{\"user_id\":12234}``
+    Soft-disables the account + company tenant access; **data is not deleted**.
+    """
+    uid = body.user_id if body.user_id is not None else body.id
+    if uid is None and not str(body.username or "").strip():
+        raise HTTPException(status_code=422, detail="user_id is required")
+    return _set_admin_enabled_payload(
+        enabled=False, username=None, body=body, current_admin=current_admin
+    )
+
+
+@router.post("/admins/enable")
+def enable_admin_by_body(
+    body: AdminDisableRequest,
+    current_admin: dict = Depends(require_customer_care),
+):
+    """Onboarded screen Enable button — body needs only ``user_id``."""
+    uid = body.user_id if body.user_id is not None else body.id
+    if uid is None and not str(body.username or "").strip():
+        raise HTTPException(status_code=422, detail="user_id is required")
+    return _set_admin_enabled_payload(
+        enabled=True, username=None, body=body, current_admin=current_admin
+    )
+
+
+@router.post("/admins/{username}/disable")
+def disable_admin_post(
+    username: str,
+    body: Optional[AdminDisableRequest] = None,
+    current_admin: dict = Depends(require_customer_care),
+):
+    """Soft-disable admin by path username (data kept; session cleared)."""
+    return _set_admin_enabled_payload(
+        enabled=False, username=username, body=body, current_admin=current_admin
+    )
+
+
+@router.post("/admins/{username}/enable")
+def enable_admin_post(
+    username: str,
+    body: Optional[AdminDisableRequest] = None,
+    current_admin: dict = Depends(require_customer_care),
+):
+    """Re-enable admin by path username."""
+    return _set_admin_enabled_payload(
+        enabled=True, username=username, body=body, current_admin=current_admin
+    )
+
 
 @router.post("/admins/{username}/regenerate-session")
 def regenerate_admin_session(username: str, current_admin: dict = Depends(get_current_admin)):
@@ -2274,13 +2558,17 @@ def _tenant_company_details(tenant_id: str) -> dict:
 
 @router.post("/onboarding-users")
 def list_onboarding_users(current_admin: dict = Depends(require_customer_care)):
-    """Tenant admins/sub-admins for customer_care login-as.
+    """Tenant admins/sub-admins for customer_care Onboarded screen.
 
-    Each row includes company details for the tenant they are registered to:
-    company name, website, email, contact number.
+    Each row includes ``user_id`` + ``enabled`` so the UI can show a Disable /
+    Enable button that calls ``POST /api/auth/admins/disable`` with only
+    ``{\"user_id\": …}`` (data is kept; access is blocked).
     """
+    from shared.tenancy import store as tenancy_store
+
     records = list_admin_records()
     tenant_cache: dict[str, dict] = {}
+    tenant_status_cache: dict[str, str] = {}
     users = []
     for a in records:
         role = str(a.get("role") or "").strip()
@@ -2289,6 +2577,11 @@ def list_onboarding_users(current_admin: dict = Depends(require_customer_care)):
         tid = str(a.get("tenant_id") or "").strip() or None
         if tid and tid not in tenant_cache:
             tenant_cache[tid] = _tenant_company_details(tid)
+            try:
+                trow = tenancy_store.get_tenant(tid) or {}
+                tenant_status_cache[tid] = str(trow.get("status") or "active").strip().lower() or "active"
+            except Exception:
+                tenant_status_cache[tid] = "active"
         company = tenant_cache.get(tid or "", {})
 
         admin_email = str(a.get("email") or "").strip()
@@ -2300,13 +2593,25 @@ def list_onboarding_users(current_admin: dict = Depends(require_customer_care)):
             or None
         )
 
+        try:
+            uid = int(a.get("id")) if a.get("id") is not None else None
+        except (TypeError, ValueError):
+            uid = a.get("id")
+
+        flag_on = _admin_row_flag_on(a)
+        tenant_status = tenant_status_cache.get(tid or "", "active") if tid else None
+        enabled = bool(flag_on) and (tenant_status in (None, "", "active"))
+
         users.append({
-            "id": a.get("id"),
+            "id": uid,
+            "user_id": uid,
             "username": _public_username(a.get("username")),
             "email": email,
             "role": role,
             "tenant_id": tid,
             "created_at": a.get("created_at"),
+            "enabled": enabled,
+            "tenant_status": tenant_status,
             "onboarding_approved": _onboarding_approved({
                 **a,
                 "username": _public_username(a.get("username")),
@@ -2328,6 +2633,11 @@ def _impersonate_target(current_admin: dict, target: dict, *, via: str) -> dict:
         raise HTTPException(
             status_code=403,
             detail="Only tenant admin and sub-admin accounts can be opened",
+        )
+    if not _admin_account_enabled(target) or not _tenant_access_allowed(target):
+        raise HTTPException(
+            status_code=403,
+            detail="Account is disabled — enable it from Onboarded users first",
         )
 
     public_username = _public_username(target.get("username"))
@@ -2536,10 +2846,11 @@ def _items_with_active(active_keys: list[str] | set[str], *, all_active: bool = 
     return items
 
 def _admin_row_flag_on(row: dict) -> bool:
-    """``admins.flag`` gate for user listings: 0 / "0" / False hides the user.
+    """``admins.flag`` soft-disable: 0 / "0" / False means disabled.
 
-    Rows without a flag (all rows created before the column existed) stay
-    visible; set the default to 1 in mongo_schema.json for new rows.
+    Rows without a flag (created before the column existed) stay enabled;
+    schema default is 1 for new rows. List APIs still return disabled rows
+    with ``enabled: false``; operational data APIs must reject them.
     """
     if "flag" not in row or row.get("flag") is None:
         return True
@@ -2548,8 +2859,24 @@ def _admin_row_flag_on(row: dict) -> bool:
     except (TypeError, ValueError):
         return bool(row.get("flag"))
 
+
+def _tenant_status_for_admin(row: dict | None) -> str | None:
+    """Return tenant status for a bound admin, defaulting to ``active``."""
+    if not row:
+        return None
+    tid = str(row.get("tenant_id") or "").strip()
+    if not tid:
+        return None
+    try:
+        from shared.tenancy import store as tenancy_store
+        tenant = tenancy_store.get_tenant(tid) or {}
+    except Exception:
+        return "active"
+    return str(tenant.get("status") or "active").strip().lower() or "active"
+
+
 def _menu_privileges_users() -> dict:
-    """Dropdown: admin + sub_admin with id and username only."""
+    """Dropdown: admin + sub_admin (includes disabled with ``enabled: false``)."""
     records = list_admin_records()
     users = []
     for a in records:
@@ -2558,17 +2885,21 @@ def _menu_privileges_users() -> dict:
             continue
         if _is_customer_care(a):
             continue
-        if not _admin_row_flag_on(a):
-            continue
         try:
             uid = int(a.get("id"))
         except (TypeError, ValueError):
             continue
+        enabled = _admin_row_flag_on(a)
+        tenant_status = _tenant_status_for_admin(a)
+        if tenant_status and tenant_status != "active":
+            enabled = False
         users.append({
             "id": uid,
             "user_id": uid,
             "username": _public_username(a.get("username")),
             "role": role,
+            "enabled": enabled,
+            "tenant_status": tenant_status,
         })
     users.sort(key=lambda u: (str(u.get("username") or "").lower(), u.get("id") or 0))
     return {
@@ -2586,6 +2917,7 @@ def _menu_privileges_get(body: MenuPrivilegeGetRequest) -> dict:
 
     target_id = body.id if body.id is not None else body.user_id
     target = _resolve_target_admin(user_id=target_id)
+    _reject_if_disabled(target)
     plain = _public_username(target.get("username"))
     role = target.get("role")
     admin_id = target.get("id")
@@ -2630,6 +2962,7 @@ def _menu_privileges_save(body: MenuPrivilegeSaveRequest, current_admin: dict) -
 
     target_id = body.id if body.id is not None else body.user_id
     target = _resolve_target_admin(user_id=target_id)
+    _reject_if_disabled(target)
     plain = _public_username(target.get("username"))
     try:
         admin_id = int(target.get("id"))

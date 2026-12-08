@@ -90,15 +90,15 @@ def _ensure_signup_tenant(
 ) -> str:
     """Create the tenant shell for signup.
 
-    ``tenant_type`` / ``vertical`` stay as placeholder ``generic`` until
-    Set up chatbot selects a vertical and copies it onto the tenants row.
+    Pass only ``vertical="generic"`` here — business ``tenant_type`` is chosen
+    later in Set up chatbot. Newer ``ensure_tenant`` implementations derive
+    ``tenant_type`` from vertical; older ones reject a ``tenant_type`` kwarg.
     """
     from shared.tenancy import store as tenancy_store
 
     tenancy_store.ensure_tenant(
         tenant_id,
         slug=tenant_id,
-        tenant_type="generic",
         vertical="generic",
         display_name=username,
         status="active",

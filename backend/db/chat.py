@@ -328,14 +328,19 @@ def save_chunks(chunks, module="faq", media_url=None, media_type=None, tenant_id
                     filters["tenant_id"] = tenant_id
                 repo.delete_many(filters)
         for chunk in chunks:
+            # Per-chunk image from PDF extraction wins over the file-level PDF URL.
+            chunk_media = (chunk.get("media_url") or media_url) or None
+            chunk_type = (chunk.get("media_type") or media_type) or None
+            if chunk.get("media_url"):
+                chunk_type = chunk.get("media_type") or "image"
             repo.insert({
                 "source_file": chunk["source_file"],
                 "content_type": chunk["content_type"],
                 "content": chunk["content"],
                 "page_number": chunk["page_number"],
                 "module": module,
-                "media_url": media_url,
-                "media_type": media_type,
+                "media_url": chunk_media,
+                "media_type": chunk_type,
                 "tenant_id": tenant_id,
             })
         return
@@ -351,9 +356,13 @@ def save_chunks(chunks, module="faq", media_url=None, media_type=None, tenant_id
                 else:
                     conn.execute("DELETE FROM faq_dataset WHERE source_file = ?", (src,))
         for chunk in chunks:
+            chunk_media = (chunk.get("media_url") or media_url) or None
+            chunk_type = (chunk.get("media_type") or media_type) or None
+            if chunk.get("media_url"):
+                chunk_type = chunk.get("media_type") or "image"
             conn.execute(
                 "INSERT INTO faq_dataset (source_file, content_type, content, page_number, module, media_url, media_type, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (chunk["source_file"], chunk["content_type"], chunk["content"], chunk["page_number"], module, media_url, media_type, tenant_id),
+                (chunk["source_file"], chunk["content_type"], chunk["content"], chunk["page_number"], module, chunk_media, chunk_type, tenant_id),
             )
 
 
@@ -376,6 +385,14 @@ def save_knowledge_base_chunks(chunks, source_file, media_url=None, media_type=N
                 repo.delete_many(filters)
             texts = [c.get("content", "") for c in group if c.get("content")]
             full_text = "\n".join(texts)
+            # Prefer an extracted page image over the parent PDF file URL.
+            row_media = media_url
+            row_type = media_type
+            for c in group:
+                if c.get("media_url"):
+                    row_media = c.get("media_url")
+                    row_type = c.get("media_type") or "image"
+                    break
             repo.insert({
                 "title": src,
                 "category": "uploaded",
@@ -385,8 +402,8 @@ def save_knowledge_base_chunks(chunks, source_file, media_url=None, media_type=N
                 "chunks_json": texts,
                 "embedding_blob": None,
                 "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "media_url": media_url,
-                "media_type": media_type,
+                "media_url": row_media,
+                "media_type": row_type,
                 "tenant_id": tenant_id,
             })
         return
@@ -403,6 +420,13 @@ def save_knowledge_base_chunks(chunks, source_file, media_url=None, media_type=N
                     conn.execute("DELETE FROM knowledge_base WHERE source = ?", (src,))
             texts = [c.get("content", "") for c in group if c.get("content")]
             full_text = "\n".join(texts)
+            row_media = media_url
+            row_type = media_type
+            for c in group:
+                if c.get("media_url"):
+                    row_media = c.get("media_url")
+                    row_type = c.get("media_type") or "image"
+                    break
             conn.execute(
                 """INSERT INTO knowledge_base (title, category, content, tags, source, chunks_json, embedding_blob, created_at, media_url, media_type, tenant_id)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -415,8 +439,8 @@ def save_knowledge_base_chunks(chunks, source_file, media_url=None, media_type=N
                     json.dumps(texts),
                     None,
                     datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    media_url,
-                    media_type,
+                    row_media,
+                    row_type,
                     tenant_id,
                 ),
             )

@@ -74,7 +74,7 @@ from .bot_config import (
     get_contact_details, contact_details_available, get_domain_guardrails,
 )
 from .tools import registry as tool_registry, register_default_tools
-from ..database import search_faq_db, search_knowledge_base_db, search_products
+from ..database import search_faq_db, search_knowledge_base_db, search_products, search_source_chunks
 from .rag import search_kb_faiss
 
 # CATEGORY_KEYWORDS moved to bot.config.json - loaded dynamically via bot_config.get_category_keywords()
@@ -588,7 +588,24 @@ def _retrieve_context(query: str, k: int = None, wa_id: str = "") -> Tuple[str, 
             "metadata": doc["metadata"],
         })
 
-    # ---- Source 3: Products ----
+    # ---- Source 3: Structured source chunks (source_file, name, content_heading, chunks, embedding) ----
+    try:
+        sc_results = search_source_chunks(query, limit=k, tenant_id=tenant_id)
+        for sc in sc_results or []:
+            sc_text = str(sc.get("text") or "").strip()
+            if not sc_text:
+                continue
+            sc_meta = sc.get("metadata") or {}
+            candidates.append({
+                "text": sc_text,
+                "score": float(sc.get("score") or 0.0),
+                "source": "source_chunks",
+                "metadata": sc_meta,
+            })
+    except Exception as e:
+        logger.warning(f"SOURCE_CHUNKS_SEARCH_FAILED | error={e}")
+
+    # ---- Source 4: Products ----
     product_results = search_products(query, limit=k, tenant_id=tenant_id)
     for prod in product_results:
         candidates.append({

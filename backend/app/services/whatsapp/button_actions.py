@@ -132,10 +132,6 @@ BUTTONS: dict[str, str] = {
     "menu_gangasagar": "Gangasagar Mela",
     "menu_kumbh": "Kumbh Mela",
     "menu_rath_yatra": "Jagannath Rath",
-    "menu_kailash_yatra": "Kailash Mansarovar",
-    "menu_kanwar_yatra": "Kanwar Yatra",
-    "menu_amarnath_yatra": "Amarnath Yatra",
-    "menu_shirdi_yatra": "Shirdi Sai Yatra",
     "menu_char_dham": "Char Dham",
     "menu_sapta_puri": "Sapta Puri",
     "menu_spiritual_guide": "Spiritual Guide",
@@ -581,7 +577,8 @@ def get_tenant_action_registry(tenant_id: str | None = None) -> dict[str, dict]:
 
     registry = {}
     for b in profile.menu.buttons:
-        if b.enabled and (not b.requires_feature or profile.features.is_on(b.requires_feature)):
+        # Match Menu.visible_buttons: enabled rows show; do not hide by features.
+        if b.enabled:
             # D4: the tenant's OWN menu title wins; the flat BUTTONS dict is
             # only a fallback when the tenant gave no title.
             title = (b.title or "").strip()[:20] or BUTTONS.get(b.id) or b.id
@@ -719,16 +716,16 @@ def get_contextual_buttons(
     q = (topic_or_query or "").lower().strip()
 
     picked_ids: list[str] = []
-
-    # 0. Spiritual / pilgrimage — post-answer follow-ups: "Back to Menu" (re-open
-    #    the last submenu the user was browsing) + Change Language. Generic topic
-    #    jumps (Melas / Yatras / ...) were pushed after every answer.
     spiritual_followups = False
+
+    # 0. Spiritual / pilgrimage — post-answer follow-ups are only
+    #    Change Language + Back to Menu. "Back to Menu" (menu_back) re-opens
+    #    the last submenu the user was browsing (falls back to the home menu).
+    #    Topic jumps such as Melas / Yatras are no longer pushed after every
+    #    answer — the pilgrim stays where they were.
     if _is_spiritual_tenant(profile, tid):
         spiritual_followups = True
-        # Avoid matching the substring "language" inside menu_change_language —
-        # that used to re-attach Change Language after a failed language tap.
-        picked_ids = ["menu_back", "menu_change_language"]
+        picked_ids = ["menu_change_language", "menu_back"]
 
     # 1. Healthcare Vertical
     elif vertical == "healthcare":
@@ -981,7 +978,7 @@ def get_contextual_buttons(
             break
 
     # If still fewer than limit, ensure main_menu is present (skipped for the
-    # spiritual back-to-menu follow-ups, which are intentionally Back + Change).
+    # spiritual Change Language + Back to Menu follow-ups, which stay at two).
     if not spiritual_followups and not any(b["id"] == "main_menu" for b in result) and len(result) < limit:
         mm_title = BUTTONS["main_menu"][:20]
         if localize_title and preferred:

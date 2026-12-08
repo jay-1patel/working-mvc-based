@@ -15,6 +15,36 @@ from dataclasses import dataclass
 
 logger = logging.getLogger("unified_retrieval")
 
+# Context and retrieval limits are environment-configurable so deployments can
+# match their model context size without silently cutting through a chunk.
+def _positive_int_setting(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning("INVALID_INTEGER_SETTING | name=%s | value=%r | default=%s", name, raw, default)
+        return default
+    if value < 1:
+        logger.warning("INVALID_INTEGER_SETTING | name=%s | value=%r | default=%s", name, raw, default)
+        return default
+    return value
+
+
+FAQ_RETRIEVAL_TOP_K = _positive_int_setting("FAQ_RETRIEVAL_TOP_K", 50)
+FAQ_CONTEXT_K = _positive_int_setting("FAQ_CONTEXT_K", 50)
+OLLAMA_NUM_CTX = _positive_int_setting("OLLAMA_NUM_CTX", 8192)
+OLLAMA_NUM_PREDICT = _positive_int_setting("OLLAMA_NUM_PREDICT", 1500)
+FAQ_PROMPT_TOKEN_RESERVE = _positive_int_setting("FAQ_PROMPT_TOKEN_RESERVE", 3000)
+
+# Confidence thresholds for triggering fallback
+PRIMARY_CONFIDENCE_THRESHOLD = 0.30  # Minimum CE score to consider primary sufficient
+MIN_RESULTS_REQUIRED = 2  # Minimum number of results needed from primary
+MAX_COMBINED_CONTEXT_CHUNKS = _positive_int_setting(
+    "FAQ_MAX_COMBINED_CONTEXT_CHUNKS", FAQ_RETRIEVAL_TOP_K * 2
+)
+
 
 def _float_setting(name: str, default: float) -> float:
     raw = os.getenv(name)
@@ -27,22 +57,31 @@ def _float_setting(name: str, default: float) -> float:
         return default
 
 
-# Confidence thresholds for triggering fallback
-PRIMARY_CONFIDENCE_THRESHOLD = 0.30  # Minimum CE score to consider primary sufficient
-MIN_RESULTS_REQUIRED = 2  # Minimum number of results needed from primary
-MAX_COMBINED_CONTEXT_CHUNKS = 10  # Max chunks to pass to LLM
-# Score-scale note: when the cross-encoder reranker loads, chunks carry CE-style
-# 0-1 scores and 0.25/0.30 are sensible floors. When it does NOT load (weights
-# missing), search() returns RRF-fusion scores (~0.016) and those floors filter
-# out EVERY chunk -> build_grounded_context reports no evidence -> the bot
-# replies "I don't have enough information". Default to 0.0 so retrieval never
-# silently starves; operators with a working reranker can raise these via env.
-FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.0)
-KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.0)
-MAX_GROUNDED_CONTEXT_CHARS = 12000
+FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.25)
+KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.30)
+MAX_GROUNDED_CONTEXT_CHARS = _positive_int_setting("FAQ_CONTEXT_MAX_CHARS", 12000)
+_CONTEXT_SEPARATOR = "\n\n---\n\n"
+
+
+def _estimate_tokens(text: str) -> int:
+    """Conservative rough estimate; provider tokenizers are not available here."""
+    value = text or ""
+    ascii_chars = sum(ord(char) < 128 for char in value)
+    non_ascii_chars = len(value) - ascii_chars
+    return (ascii_chars + 2) // 3 + non_ascii_chars
+
+
+def _is_broad_request(query: str) -> bool:
+    return bool(re.search(
+        r"\b(all details|full information|full details|complete information|"
+        r"complete details|everything about|tell me everything|entire details)\b",
+        query or "",
+        re.IGNORECASE,
+    ))
+
 KB_NEIGHBOR_OFFSETS = (-1, 0, 1, 2)  # same-doc neighbors often hold hours/contacts
-MAX_FAQ_CONTEXT_CHUNKS = 4
-MAX_KB_CONTEXT_CHUNKS = 6
+MAX_FAQ_CONTEXT_CHUNKS = _positive_int_setting("MAX_FAQ_CONTEXT_CHUNKS", 4)
+MAX_KB_CONTEXT_CHUNKS = _positive_int_setting("MAX_KB_CONTEXT_CHUNKS", 6)
 
 _TOPIC_FACT_RE = {
     "calendar": re.compile(
@@ -77,7 +116,13 @@ class RetrievalResult:
     best_score: float
 
 
-async def search_faq_index(query: str, k: int = 20, tenant_id: Optional[str] = None) -> RetrievalResult:
+async def search_faq_index(
+    query: str,
+    k: int = 20,
+    tenant_id: Optional[str] = None,
+    *,
+    include_full_documents: bool = False,
+) -> RetrievalResult:
     """Search FAQ hybrid index (FAISS + BM25 + rerank), scoped to one tenant"""
     from faq.service import faq_index
 
@@ -97,6 +142,33 @@ async def search_faq_index(query: str, k: int = 20, tenant_id: Optional[str] = N
         results = faq_index.search(query, k=k, tenant_id=tenant_id)
         chunks = []
         best_score = 0.0
+        if include_full_documents and results:
+            from faq.service import _tenant_matches
+
+            source_scores = {}
+            for _, metadata, score in results:
+                source_file = (metadata or {}).get("source_file")
+                if source_file:
+                    source_scores[source_file] = max(source_scores.get(source_file, 0.0), float(score))
+            for chunk_text, metadata in zip(faq_index.chunks, faq_index.metadata):
+                source_file = (metadata or {}).get("source_file")
+                source_score = source_scores.get(source_file)
+                if source_score is None or not _tenant_matches(
+                    (metadata or {}).get("tenant_id"), tenant_id
+                ):
+                    continue
+                chunks.append({
+                    "text": str(chunk_text or "").strip(),
+                    "metadata": {**metadata, "full_document": True},
+                    "score": source_score,
+                })
+                best_score = max(best_score, source_score)
+            logger.info(
+                "FAQ_FULL_DOCUMENTS_LOADED | tenant=%s | files=%d | chunks=%d",
+                tenant_id, len(source_scores), len(chunks),
+            )
+            return RetrievalResult(source="faq", chunks=chunks, best_score=best_score)
+
         for chunk_text, metadata, score in results:
             chunks.append({
                 "text": str(chunk_text or "").strip(),
@@ -105,7 +177,7 @@ async def search_faq_index(query: str, k: int = 20, tenant_id: Optional[str] = N
             })
             if score > best_score:
                 best_score = float(score)
-
+        
         logger.info(f"FAQ search: {len(chunks)} results, best_score={best_score:.3f}")
         return RetrievalResult(source="faq", chunks=chunks, best_score=best_score)
     except Exception as e:
@@ -300,7 +372,13 @@ def _pack_grounded_chunks(
     return packed
 
 
-async def search_kb_index(query: str, k: int = 20, tenant_id: Optional[str] = None) -> RetrievalResult:
+async def search_kb_index(
+    query: str,
+    k: int = 20,
+    tenant_id: Optional[str] = None,
+    *,
+    include_full_documents: bool = False,
+) -> RetrievalResult:
     """Search KB FAISS index, scoped to one tenant, then expand same-doc neighbors."""
     try:
         from kb.services.rag import search_kb_faiss
@@ -314,26 +392,69 @@ async def search_kb_index(query: str, k: int = 20, tenant_id: Optional[str] = No
 
         chunks = []
         best_score = 0.0
+        loaded_doc_ids = set()
+
         for hit in hits:
             score = float(hit.get("score", 0.0))
             doc_id = hit.get("doc_id")
             chunk_index = hit.get("chunk_index")
+
             chunks_data, _row_tenant = _load_kb_chunks_json(doc_id, tenant_id)
             if not chunks_data:
                 continue
-            if isinstance(chunk_index, int) and 0 <= chunk_index < len(chunks_data):
-                chunk_text = str(chunks_data[chunk_index] or "").strip()
+
+            if include_full_documents:
+                if doc_id in loaded_doc_ids:
+                    continue
+                loaded_doc_ids.add(doc_id)
+                for full_chunk_index, full_chunk in enumerate(chunks_data):
+                    chunk_text = str(full_chunk or "").strip()
+                    if not chunk_text:
+                        continue
+                    chunks.append({
+                        "text": chunk_text,
+                        "metadata": {
+                            "doc_id": doc_id,
+                            "chunk_index": full_chunk_index,
+                            "source_file": doc_id,
+                            "full_document": True,
+                        },
+                        "score": score,
+                    })
+                best_score = max(best_score, score)
+                continue
+
+            try:
+                resolved_chunk_index = int(chunk_index)
+            except (TypeError, ValueError):
+                logger.warning(
+                    "KB_CHUNK_INDEX_INVALID | doc_id=%s | chunk_index=%r",
+                    doc_id, chunk_index,
+                )
+                continue
+            if 0 <= resolved_chunk_index < len(chunks_data):
+                chunk_text = str(chunks_data[resolved_chunk_index] or "").strip()
                 if not chunk_text:
                     continue
                 chunks.append({
                     "text": chunk_text,
-                    "metadata": {"doc_id": doc_id, "chunk_index": chunk_index},
+                    "metadata": {
+                        "doc_id": doc_id,
+                        "chunk_index": resolved_chunk_index,
+                        "source_file": doc_id,
+                    },
                     "score": score,
                 })
                 if score > best_score:
                     best_score = score
+            else:
+                logger.warning(
+                    "KB_CHUNK_INDEX_OUT_OF_RANGE | doc_id=%s | chunk_index=%s | chunk_count=%s",
+                    doc_id, resolved_chunk_index, len(chunks_data),
+                )
 
-        chunks = _expand_kb_neighbors(chunks, tenant_id)
+        if not include_full_documents:
+            chunks = _expand_kb_neighbors(chunks, tenant_id)
         if chunks:
             best_score = max(float(c.get("score") or 0.0) for c in chunks)
         logger.info(f"KB search: {len(chunks)} results (with neighbors), best_score={best_score:.3f}")
@@ -348,63 +469,57 @@ def _should_fallback(primary_result: RetrievalResult) -> bool:
     if not primary_result.chunks:
         logger.info("Fallback triggered: no primary results")
         return True
-
+    
     if primary_result.best_score < PRIMARY_CONFIDENCE_THRESHOLD:
         logger.info(f"Fallback triggered: best_score {primary_result.best_score:.3f} < threshold {PRIMARY_CONFIDENCE_THRESHOLD}")
         return True
-
+    
     if len(primary_result.chunks) < MIN_RESULTS_REQUIRED:
         logger.info(f"Fallback triggered: only {len(primary_result.chunks)} results < {MIN_RESULTS_REQUIRED}")
         return True
-
+    
     return False
 
 
 def _merge_and_rerank(primary: RetrievalResult, secondary: RetrievalResult, query: str) -> List[Dict]:
-    """Merge chunks from both sources, deduplicate, and sort by score"""
+    """Merge chunks from both sources and sort by score without content-based loss."""
     all_chunks = []
-
+    
     # Add primary chunks with source tag
     for chunk in primary.chunks:
         chunk_copy = chunk.copy()
         chunk_copy["retrieval_source"] = "primary"
         all_chunks.append(chunk_copy)
-
+    
     # Add secondary chunks with source tag
     for chunk in secondary.chunks:
         chunk_copy = chunk.copy()
         chunk_copy["retrieval_source"] = "secondary"
         all_chunks.append(chunk_copy)
+    
+    all_chunks.sort(key=lambda x: x.get("score", 0), reverse=True)
+    if len(all_chunks) > MAX_COMBINED_CONTEXT_CHUNKS:
+        logger.warning(
+            "UNIFIED_RETRIEVAL_CHUNKS_CAPPED | limit=%d | available=%d | dropped=%d",
+            MAX_COMBINED_CONTEXT_CHUNKS,
+            len(all_chunks),
+            len(all_chunks) - MAX_COMBINED_CONTEXT_CHUNKS,
+        )
+    return all_chunks[:MAX_COMBINED_CONTEXT_CHUNKS]
 
-    # Deduplicate by text similarity (simple approach: exact text match)
-    seen_texts = set()
-    unique_chunks = []
-    for chunk in all_chunks:
-        text_hash = hash(chunk["text"][:200])  # Use first 200 chars for dedup
-        if text_hash not in seen_texts:
-            seen_texts.add(text_hash)
-            unique_chunks.append(chunk)
 
-    # Sort by score descending
-    unique_chunks.sort(key=lambda x: x.get("score", 0), reverse=True)
-
-    # Limit total chunks
-    return unique_chunks[:MAX_COMBINED_CONTEXT_CHUNKS]
+def _format_context_chunk(chunk: Dict) -> str:
+    source = chunk.get("retrieval_source", "unknown")
+    score = chunk.get("score", 0)
+    text = chunk.get("text", "")
+    metadata = chunk.get("metadata", {})
+    source_file = metadata.get("source_file") or metadata.get("doc_id", "tenant data")
+    return f"[source={source} | score={score:.3f} | file={source_file}]\n{text}"
 
 
 def _format_combined_context(chunks: List[Dict]) -> str:
     """Format merged chunks into context string for LLM"""
-    context_parts = []
-    for chunk in chunks:
-        source = chunk.get("retrieval_source", "unknown")
-        score = chunk.get("score", 0)
-        text = chunk.get("text", "")
-        metadata = chunk.get("metadata", {})
-        source_file = metadata.get("source_file") or metadata.get("doc_id", "tenant data")
-        context_parts.append(
-            f"[source={source} | score={score:.3f} | file={source_file}]\n{text}"
-        )
-    return "\n\n---\n\n".join(context_parts)
+    return _CONTEXT_SEPARATOR.join(_format_context_chunk(chunk) for chunk in chunks)
 
 
 def _normalize_match(text: str) -> str:
@@ -543,11 +658,27 @@ async def build_grounded_context(
     named, catalog = _query_entities(entity_text, tid)
     entity_names = entity_display_names(named, catalog)
 
-    # Over-fetch a bit; entity/topic rerank + neighbor expansion trim later.
-    fetch_k = max(int(k or 5), 8)
+    # Over-fetch for broad requests; entity/topic rerank + neighbor expansion
+    # trim the regular result set later.
+    broad_request = _is_broad_request(query)
+    retrieval_k = max(int(k or 5), FAQ_CONTEXT_K, FAQ_RETRIEVAL_TOP_K, 8)
+    filtered_empty = 0
+    filtered_score = 0
+    filtered_destination = 0
+    filtered_entity = 0
     faq_result, kb_result = await asyncio.gather(
-        search_faq_index(query, k=fetch_k, tenant_id=tid),
-        search_kb_index(query, k=fetch_k, tenant_id=tid),
+        search_faq_index(
+            query,
+            k=retrieval_k,
+            tenant_id=tid,
+            include_full_documents=broad_request,
+        ),
+        search_kb_index(
+            query,
+            k=retrieval_k,
+            tenant_id=tid,
+            include_full_documents=broad_request,
+        ),
     )
 
     topic = _detect_query_topic(entity_text)
@@ -556,7 +687,8 @@ async def build_grounded_context(
     faq_chunks = []
     for chunk in faq_result.chunks:
         text = chunk.get("text", "")
-        if not text.strip() or chunk.get("score", 0) < FAQ_CONTEXT_MIN_SCORE:
+        if not text.strip():
+            filtered_empty += 1
             continue
         if chunk_conflicts(text, None, named, catalog):
             filtered_entity += 1
@@ -604,20 +736,81 @@ async def build_grounded_context(
     elif not profile_context and intent_name:
         profile_context = _profile_context(intent_name, tid)
 
-    # Pack with a reserved budget so profile text cannot erase KB evidence.
-    profile_budget = min(3500, MAX_GROUNDED_CONTEXT_CHARS // 3) if profile_context else 0
-    evidence_budget = MAX_GROUNDED_CONTEXT_CHARS - profile_budget
-    evidence_text = _format_combined_context(chunks)
-    if len(evidence_text) > evidence_budget:
-        evidence_text = evidence_text[:evidence_budget]
-    profile_text = (profile_context or "")[:profile_budget] if profile_context else ""
-    context = "\n\n---\n\n".join(part for part in (profile_text, evidence_text) if part)
+    ranked_chunks = sorted(chunks, key=lambda c: c.get("score", 0), reverse=True)
+    context_candidates = []
+    if profile_context:
+        context_candidates.append((float("inf"), profile_context, "tenant_profile", None))
+    context_candidates.extend(
+        (
+            float(chunk.get("score", 0)),
+            _format_context_chunk(chunk),
+            chunk["retrieval_source"],
+            chunk,
+        )
+        for chunk in ranked_chunks
+    )
+    selected_candidates = list(context_candidates)
+    dropped_parts = []
 
-    accepted_faq = [c for c in chunks if c["retrieval_source"] == "tenant_faq"]
-    accepted_kb = [c for c in chunks if c["retrieval_source"] == "tenant_kb"]
+    def candidate_context(items):
+        return _CONTEXT_SEPARATOR.join(item[1] for item in items)
+
+    def fits_context(items):
+        candidate = candidate_context(items)
+        total_token_estimate = (
+            _estimate_tokens(query)
+            + _estimate_tokens(candidate)
+            + FAQ_PROMPT_TOKEN_RESERVE
+            + OLLAMA_NUM_PREDICT
+        )
+        return (
+            len(candidate) <= MAX_GROUNDED_CONTEXT_CHARS
+            and total_token_estimate <= OLLAMA_NUM_CTX
+        )
+
+    while selected_candidates and not fits_context(selected_candidates):
+        dropped_parts.append(selected_candidates.pop())
+
+    selected_parts = [item[1] for item in selected_candidates]
+    selected_chunks = [item[3] for item in selected_candidates if item[3] is not None]
+
+    if dropped_parts:
+        logger.warning(
+            "GROUNDED_CONTEXT_BUDGET_DROPPED | limit_chars=%d | dropped_chunks=%d | "
+            "dropped_chars=%d | dropped_profile=%s | sources=%s",
+            MAX_GROUNDED_CONTEXT_CHARS,
+            sum(chunk is not None for _, _, _, chunk in dropped_parts),
+            sum(len(part) for _, part, _, _ in dropped_parts),
+            any(source == "tenant_profile" for _, _, source, _ in dropped_parts),
+            sorted({source for _, _, source, _ in dropped_parts}),
+        )
+    context = _CONTEXT_SEPARATOR.join(selected_parts)
+    profile_in_context = bool(profile_context and profile_context in selected_parts)
+    context_tokens = _estimate_tokens(context)
+    total_token_estimate = (
+        _estimate_tokens(query)
+        + context_tokens
+        + FAQ_PROMPT_TOKEN_RESERVE
+        + OLLAMA_NUM_PREDICT
+    )
+    logger.info(
+        "FAQ_CONTEXT_REQUEST | tenant=%s | broad=%s | retrieved_chunks=%d | sent_chunks=%d | "
+        "context_chars=%d | estimated_prompt_tokens=%d | num_ctx=%d | dropped_chunks=%d",
+        tid,
+        broad_request,
+        len(faq_result.chunks) + len(kb_result.chunks),
+        len(selected_chunks),
+        len(context),
+        total_token_estimate,
+        OLLAMA_NUM_CTX,
+        sum(chunk is not None for _, _, _, chunk in dropped_parts),
+    )
+
+    accepted_faq = [c for c in selected_chunks if c["retrieval_source"] == "tenant_faq"]
+    accepted_kb = [c for c in selected_chunks if c["retrieval_source"] == "tenant_kb"]
     metadata = {
         "tenant_id": tid,
-        "sources": (["tenant_profile"] if profile_context else [])
+        "sources": (["tenant_profile"] if profile_in_context else [])
         + (["tenant_faq"] if accepted_faq else [])
         + (["tenant_kb"] if accepted_kb else []),
         "faq_count": len(accepted_faq),
@@ -630,9 +823,11 @@ async def build_grounded_context(
         "topic": topic,
         "source_hits": [
             {"source": c["retrieval_source"], "score": c.get("score", 0), "metadata": c.get("metadata", {})}
-            for c in chunks
+            for c in selected_chunks
         ],
-        "evidence": bool(profile_context or accepted_faq or accepted_kb),
+        "dropped_context_chunks": len(dropped_parts),
+        "dropped_context_chars": sum(len(part) for _, part, _, _ in dropped_parts),
+        "evidence": bool(profile_in_context or accepted_faq or accepted_kb),
     }
     return context, metadata
 
@@ -651,19 +846,19 @@ async def unified_retrieve(
 ) -> Tuple[str, Dict]:
     """
     Unified retrieval with fallback routing.
-
+    
     Args:
         query: User's question
         primary_source: Which source to search first ("faq" or "kb")
         k: Number of candidates to retrieve from each source
-        tenant_id: Tenant whose content may be retrieved (None ΓåÆ default tenant)
-
+        tenant_id: Tenant whose content may be retrieved (None → default tenant)
+    
     Returns:
         Tuple of (combined_context_string, metadata_dict)
         metadata contains: primary_source, fallback_triggered, primary_score, secondary_score, total_chunks
     """
     logger.info(f"Unified retrieval: query='{query[:100]}', primary={primary_source}")
-
+    
     # Determine primary and secondary search functions
     if primary_source == "faq":
         primary_search = search_faq_index
@@ -671,26 +866,27 @@ async def unified_retrieve(
     else:
         primary_search = search_kb_index
         secondary_search = search_faq_index
-
+    
     # Step 1: Primary search
-    primary_result = await primary_search(query, k=k, tenant_id=tenant_id)
-
+    retrieval_k = max(k, FAQ_CONTEXT_K, FAQ_RETRIEVAL_TOP_K)
+    primary_result = await primary_search(query, k=retrieval_k, tenant_id=tenant_id)
+    
     # Step 2: Check if fallback needed
     fallback_triggered = _should_fallback(primary_result)
-
+    
     secondary_result = RetrievalResult(source="secondary", chunks=[], best_score=0.0)
-
+    
     if fallback_triggered:
         # Step 3: Secondary search
         logger.info(f"Triggering fallback search in {'kb' if primary_source == 'faq' else 'faq'}")
-        secondary_result = await secondary_search(query, k=k, tenant_id=tenant_id)
-
+        secondary_result = await secondary_search(query, k=retrieval_k, tenant_id=tenant_id)
+    
     # Step 4: Merge and re-rank
     combined_chunks = _merge_and_rerank(primary_result, secondary_result, query)
-
+    
     # Step 5: Format context
     combined_context = _format_combined_context(combined_chunks)
-
+    
     metadata = {
         "primary_source": primary_source,
         "fallback_triggered": fallback_triggered,
@@ -700,12 +896,12 @@ async def unified_retrieve(
         "primary_chunks_count": len(primary_result.chunks),
         "secondary_chunks_count": len(secondary_result.chunks),
     }
-
+    
     logger.info(
         f"Unified retrieval complete: fallback={fallback_triggered}, "
         f"primary_score={primary_result.best_score:.3f}, "
         f"secondary_score={secondary_result.best_score:.3f}, "
         f"total_chunks={len(combined_chunks)}"
     )
-
+    
     return combined_context, metadata

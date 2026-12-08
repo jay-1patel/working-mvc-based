@@ -120,9 +120,9 @@ class PageDataRequest(BaseModel):
 
 
 def _resolve_page_target_admin(user_id: int | None) -> dict:
-    """Load the selected company admin; refuse missing / platform targets."""
+    """Load the selected company admin; refuse missing / platform / disabled targets."""
     from database import get_admin_by_id
-    from routes.auth import _is_customer_care, _public_username
+    from routes.auth import _is_customer_care, _public_username, _reject_if_disabled
 
     if user_id is None:
         raise HTTPException(status_code=400, detail="user_id is required")
@@ -139,6 +139,8 @@ def _resolve_page_target_admin(user_id: int | None) -> dict:
     tid = str(target.get("tenant_id") or "").strip()
     if not tid:
         raise HTTPException(status_code=400, detail=f"Admin user_id={uid} has no tenant_id")
+    # Soft-disabled admin/tenant stays visible in dropdowns, but page data is blocked.
+    _reject_if_disabled(target)
     return {
         "user_id": uid,
         "username": _public_username(target.get("username")),
@@ -1771,12 +1773,29 @@ def decode_attachment_body(data: dict) -> tuple[str, bytes, str | None]:
         )
     return filename, content, data.get("media_type")
 
-async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
+def _form_text(form, *keys: str) -> str | None:
+    """First non-empty plain form field among ``keys`` (skips UploadFile values)."""
+    for key in keys:
+        value = form.get(key)
+        if value is None or hasattr(value, "read"):
+            continue
+        text = str(value).strip()
+        if text:
+            return text
+    return None
+
+
+async def read_attachment_upload(
+    request,
+) -> tuple[str, bytes, str | None, dict]:
     """Read an inbox/chat attachment from multipart ``file`` or JSON+base64.
 
     Preferred: ``multipart/form-data`` with field ``file`` (raw bytes).
+    Optional form/JSON fields: ``wa_id`` / ``wab_id``, ``message``.
     Also accepted: ``application/json`` body
-    ``{filename, content (base64), media_type?}`` — used by older clients / curl.
+    ``{filename, content (base64), media_type?, wa_id?, message?}``.
+
+    Returns ``(filename, content, media_type, extras)``.
     """
     content_type = (request.headers.get("content-type") or "").lower()
     logger.info(
@@ -1815,7 +1834,11 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
                 status_code=413,
                 detail=f"Attachments must be under {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB",
             )
-        return filename, content, media_type
+        extras = {
+            "wa_id": _form_text(form, "wa_id", "wab_id", "waId"),
+            "message": _form_text(form, "message", "caption", "text") or "",
+        }
+        return filename, content, media_type, extras
 
     if "application/json" in content_type:
         try:
@@ -1834,13 +1857,24 @@ async def read_attachment_upload(request) -> tuple[str, bytes, str | None]:
             request.state.attach_user_id = data.get("user_id")
         if data.get("wa_id") not in (None, ""):
             request.state.attach_wa_id = data.get("wa_id")
-        return decode_attachment_body(data)
+        filename, content, media_type = decode_attachment_body(data)
+        extras = {
+            "wa_id": str(
+                data.get("wa_id")
+                or data.get("wab_id")
+                or data.get("waId")
+                or ""
+            ).strip()
+            or None,
+            "message": str(data.get("message") or data.get("caption") or data.get("text") or "").strip(),
+        }
+        return filename, content, media_type, extras
 
     raise HTTPException(
         status_code=400,
         detail=(
             "Send multipart/form-data field 'file', or JSON "
-            "{filename, content (base64), media_type?}"
+            "{filename, content (base64), media_type?, wa_id?, message?}"
             f" (got content-type={content_type[:60] or 'missing'})"
         ),
     )

@@ -570,7 +570,7 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
                     limit=3,
                 )
             ids = [b["id"] for b in btns]
-            self.assertEqual(ids, ["menu_back", "menu_change_language"], (query, btns))
+            self.assertEqual(ids, ["menu_change_language", "menu_back"], (query, btns))
             titles = [b["title"] for b in btns]
             self.assertIn("मेनू पर वापस", titles, titles)
             self.assertIn("भाषा बदलें", titles, titles)

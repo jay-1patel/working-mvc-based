@@ -232,14 +232,24 @@ async def send_text_message(
 async def send_image_message(
     wa_id: str, media_url: str, caption: str = "", tenant_id: str | None = None,
 ) -> bool:
-    """Send (or capture) an image message with an optional caption."""
+    """Send (or capture) an image message with an optional caption.
+
+    Send2 image payload has no caption field, so after a successful image send
+    we deliver the caption as a follow-up text message when present.
+    """
     _record({"type": "image", "media_url": media_url or "", "caption": caption or ""})
     logger.info(f"SEND_IMAGE | to={wa_id} | url_len={len(media_url or '')} | caption_len={len(caption or '')}")
     sender = _live_sender("image", tenant_id)
     if sender is None:
         return True
     try:
-        return bool(sender(wa_id, media_url or "", caption or ""))
+        ok = bool(sender(wa_id, media_url or "", caption or ""))
+        if ok and (caption or "").strip():
+            try:
+                await send_text_message(wa_id, caption.strip(), tenant_id=tenant_id)
+            except Exception as cap_err:
+                logger.warning("SEND_IMAGE_CAPTION_FAILED | to=%s | error=%s", wa_id, cap_err)
+        return ok
     except Exception as e:
         logger.error(f"SEND_IMAGE_FAILED | to={wa_id} | error={e}")
         return False

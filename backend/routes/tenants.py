@@ -323,15 +323,24 @@ def _tenants_dropdown_payload(current_admin: dict, status: Optional[str] = None)
 
     One option per company ``admin`` / ``sub_admin`` with a tenant binding.
     Super admins (e.g. Customercare) are omitted — they are not a business.
+
+    Disabled admins/tenants remain listed with ``enabled: false`` so panels can
+    show them; operational ``page-data`` APIs refuse those selections.
     """
     from database import list_admin_records
-    from routes.auth import _is_customer_care, _public_username
+    from routes.auth import (
+        _admin_row_flag_on,
+        _is_customer_care,
+        _public_username,
+        _tenant_status_for_admin,
+    )
 
-    # tenant id/slug → registry display fields
+    # tenant id/slug → registry display fields (include disabled unless filtered)
     tenant_meta: dict[str, dict] = {}
     for r in tenancy_store.list_tenants(status=status):
         tid = str(r.get("id") or "").strip()
         slug = str(r.get("slug") or "").strip()
+        tenant_status = str(r.get("status") or "active").strip().lower() or "active"
         meta = {
             "id": r.get("id"),
             "slug": slug or None,
@@ -345,6 +354,7 @@ def _tenants_dropdown_payload(current_admin: dict, status: Optional[str] = None)
                 or "generic"
             ),
             "vertical": str(r.get("vertical") or "").strip() or "generic",
+            "tenant_status": tenant_status,
         }
         if tid:
             tenant_meta[tid] = meta
@@ -379,7 +389,11 @@ def _tenants_dropdown_payload(current_admin: dict, status: Optional[str] = None)
             "display_name": tid,
             "tenant_type": "generic",
             "vertical": "generic",
+            "tenant_status": _tenant_status_for_admin(a) or "active",
         }
+        tenant_status = str(meta.get("tenant_status") or _tenant_status_for_admin(a) or "active")
+        admin_enabled = _admin_row_flag_on(a)
+        enabled = bool(admin_enabled) and tenant_status == "active"
         options.append({
             "id": meta.get("id") or tid,
             "slug": meta.get("slug"),
@@ -389,6 +403,8 @@ def _tenants_dropdown_payload(current_admin: dict, status: Optional[str] = None)
             "user_id": uid,
             "username": _public_username(a.get("username")),
             "role": role,
+            "enabled": enabled,
+            "tenant_status": tenant_status,
         })
 
     options.sort(

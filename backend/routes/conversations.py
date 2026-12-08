@@ -518,8 +518,17 @@ def reply_to_customer(
     send_as_media = bool(attach_url) and (
         attach_type in ("image", "document")
         or attach_media_type.startswith("image/")
-        or attach_media_type in ("application/pdf", "application/octet-stream")
-        or attach_url.lower().endswith((".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp"))
+        or attach_media_type in (
+            "application/pdf",
+            "application/octet-stream",
+            "text/csv",
+            "text/plain",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        or attach_url.lower().endswith(
+            (".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".csv", ".txt", ".xls", ".xlsx", ".doc", ".docx")
+        )
     )
     if attach_url and not send_as_media:
         line = f"\U0001F4CE {attach_name}: {attach_url}"
@@ -647,12 +656,15 @@ async def attach_inbox_file(
     """Host a file on the public application domain for WhatsApp delivery.
 
     Accepts multipart ``file`` (preferred) or JSON ``{filename, content}`` base64.
+    Optional ``wa_id`` (also ``wab_id``) + ``message``: after upload, send to that
+    WhatsApp number in the same request (same rules as ``/inbox/reply``).
     """
     from routes.admin import read_attachment_upload, store_chat_attachment
 
-    filename, content, media_type = await read_attachment_upload(request)
+    filename, content, media_type, extras = await read_attachment_upload(request)
     user_id = getattr(request.state, "attach_user_id", None)
-    wa_id = getattr(request.state, "attach_wa_id", None)
+    wa_id = getattr(request.state, "attach_wa_id", None) or (extras or {}).get("wa_id")
+    message = str((extras or {}).get("message") or "").strip()
     principal, tenant_id, target = _inbox_action_scope(
         request, credentials, "view_inbox", user_id,
     )
@@ -662,6 +674,23 @@ async def attach_inbox_file(
         _require_owned_chat(tenant_id, str(wa_id))
     stored = await store_chat_attachment(filename, content, media_type)
     if target is None:
+        if wa_id:
+            result = reply_to_customer(
+                InboxReplyRequest(
+                    wa_id=str(wa_id),
+                    user_id=user_id,
+                    message=message,
+                    attachment={
+                        "url": stored.get("url"),
+                        "type": stored.get("type"),
+                        "media_type": stored.get("media_type"),
+                        "name": stored.get("name") or filename,
+                    },
+                ),
+                request,
+                credentials,
+            )
+            return {**stored, "wa_id": wa_id, "sent": bool(result.get("sent")), "status": result.get("status") or "ok"}
         return stored
     from routing.whatsapp import send_whatsapp_message
     msg_type = "image" if stored.get("type") == "image" else "document"

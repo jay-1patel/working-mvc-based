@@ -496,6 +496,20 @@ def process_file(filepath: str) -> Optional[Dict[str, Any]]:
 # Convert Extraction Results -> DB Chunks
 # ----------------------------------------------------------------------
 
+_IMAGE_URL_RE = re.compile(r"\[IMAGE_URL:\s*([^\]]+)\]", re.IGNORECASE)
+
+
+def _first_image_url(text: str) -> Optional[str]:
+    """Pick the first hosted image URL embedded by PDF extraction."""
+    if not text:
+        return None
+    match = _IMAGE_URL_RE.search(text)
+    if not match:
+        return None
+    url = (match.group(1) or "").strip()
+    return url or None
+
+
 def results_to_chunks(results: Dict[str, Any]) -> List[Dict[str, Any]]:
     chunks = []
     filename = results["file"]
@@ -505,13 +519,24 @@ def results_to_chunks(results: Dict[str, Any]) -> List[Dict[str, Any]]:
         for page in results["pages"]:
             if page["text"]:
                 content_type = "ocr" if page["source"] == "ocr" else "paragraph"
+                # Prefer page-level extracted rasters when present.
+                page_image_url = None
+                for im in results.get("images") or []:
+                    if int(im.get("page") or 0) == int(page.get("page") or 0) and im.get("url"):
+                        page_image_url = str(im["url"]).strip()
+                        break
                 for s in chunk_paragraph(page["text"]):
-                    chunks.append({
+                    chunk = {
                         "source_file": filename,
                         "content_type": content_type,
                         "content": s,
                         "page_number": page["page"],
-                    })
+                    }
+                    img = page_image_url or _first_image_url(s)
+                    if img:
+                        chunk["media_url"] = img
+                        chunk["media_type"] = "image"
+                    chunks.append(chunk)
 
         for table in results["tables"]:
             table_text = "\n".join(" | ".join(row) for row in table["data"])

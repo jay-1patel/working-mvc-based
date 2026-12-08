@@ -670,8 +670,18 @@ def clean_kb_chunk_noise(text: str) -> str:
     text = re.sub(r"\[source=[^\]]*\]", "", text)
     text = re.sub(r"^🧠\s*", "", text)
     text = re.sub(r"-{2,}\s*Page\s+\d+\s*-{2,}", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\bPage\s+\d+\b", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bPage\s+\d+(?:\s+of\s+\d+)?\b", "", text, flags=re.IGNORECASE)
     text = re.sub(r"Reformatted for AI similarity search[^\n]*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"Compiled\s+\d{1,2}\s+\w+\s+\d{4}[^\n]*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"Sources?:\s*[^\n]+", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bChapter\s+\d+\s*[—\-–:][^\n]*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bQA-\d{2,4}\s*[·.•:\-]?[^\n]*", "", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"[^\n]*(?:Pilgrimage(?:\s+(?:Operations|Q&A|Knowledge))?|Knowledge Base)\s+Reference[^\n]*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
     text = re.sub(r"•?\s*Source:\s*Tier\s*\d+:[^\n]*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"•?\s*Tier\s*\d+:[^\n]*", "", text, flags=re.IGNORECASE)
     text = re.sub(r"•?\s*Location\s*/\s*Sanskrit Text:\s*", "", text, flags=re.IGNORECASE)
@@ -682,11 +692,22 @@ def clean_kb_chunk_noise(text: str) -> str:
         line = line.strip()
         if not line or line.startswith("---"):
             continue
-        if any(w in line.lower() for w in ["sureshwari", "bhagavati gange", "om suryaya namah", "sahasransho"]):
+        low = line.lower()
+        if any(w in low for w in ["sureshwari", "bhagavati gange", "om suryaya namah", "sahasransho"]):
+            continue
+        if low.startswith("key entities") or low.startswith("actionable url") or low.startswith("safety /"):
+            continue
+        if low.startswith("source tab reference"):
             continue
         lines.append(line)
     cleaned = "\n".join(lines).strip()
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
     return cleaned if cleaned else text
+
+
+def _polish_user_answer(text: str) -> str:
+    """Scrub retrieval noise then apply WhatsApp sentence/bullet finishing."""
+    return _finish_answer_text(_format_answer_lines(clean_kb_chunk_noise(text or "")))
 
 
 def _render_prompt(template: str, brand: dict) -> str:
@@ -2107,7 +2128,7 @@ async def handle_faq_query(payload: dict) -> dict:
                 )
                 return _unknown_result(tenant_id)
 
-        result = {"answer": _append_signature(_finish_answer_text(answer), tenant_id)}
+        result = {"answer": _append_signature(_polish_user_answer(answer), tenant_id)}
         if media_url:
             result["media_url"]  = media_url
             result["media_type"] = media_type
@@ -2138,7 +2159,7 @@ async def handle_faq_query(payload: dict) -> dict:
                     return _unknown_result(tenant_id)
                 from routing.button_actions import get_contextual_buttons
                 ctx_btns = get_contextual_buttons(message, tenant_id=tenant_id, limit=3)
-                res = {"answer": _append_signature(_finish_answer_text(direct_ans), tenant_id)}
+                res = {"answer": _append_signature(_polish_user_answer(direct_ans), tenant_id)}
                 interactive = _build_interactive(ctx_btns)
                 if interactive:
                     res["interactive"] = interactive
@@ -2972,7 +2993,7 @@ async def synthesize_intent_answer(
             jy_slug, jy_topic = jy_parsed
             kb_answer = _jyotirling_answer_from_kb(resolved_tenant, jy_slug, jy_topic)
             if kb_answer and len(kb_answer.strip()) >= 80:
-                return await _finish(_finish_answer_text(_format_answer_lines(kb_answer)))
+                return await _finish(_polish_user_answer(kb_answer))
         return await _finish(UNKNOWN_ANSWER)
     if not retrieval_meta.get("evidence"):
         return await _finish(UNKNOWN_ANSWER)
@@ -3077,23 +3098,25 @@ async def synthesize_intent_answer(
                     return _append_signature(fallback, resolved_tenant)
             return _append_signature(UNKNOWN_ANSWER, resolved_tenant)
         answer = _preserve_requested_critical_facts(answer, combined_context, user_query)
-        return _append_signature(_finish_answer_text(answer.strip()), resolved_tenant)
+        return _append_signature(_polish_user_answer(answer.strip()), resolved_tenant)
 
     # LLM produced no usable answer — deliver the sourced context content
     # (tenant profile / FAQ / KB document) instead of dead-ending with a
     # refusal, so facts that exist in the uploaded PDF still reach the customer.
+    # Always scrub page markers / "Reformatted for AI…" headers first — chat
+    # history showed menu taps dumping raw PDF chapters when LLM synthesis failed.
     if combined_context and combined_context.strip():
         ctx_chunks = [
             c.strip()
             for c in combined_context.split("\n\n---\n\n")
             if c.strip() and not c.startswith(_CATALOGUE_HEADING)
         ]
-        if ctx_chunks:
-            fallback_answer = _format_answer_lines(ctx_chunks[0])
-            if fallback_answer and fallback_answer.strip():
+        for raw_chunk in ctx_chunks:
+            fallback_answer = _polish_user_answer(raw_chunk)
+            if fallback_answer and len(fallback_answer.strip()) >= 40:
                 logger.info(
                     "GROUNDED_CONTEXT_FALLBACK | intent=%s | chars=%d | query=%r",
                     intent_name, len(fallback_answer), user_query,
                 )
-                return _append_signature(_finish_answer_text(fallback_answer), resolved_tenant)
+                return _append_signature(fallback_answer, resolved_tenant)
     return _append_signature(UNKNOWN_ANSWER, resolved_tenant)

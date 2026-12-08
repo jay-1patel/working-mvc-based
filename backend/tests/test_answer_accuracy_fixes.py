@@ -191,6 +191,92 @@ class AnswerAccuracyFixesTests(unittest.TestCase):
         self.assertIn("Gangasagar", context)
         self.assertTrue(metadata.get("evidence"))
 
+    def test_clean_kb_noise_matches_chat_history_pdf_dumps(self):
+        # Real imperfect answers from chathistory_95122777899 (Calendar / Helpline).
+        calendar_dump = (
+            "*Jagannath Rath Yatra — Calendar*\n\n"
+            "--- Page 20 ---\n"
+            "Jagannath Rath Yatra — Pilgrimage Q&A Reference\n"
+            "Reformatted for AI similarity search · Sources: shreejagannatha.in · SJTA\n"
+            "Page 19\n"
+            "Chapter 5 — Pilgrim & Travel Guide\n"
+            "QA-026 · 2026 & 2027 Rath Yatra Calendar Dates\n"
+            "Main Rath Yatra (Gundicha Yatra): Thursday, 16 July 2026\n"
+            "Bahuda Yatra (Return Pull): Friday, 24 July 2026\n"
+        )
+        cleaned = faq_service._polish_user_answer(calendar_dump)
+        self.assertIn("16 July 2026", cleaned)
+        self.assertIn("24 July 2026", cleaned)
+        self.assertNotIn("--- Page", cleaned)
+        self.assertNotIn("Reformatted for AI", cleaned)
+        self.assertNotIn("QA-026", cleaned)
+        self.assertNotIn("Chapter 5", cleaned)
+
+        helpline_dump = (
+            "Gangasagar Mela 2027 — Pilgrimage Operations Reference\n"
+            "Compiled 25 Nov 2026 · Sources: s24pgs.gov.in · gangasagar.in\n"
+            "Page 21\n"
+            "Chapter 7 — Control Rooms, Police, Hospitals &\n"
+            "Gangasagar Mela Toll-Free Helpline: 1800 532 5328\n"
+        )
+        cleaned_h = faq_service.clean_kb_chunk_noise(helpline_dump)
+        self.assertIn("1800 532 5328", cleaned_h)
+        self.assertNotIn("Compiled 25 Nov", cleaned_h)
+        self.assertNotIn("Page 21", cleaned_h)
+
+    def test_synthesize_fallback_scrubs_pdf_dump_from_chat_history(self):
+        raw_dump = (
+            "*Gangasagar Mela — Calendar*\n\n"
+            "--- Page 5 ---\n"
+            "Gangasagar Mela 2027 — Pilgrimage Operations Reference\n"
+            "Compiled 25 Nov 2026 · Sources: s24pgs.gov.in\n"
+            "Page 4\n"
+            "Punya Kaal window: 06:19 AM to 05:13 PM IST on 15 January 2027\n"
+            "Maha Punya Kaal: 06:19 AM to 08:08 AM IST\n"
+        )
+        retrieval = AsyncMock(
+            return_value=(
+                "Tenant-provided profile content:\n" + raw_dump,
+                {"evidence": True, "sources": ["tenant_profile_answer"]},
+            )
+        )
+        with (
+            patch.object(faq_service, "_generate_direct_llm_answer", AsyncMock(return_value="")),
+            patch("services.unified_retrieval.build_grounded_context", retrieval),
+            patch.object(faq_service, "_asks_about_price", return_value=False),
+            patch.object(faq_service, "_is_contact_query", return_value=False),
+            patch.object(faq_service, "_catalogue_product_context", return_value=""),
+            patch.object(faq_service, "_parse_jyotirling_intent", return_value=None),
+            patch.object(faq_service, "_deterministic_contact_answer", return_value=""),
+        ):
+            answer = asyncio.run(
+                faq_service.synthesize_intent_answer(
+                    raw_content=raw_dump,
+                    intent_name="menu_gangasagar_calendar",
+                    user_query="Calendar",
+                    tenant_id="spiritual",
+                )
+            )
+        self.assertIn("06:19", answer)
+        self.assertIn("15 January 2027", answer)
+        self.assertNotIn("--- Page", answer)
+        self.assertNotIn("Reformatted for AI", answer)
+        self.assertNotIn("Compiled 25 Nov", answer)
+        self.assertNotIn("Pilgrimage Operations Reference", answer)
+
+    def test_chat_history_failure_queries_are_place_locked(self):
+        # Queries taken from imperfect rows in chathistory_95122777899.
+        cases = [
+            ("Tell me history of Ganga sugar", "gangasagar"),
+            ("Helpline number for gangasagar mela", "gangasagar"),
+            ("Where is gangasagar Mela held", "gangasagar"),
+            ("Gangasagar mela ma kess pocha hum ??", "gangasagar"),
+            ("menu_nt_vaishno_devi_stay", "nt_vaishno_devi"),
+        ]
+        for query, expected in cases:
+            place, _ = faq_service._detect_spiritual_place_in_text(query)
+            self.assertEqual(place, expected, msg=query)
+
 
 if __name__ == "__main__":
     unittest.main()

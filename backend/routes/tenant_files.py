@@ -291,7 +291,10 @@ async def auto_bifurcate_tenant_files(
     try:
         # Heavy OCR + multi-pass LLM — never run on the event loop or port 9000 hangs.
         result = await run_in_threadpool(
-            bifurcator.process_files, files_payload, auto_publish
+            bifurcator.process_files,
+            files_payload,
+            auto_publish,
+            menu_merge_mode="append",
         )
         return result
     except Exception as exc:
@@ -379,7 +382,10 @@ async def auto_bifurcate_existing_files(
     bifurcator = AutoBifurcator(tenant_id=tenant_id, actor=uploader)
     try:
         result = await run_in_threadpool(
-            bifurcator.process_files, files_payload, auto_publish
+            bifurcator.process_files,
+            files_payload,
+            auto_publish,
+            menu_merge_mode="append",
         )
         return result
     except Exception as exc:

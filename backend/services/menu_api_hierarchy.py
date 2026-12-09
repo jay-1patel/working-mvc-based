@@ -262,3 +262,105 @@ def hierarchical_dataset_to_profile_menu(
             })
         submenus[submenu_key] = rows
     return main, submenus
+
+
+def _norm_menu_label(value: Any) -> str:
+    """Normalize titles / ids so Starters ≈ menu_starters ≈ dataset_group_starters."""
+    raw = str(value or "").strip().lower()
+    if not raw:
+        return ""
+    raw = re.sub(r"^menu_", "", raw)
+    raw = re.sub(r"^dataset_group_", "", raw)
+    return re.sub(r"[^a-z0-9]+", "", raw)
+
+
+def merge_catalog_groups_into_opens_submenu(
+    buttons: List[Dict[str, Any]],
+    hierarchical_menu: Dict[str, Any],
+    *,
+    existing_submenus: Optional[Dict[str, Any]] = None,
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Fill empty ``opens_submenu`` slots from catalog/category groups.
+
+    Applies to **every** tenant/vertical: kits that already declare a home
+    WHATSAPP MENU with ``Action=submenu`` still need child rows from CATALOG
+    categories (Starters → dishes). Does not replace non-empty lists
+    (vertical defaults / prior publish win).
+    """
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    if isinstance(existing_submenus, dict):
+        for key, rows in existing_submenus.items():
+            kid = str(key or "").strip()
+            if kid and isinstance(rows, list):
+                out[kid] = [dict(r) for r in rows if isinstance(r, dict)]
+
+    hm_buttons, hm_subs = hierarchical_dataset_to_profile_menu(hierarchical_menu)
+    by_label: Dict[str, List[Dict[str, Any]]] = {}
+    for hb in hm_buttons:
+        if not isinstance(hb, dict):
+            continue
+        sk = str(hb.get("opens_submenu") or "").strip()
+        rows = list(hm_subs.get(sk) or [])
+        if not rows:
+            continue
+        for label in (hb.get("title"), hb.get("id"), sk):
+            norm = _norm_menu_label(label)
+            if norm and norm not in by_label:
+                by_label[norm] = [dict(r) for r in rows]
+
+    filled = 0
+    for btn in buttons or []:
+        if not isinstance(btn, dict):
+            continue
+        key = str(btn.get("opens_submenu") or "").strip()
+        if not key:
+            continue
+        if out.get(key):
+            continue
+        rows: List[Dict[str, Any]] = []
+        for label in (btn.get("title"), btn.get("id"), key):
+            norm = _norm_menu_label(label)
+            if norm and norm in by_label:
+                rows = [dict(r) for r in by_label[norm]]
+                break
+        if rows:
+            out[key] = rows
+            filled += 1
+        else:
+            out.setdefault(key, [])
+
+    # Keep any catalog-only group keys that were not mapped (admin/debug).
+    for sk, rows in hm_subs.items():
+        if sk and isinstance(rows, list) and sk not in out and rows:
+            out[sk] = [dict(r) for r in rows if isinstance(r, dict)]
+
+    if filled:
+        try:
+            import logging
+            logging.getLogger("services.menu_api_hierarchy").info(
+                "MENU_CATALOG_SUBMENU_MERGE | filled=%s | opens=%s",
+                filled,
+                filled,
+            )
+        except Exception:
+            pass
+    return out
+
+
+def fill_empty_submenu_slots(
+    target: Dict[str, List[Dict[str, Any]]],
+    source: Dict[str, Any],
+) -> int:
+    """Copy non-empty ``source`` lists into ``target`` only where the slot is empty."""
+    if not isinstance(target, dict) or not isinstance(source, dict):
+        return 0
+    n = 0
+    for key, rows in source.items():
+        kid = str(key or "").strip()
+        if not kid or not isinstance(rows, list) or not rows:
+            continue
+        if target.get(kid):
+            continue
+        target[kid] = [dict(r) for r in rows if isinstance(r, dict)]
+        n += 1
+    return n

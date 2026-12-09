@@ -1488,7 +1488,43 @@ class AutoBifurcator:
 
                     sections["menu"]["tables"].append(tbl)
 
-                elif any(k in first_row_str for k in ("property", "product", "sku", "service name", "package name", "bhk", "carpet area")):
+                elif any(
+                    k in first_row_str
+                    for k in (
+                        # Nested WhatsApp walkthrough maps (not catalog rows)
+                        "what happens next",
+                        "what opens",
+                        "submenu row",
+                        "mela name",
+                        "topic submenu",
+                    )
+                ) or (
+                    # Short chooser maps: Choice/Button/Tap + Opens/Places
+                    any(k in first_row_str for k in ("choice", "button", "tap", "#"))
+                    and any(
+                        k in first_row_str
+                        for k in ("opens", "places", "mela", "yatra", "temple", "city")
+                    )
+                ):
+                    sections["menu"]["tables"].append(tbl)
+
+                elif any(
+                    k in first_row_str
+                    for k in (
+                        "property",
+                        "product",
+                        "sku",
+                        "service name",
+                        "package name",
+                        "bhk",
+                        "carpet area",
+                        "guide / seva",
+                        "guide/seva",
+                        "place / path",
+                        "topic focus",
+                        "best season",
+                    )
+                ):
 
                     sections["catalog"]["tables"].append(tbl)
 
@@ -1700,6 +1736,16 @@ class AutoBifurcator:
                     # rewrite. Collapse repeated separators and trim edge
                     # underscores so valid actions pass through unchanged.
                     action = re.sub(r"_+", "_", action).strip("_")
+                    # Some PDF extractors also split inside "language"
+                    # ("set_langu_age_en") or the locale ("set_language_e_n").
+                    # Repair before keep-list checks.
+                    action = re.sub(r"\blangu_age\b", "language", action)
+                    action = re.sub(r"\bset_langu_age_", "set_language_", action)
+                    action = re.sub(
+                        r"\bset_language_([a-z])_([a-z])\b",
+                        r"set_language_\1\2",
+                        action,
+                    )
 
                     action_warning = None
 

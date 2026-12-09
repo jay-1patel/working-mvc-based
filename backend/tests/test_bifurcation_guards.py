@@ -140,6 +140,20 @@ class LockedVerticalTests(unittest.TestCase):
         self.assertEqual(resolve_locked_vertical("", "banking"), "banking")
         self.assertEqual(resolve_locked_vertical("", "not_a_vertical"), "generic")
 
+    def test_spiritual_is_a_valid_vertical(self):
+        # Regression: guards used a hard-coded VALID_VERTICALS set that omitted
+        # spiritual, so kit uploads collapsed to tours_travel / generic.
+        from services.bifurcation_guards import VALID_VERTICALS
+
+        self.assertIn("spiritual", VALID_VERTICALS)
+        self.assertEqual(resolve_locked_vertical("", "spiritual"), "spiritual")
+
+    def test_tenant_slug_locks_spiritual_over_pdf_guess(self):
+        self.assertEqual(
+            resolve_locked_vertical("spiritual", "tours_travel"),
+            "spiritual",
+        )
+
 
 class BrandContactValidationTests(unittest.TestCase):
     """sbi publish crashed on multi-value website/phone from the PDF extract."""

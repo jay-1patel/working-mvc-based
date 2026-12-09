@@ -126,9 +126,11 @@ def _menu_rows(*, filled: bool) -> list[list]:
         return [header] + [["", "", "", ""] for _ in range(8)]
     return [
         header,
-        ["English", "Continue in English", "Language", "intent: set_language_en"],
-        ["Hindi", "Continue in Hindi", "Language", "intent: set_language_hi"],
-        ["Bengali", "Continue in Bengali", "Language", "intent: set_language_bn"],
+        # Keep action cells short — PDF table extractors often split long tokens
+        # like set_language_en into "set langu _ age en".
+        ["English", "Continue in English", "Language", "set_language_en"],
+        ["Hindi", "Continue in Hindi", "Language", "set_language_hi"],
+        ["Bengali", "Continue in Bengali", "Language", "set_language_bn"],
         ["Melas", "Kumbh, Gangasagar and 8 more fairs", "Paths", "submenu"],
         ["Yatras", "Rath, Kailash, Kanwar, Amarnath, Shirdi", "Paths", "submenu"],
         ["Pilgrimages", "Char Dham and Sapta Puri", "Paths", "submenu"],
@@ -558,15 +560,21 @@ def build_pdf(path: Path, *, filled: bool) -> None:
                 "2) Pick a path: <b>Melas, Yatras, Pilgrimages, or Temples</b> "
                 "(Jyotirlingas are inside Temples). Change Language is on this same list.<br/>"
                 "3) Pick the fair, yatra, city, or temple, then a topic. "
-                "Answers must use that place’s own dossier — never another place’s helpline.",
+                "Answers must use that place’s own dossier — never another place’s helpline.<br/><br/>"
+                "<b>Nested chooser map (documentation only — not home buttons)</b><br/>"
+                "• Melas → Kumbh, Gangasagar, Ardha/Purna/Magh/Pushkar/Sonepur/"
+                "Ambubachi/Bhavnath/Nauchandi → Spiritual Guide, Darshan, Arti, "
+                "Accommodation, Travel, Holy Bathing, Calendar, Emergency<br/>"
+                "• Yatras → Rath, Kailash, Kanwar, Amarnath, Shirdi → same topic set "
+                "(no Holy Bathing)<br/>"
+                "• Pilgrimages → Char Dham (Gangotri, Yamunotri, Kedarnath, Badrinath) "
+                "and Sapta Puri (Ayodhya, Mathura, Haridwar, Varanasi, Kanchipuram, "
+                "Ujjain, Dwarka) → Guide, Darshan, Arti, Stay, Travel, Nearby, History<br/>"
+                "• Temples → North (10), South (10), 12 Jyotirlingas "
+                "(1–10 list + More) → place topics from each dossier",
                 styles["body"],
             )
         )
-        for title, rows in _flow_tables(filled=True):
-            story.append(Spacer(1, 6))
-            story.append(Paragraph(f"<b>{title}</b>", styles["body"]))
-            story.append(Spacer(1, 3))
-            story.append(_table(rows, [42 * mm, w - 42 * mm], styles))
 
     story.append(Paragraph("[SECTION: CATALOG &amp; OFFERINGS]", styles["section"]))
     story.append(

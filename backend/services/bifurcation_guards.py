@@ -11,18 +11,12 @@ import logging
 import re
 from typing import Any, Dict, Optional, Tuple
 
+from shared.tenancy import schemas as tenancy_schemas
+
 logger = logging.getLogger(__name__)
 
-VALID_VERTICALS = {
-    "real_estate",
-    "tours_travel",
-    "ecommerce",
-    "it_software",
-    "banking",
-    "finance",
-    "healthcare",
-    "generic",
-}
+# Keep in sync with tenancy schema (includes spiritual, automotive, …).
+VALID_VERTICALS = set(tenancy_schemas.VERTICALS)
 
 # Strong lexical cues used to detect offerings that belong to another vertical.
 _VERTICAL_OFFERING_HINTS: Dict[str, Tuple[str, ...]] = {
@@ -57,6 +51,15 @@ _VERTICAL_OFFERING_HINTS: Dict[str, Tuple[str, ...]] = {
     "healthcare": (
         "clinic", "doctor", "hospital", "patient", "consultation", "opd",
         "pharmacy", "diagnosis",
+    ),
+    "spiritual": (
+        "mela", "yatra", "temple", "pilgrim", "pilgrimage", "jyotirling",
+        "darshan", "arti", "aarti", "tirth", "kumbh", "gangasagar",
+        "char dham", "sapta puri", "prasad", "shrine",
+    ),
+    "automotive": (
+        "vehicle", "car model", "workshop", "test drive", "vin", "oem",
+        "brake", "engine", "dealer", "automobile", "rsa", "spare part",
     ),
 }
 
@@ -179,6 +182,9 @@ def resolve_locked_vertical(
             except Exception:
                 # deliberate: resolver chain — no locked vertical found.
                 logger.debug("LOCKED_VERTICAL_RESOLVE_STEP_SKIPPED | source=profile tid=%s", tid, exc_info=True)
+        # Tenant slug itself can be a vertical id (e.g. tenant "spiritual").
+        if not locked and tid in VALID_VERTICALS and tid != "generic":
+            locked = tid
 
     return locked or extracted
 

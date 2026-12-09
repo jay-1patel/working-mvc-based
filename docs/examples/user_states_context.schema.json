@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://divineguide.local/schemas/user_states_context.json",
+  "title": "user_states.context_json (spiritual)",
+  "type": "object",
+  "properties": {
+    "preferred_lang": { "type": "string", "enum": ["en", "hi", "bn"] },
+    "preferred_lang_set": { "type": "boolean" },
+    "active_submenu_id": {
+      "type": "string",
+      "description": "Open entity submenu, e.g. menu_cd_gangotri",
+      "pattern": "^menu_[a-z0-9_]+$"
+    },
+    "submenu_stack": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Parent submenu ids; may include literal home"
+    },
+    "state": { "type": "string" },
+    "last_activity_at": { "type": "number" },
+    "cart": { "type": "object" },
+    "order_draft": { "type": "object" }
+  },
+  "additionalProperties": true
+}

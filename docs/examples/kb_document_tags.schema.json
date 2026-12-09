@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://divineguide.local/schemas/kb_document_tags.json",
+  "title": "Knowledge base document tags (spiritual tenant)",
+  "description": "Store as JSON string in knowledge_base.tags or admin_files metadata.",
+  "type": "object",
+  "required": ["tenant_id", "place_key"],
+  "properties": {
+    "tenant_id": { "type": "string", "examples": ["spiritual"] },
+    "place_key": {
+      "type": "string",
+      "description": "Stable id aligned with menu / faq _SPIRITUAL_PLACE_QUERY",
+      "examples": ["cd_gangotri", "gangasagar", "st_meenakshi", "kanwar_yatra"]
+    },
+    "topic_keys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "guide",
+          "darshan",
+          "arti",
+          "darshan_arti",
+          "stay",
+          "travel",
+          "bathing",
+          "calendar",
+          "emergency",
+          "overview",
+          "reach",
+          "prasad",
+          "nearby",
+          "senior",
+          "history"
+        ]
+      }
+    },
+    "locale": { "type": "string", "enum": ["en", "hi", "bn"] },
+    "menu_button_id": {
+      "type": "string",
+      "pattern": "^menu_[a-z0-9_]+$",
+      "examples": ["menu_cd_gangotri_emergency"]
+    },
+    "source_kind": {
+      "type": "string",
+      "enum": ["mela_pdf", "temple_pdf", "yatra_pdf", "faq_csv", "manual"]
+    },
+    "search_aliases": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "additionalProperties": false
+}

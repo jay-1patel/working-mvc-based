@@ -310,8 +310,36 @@ Retrieval would join `place_key` from `active_submenu_id` → catalog → filter
 
 ---
 
-## 8. Related docs
+## 8. Admin menu APIs (main + submenu)
+
+Stored shape matches WhatsApp runtime:
+
+| Field | Meaning |
+|-------|---------|
+| `menu.buttons[]` | Home / **main** list |
+| `menu.submenus{id: buttons[]}` | Nested lists |
+| `opens_submenu` on a button | Tap opens that submenu id |
+
+**List / page-data** (`POST /api/admin/tenants/menu/list`, admin `page-data` for `menu` / `profile-menu`) returns:
+
+- `menu.buttons`, `menu.submenus`
+- `menu.hierarchy` — nested tree (`level`: `main` \| `submenu`, `children`, `parent_id`)
+- `main_count`, `submenu_count`
+
+**Add / update / delete** accept:
+
+| Body field | Meaning |
+|------------|---------|
+| `parent_submenu` | Omit / `main` = home list; else e.g. `menu_melas` to edit that nested list |
+| `opens_submenu` | Make this row open a nested list (creates empty submenu slot if needed) |
+
+**Auto-bifurcation** copies vertical default submenu trees for any parent with `opens_submenu`, and can promote dataset category groups into main + submenus.
+
+---
+
+## 9. Related docs
 
 - `docs/MONGODB_FRESH_START.md` — bootstrap and migration status  
 - `backend/db/mongo_schema.json` — full collection definitions  
 - `shared/tenancy/schemas.py` — `TenantProfile` Pydantic model  
+- `backend/services/menu_api_hierarchy.py` — hierarchy helpers

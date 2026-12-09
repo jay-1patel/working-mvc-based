@@ -128,7 +128,10 @@ def _menu_items_from_vertical_defaults(vertical: str, *, limit: int = 10) -> Lis
             "section": str(b.get("section", "Explore"))[:24],
         }
         # Prefer flow, then intent — never treat a feature flag as the action.
-        if b.get("flow"):
+        if b.get("opens_submenu"):
+            item["opens_submenu"] = str(b["opens_submenu"])
+            item["action"] = "submenu"
+        elif b.get("flow"):
             item["flow"] = str(b["flow"])
             item["action"] = str(b["flow"])
         elif b.get("intent"):
@@ -256,9 +259,21 @@ def _sanitize_menu_buttons(
         if item.get("icon") or (matched and matched.get("icon")):
             button_dict["icon"] = item.get("icon") or matched.get("icon")
 
+        # Nested list parents (Melas, Temples, …) — prefer explicit / matched opens_submenu.
+        explicit_submenu = str(
+            item.get("opens_submenu") or (matched.get("opens_submenu") if matched else "") or ""
+        ).strip()
+        if explicit_submenu or action in ("submenu", "open_submenu"):
+            if explicit_submenu:
+                button_dict["opens_submenu"] = explicit_submenu
+            elif matched and matched.get("opens_submenu"):
+                button_dict["opens_submenu"] = str(matched["opens_submenu"])
+            else:
+                slug = b_id if b_id.startswith("menu_") else f"menu_{b_id}"
+                button_dict["opens_submenu"] = slug
         # Explicit flow/intent win. Feature-flag "actions" inherit from the
         # matched vertical default so banking/finance/ecommerce keep real targets.
-        if item.get("flow"):
+        elif item.get("flow"):
             button_dict["flow"] = str(item["flow"])
         elif item.get("intent"):
             button_dict["intent"] = str(item["intent"])
@@ -294,12 +309,6 @@ def _sanitize_menu_buttons(
             button_dict["intent"] = "faq" if b_id == "faq" else b_id
         elif action.startswith("set_language_") or action == "language_menu":
             button_dict["intent"] = action
-        elif action in ("submenu", "open_submenu"):
-            if matched and matched.get("opens_submenu"):
-                button_dict["opens_submenu"] = str(matched["opens_submenu"])
-            else:
-                slug = b_id if b_id.startswith("menu_") else f"menu_{b_id}"
-                button_dict["opens_submenu"] = slug
         elif matched and str(matched.get("intent") or "").startswith("set_language_"):
             button_dict["intent"] = str(matched["intent"])
         else:

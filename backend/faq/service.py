@@ -2128,7 +2128,18 @@ async def handle_faq_query(payload: dict) -> dict:
                 )
                 return _unknown_result(tenant_id)
 
-        result = {"answer": _append_signature(_polish_user_answer(answer), tenant_id)}
+        polished = _append_signature(_polish_user_answer(answer), tenant_id)
+        # Free-text FAQ path must honor menu language (HI/BN), same as synthesize.
+        if wa_id and polished:
+            try:
+                try:
+                    from services.conversation_language import localize_reply
+                except ImportError:
+                    from backend.services.conversation_language import localize_reply
+                polished = await localize_reply(wa_id, polished, tenant_id=tenant_id)
+            except Exception:
+                logger.debug("FAQ localize_reply skipped", exc_info=True)
+        result = {"answer": polished}
         if media_url:
             result["media_url"]  = media_url
             result["media_type"] = media_type

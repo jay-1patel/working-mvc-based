@@ -39,10 +39,39 @@ def _keep_pilgrim_context(wa_id: str, tenant_id: str | None) -> tuple[dict, str 
         for key in _PILGRIM_CTX_KEYS:
             if key in cur_ctx:
                 keep_ctx[key] = cur_ctx[key]
-        keep_lang = cur.get("lang") or None
+        # Prefer menu-selected language over a stale ``lang`` column (often
+        # forced to ``en`` by older saves).
+        preferred = str(keep_ctx.get("preferred_lang") or "").strip().lower()
+        if preferred in ("en", "hi", "bn"):
+            keep_lang = preferred
+        else:
+            col = str(cur.get("lang") or "").strip().lower()
+            keep_lang = col if col in ("en", "hi", "bn") else None
     except Exception:
         logger.debug("pilgrim context preserve skipped | wa=%s", wa_id, exc_info=True)
     return keep_ctx, keep_lang
+
+
+def _merge_pilgrim_context(wa_id: str, tenant_id: str | None, context: dict | None) -> dict:
+    """Ensure B2C handlers that return ``context: {}`` do not wipe language/menu stack."""
+    merged = dict(context or {})
+    keep_ctx, _keep_lang = _keep_pilgrim_context(wa_id, tenant_id)
+    for key in _PILGRIM_CTX_KEYS:
+        if key not in merged or merged.get(key) in (None, "", [], {}):
+            if key in keep_ctx:
+                merged[key] = keep_ctx[key]
+    return merged
+
+
+def _lang_column_for_context(context: dict | None, fallback: str | None = None) -> str:
+    """Persist ``user_states.lang`` from preferred_lang, not a hardcoded English."""
+    preferred = str((context or {}).get("preferred_lang") or "").strip().lower()
+    if preferred in ("en", "hi", "bn"):
+        return preferred
+    fb = str(fallback or "").strip().lower()
+    if fb in ("en", "hi", "bn"):
+        return fb
+    return "en"
 
 
 async def _send_answer_then_buttons(wa_id: str, answer: str, buttons: list, tenant_id: str = None) -> None:
@@ -719,7 +748,10 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
 
         # UPSERT — webhook + poller can both create the row; plain INSERT races
         # and drops the reply after WhatsApp already got it.
-        ctx_json = json.dumps(updated_context)
+        #
+        # Many B2C paths return ``context: {}`` after an answer. Merging pilgrim
+        # keys here keeps Hindi/Bengali + submenu stack across turns. Never
+        # hardcode lang="en" — that forced English after a Hindi menu pick.
         tid = (tenant_id or "").strip()
         if not tid:
             try:
@@ -727,7 +759,11 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                 tid = resolve_tenant_for_user(wa_id) or "default"
             except Exception:
                 tid = "default"
-        set_user_state(wa_id, new_state, updated_context, lang="en", tenant_id=tid)
+        updated_context = _merge_pilgrim_context(wa_id, tid or tenant_id, updated_context)
+        reply_lang = _lang_column_for_context(updated_context)
+        set_user_state(
+            wa_id, new_state, updated_context, lang=reply_lang, tenant_id=tid,
+        )
 
     messages = drain_captured()
 

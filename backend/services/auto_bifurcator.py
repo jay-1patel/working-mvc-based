@@ -1636,7 +1636,12 @@ class AutoBifurcator:
         # Keyword vertical detection when table hint missing
         full_sample = (text + " " + json.dumps(parsed_fields)).lower()
         if not vertical or vertical == default_vertical:
+            # Prefer domain-specific needles before generic ecommerce / travel
+            # words that appear in negations ("not ecommerce") across all kits.
             slug_hints = (
+                ("spiritual", "spiritual"),
+                ("pilgrimage", "spiritual"),
+                ("jyotirling", "spiritual"),
                 ("automotive", "automotive"),
                 ("automobile", "automotive"),
                 ("car dealer", "automotive"),
@@ -1667,6 +1672,14 @@ class AutoBifurcator:
                     "healthcare": sum(1 for w in ("clinic", "doctor", "hospital", "patient", "consultation fee") if w in full_sample),
                     "banking": sum(1 for w in ("credit card", "atm", "ifsc", "savings account") if w in full_sample),
                     "finance": sum(1 for w in ("gst", "itr", "gold loan", "two-wheeler loan", "nbfc") if w in full_sample),
+                    "spiritual": sum(
+                        1
+                        for w in (
+                            "mela", "yatra", "temple", "pilgrim", "jyotirlinga",
+                            "tirth", "darshan", "kumbh",
+                        )
+                        if w in full_sample
+                    ),
                 }
                 best = max(scores.items(), key=lambda kv: kv[1])
                 if best[1] > 0:
@@ -2592,13 +2605,61 @@ class AutoBifurcator:
             brand["name"] = self.tenant_id.replace("-", " ").replace("_", " ").title()
         business_hours = _sanitize_business_hours(draft.get("business_hours") or {})
         vertical = draft.get("vertical") or _guess_vertical(combined_text)
-        menu_items = draft.get("menu_items") or []
+        # Any tenant: prefer registered/draft/profile vertical over PDF guess.
+        vertical = resolve_locked_vertical(self.tenant_id, vertical)
+
+        # Partial kits / free-form uploads for every vertical: when [SECTION:]
+        # markers exist, fill empty buckets from deterministic parsers so a
+        # missing Brand block does not discard WhatsApp/Catalog/FAQ tables.
+        presence = self._kit_section_presence(combined_text)
+        if any(presence.values()):
+            sections = self.partition_sections(extracted_docs)
+            if presence.get("BRAND") and (
+                not brand.get("name") or brand_name_fabricated
+            ):
+                parsed_brand, parsed_hours, parsed_vertical, _extras = self.extract_brand_section(
+                    sections.get("brand") or {"text": "", "tables": []}
+                )
+                if parsed_brand.get("name"):
+                    brand = parsed_brand
+                    brand_name_fabricated = False
+                if parsed_hours:
+                    business_hours = _sanitize_business_hours(parsed_hours)
+                if parsed_vertical and parsed_vertical != "generic":
+                    vertical = resolve_locked_vertical(self.tenant_id, parsed_vertical)
+            kit_menu = self.extract_menu_section(
+                sections.get("menu") or {"text": "", "tables": []},
+                vertical=vertical,
+            )
+            if len(kit_menu) >= len(draft.get("menu_items") or []):
+                menu_items = kit_menu
+            else:
+                menu_items = draft.get("menu_items") or []
+            kit_offerings = self.extract_catalog_section(
+                sections.get("catalog") or {"text": "", "tables": []},
+                vertical=vertical,
+            )
+            offerings = kit_offerings or (draft.get("offerings") or [])
+            kit_faqs, kit_articles = self.extract_faq_section(
+                sections.get("faqs") or {"text": "", "tables": []},
+                brand_name=brand.get("name") or self.tenant_id,
+                vertical=vertical,
+            )
+            faqs = kit_faqs or (draft.get("faqs") or [])
+            articles = kit_articles or (draft.get("knowledge_articles") or [])
+            kit_rails = self.extract_guardrails_section(
+                sections.get("guardrails") or {"text": "", "tables": []}
+            )
+        else:
+            menu_items = draft.get("menu_items") or []
+            offerings = draft.get("offerings") or []
+            faqs = draft.get("faqs") or []
+            articles = draft.get("knowledge_articles") or []
+            kit_rails = {}
+
         if len(menu_items) < 3:
             menu_items = self.extract_menu_section({"text": "", "tables": []}, vertical=vertical)
-        offerings = draft.get("offerings") or []
         _attach_pdf_images_to_offerings(offerings, extracted_docs)
-        faqs = draft.get("faqs") or []
-        articles = draft.get("knowledge_articles") or []
         intents = draft.get("intents") or []
         extra_info = self.extract_info_pages_section({"text": combined_text, "tables": []})
         if extra_info:
@@ -2614,6 +2675,8 @@ class AutoBifurcator:
             intents = list(by_name.values())
         intents = self._enrich_intents_with_offerings(intents, offerings, brand.get("name") or "")
         guardrails = draft.get("guardrails") if isinstance(draft.get("guardrails"), dict) else {}
+        if kit_rails and kit_rails.get("tone"):
+            guardrails = kit_rails
         # NOTE: merge_bifurcation_results does not carry a guardrails
         # key, so in universal mode this fallback is currently ALWAYS
         # taken — the staged guardrails are the template defaults. The
@@ -2872,6 +2935,9 @@ class AutoBifurcator:
             intents, offerings, brand.get("name") or ""
         )
         _attach_pdf_images_to_offerings(offerings, extracted_docs)
+
+        # Every tenant: registered vertical wins over PDF/heuristic guess.
+        vertical = resolve_locked_vertical(self.tenant_id, vertical)
 
         return {
             "status": "staged",

@@ -182,7 +182,8 @@ def resolve_locked_vertical(
             except Exception:
                 # deliberate: resolver chain — no locked vertical found.
                 logger.debug("LOCKED_VERTICAL_RESOLVE_STEP_SKIPPED | source=profile tid=%s", tid, exc_info=True)
-        # Tenant slug itself can be a vertical id (e.g. tenant "spiritual").
+        # Tenant slug itself can be a vertical id for any vertical
+        # (spiritual, banking, ecommerce, automotive, …).
         if not locked and tid in VALID_VERTICALS and tid != "generic":
             locked = tid
 

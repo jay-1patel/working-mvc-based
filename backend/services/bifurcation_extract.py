@@ -292,6 +292,16 @@ def _sanitize_menu_buttons(
             button_dict["flow"] = "raise_ticket"
         elif action in ("faq", "info"):
             button_dict["intent"] = "faq" if b_id == "faq" else b_id
+        elif action.startswith("set_language_") or action == "language_menu":
+            button_dict["intent"] = action
+        elif action in ("submenu", "open_submenu"):
+            if matched and matched.get("opens_submenu"):
+                button_dict["opens_submenu"] = str(matched["opens_submenu"])
+            else:
+                slug = b_id if b_id.startswith("menu_") else f"menu_{b_id}"
+                button_dict["opens_submenu"] = slug
+        elif matched and str(matched.get("intent") or "").startswith("set_language_"):
+            button_dict["intent"] = str(matched["intent"])
         else:
             button_dict["intent"] = b_id
 
@@ -432,6 +442,13 @@ def _normalize_phone(raw: str) -> str:
 def _guess_vertical(text: str) -> str:
     sample = (text or "").lower()
     slug_hints = (
+        # Spiritual before ecommerce: kits often say "not ecommerce".
+        ("spiritual", "spiritual"),
+        ("pilgrimage", "spiritual"),
+        ("jyotirling", "spiritual"),
+        ("char dham", "spiritual"),
+        ("sapta puri", "spiritual"),
+        ("kumbh mela", "spiritual"),
         ("automotive", "automotive"),
         ("automobile", "automotive"),
         ("car dealer", "automotive"),
@@ -480,6 +497,14 @@ def _guess_vertical(text: str) -> str:
         "healthcare": sum(1 for w in ("clinic", "doctor", "hospital", "consultation") if w in sample),
         "banking": sum(1 for w in ("credit card", "atm", "savings account", "loan emi") if w in sample),
         "finance": sum(1 for w in ("gst", "itr", "gold loan", "accounting") if w in sample),
+        "spiritual": sum(
+            1
+            for w in (
+                "mela", "yatra", "temple", "pilgrim", "jyotirlinga", "tirth",
+                "darshan", "kumbh", "gangasagar", "chardham",
+            )
+            if w in sample
+        ),
     }
     best = max(scores.items(), key=lambda kv: kv[1])
     return best[0] if best[1] > 0 else "generic"

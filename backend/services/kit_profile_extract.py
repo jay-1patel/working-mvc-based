@@ -202,6 +202,8 @@ def fields_to_brand_bundle(
         ("healthcare", "healthcare"),
         ("banking", "banking"),
         ("finance", "finance"),
+        ("spiritual", "spiritual"),
+        ("pilgrimage", "spiritual"),
         ("generic", "generic"),
     ):
         if needle in hint:

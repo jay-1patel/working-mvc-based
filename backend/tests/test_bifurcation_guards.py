@@ -140,6 +140,31 @@ class LockedVerticalTests(unittest.TestCase):
         self.assertEqual(resolve_locked_vertical("", "banking"), "banking")
         self.assertEqual(resolve_locked_vertical("", "not_a_vertical"), "generic")
 
+    def test_schema_verticals_are_all_lockable(self):
+        # Guards must accept every tenancy schema vertical — not a hard-coded
+        # subset — so banking/automotive/spiritual/etc. tenants keep their lock.
+        from shared.tenancy import schemas as tenancy_schemas
+        from services.bifurcation_guards import VALID_VERTICALS
+
+        for vertical in tenancy_schemas.VERTICALS:
+            self.assertIn(vertical, VALID_VERTICALS)
+            self.assertEqual(resolve_locked_vertical("", vertical), vertical)
+
+    def test_tenant_slug_locks_any_vertical_over_pdf_guess(self):
+        cases = (
+            ("spiritual", "tours_travel", "spiritual"),
+            ("banking", "ecommerce", "banking"),
+            ("automotive", "it_software", "automotive"),
+            ("ecommerce", "generic", "ecommerce"),
+            ("healthcare", "finance", "healthcare"),
+        )
+        for tenant_id, extracted, expected in cases:
+            self.assertEqual(
+                resolve_locked_vertical(tenant_id, extracted),
+                expected,
+                msg=f"{tenant_id=} {extracted=}",
+            )
+
 
 class BrandContactValidationTests(unittest.TestCase):
     """sbi publish crashed on multi-value website/phone from the PDF extract."""

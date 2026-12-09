@@ -115,73 +115,27 @@ def _table(rows: list[list], col_widths: list[float], styles: dict) -> Table:
     return t
 
 
-def _ops_rows(*, filled: bool) -> list[list]:
-    if filled:
-        return [
-            ["Domain Field", "Why we need it", "Your Answer"],
-            [
-                "Primary paths",
-                "Top WhatsApp journeys",
-                "Melas, Yatras, Pilgrimages (Char Dham · Sapta Puri), Temples "
-                "(North · South · 12 Jyotirlingas)",
-            ],
-            [
-                "Key Melas",
-                "Fair names to index",
-                "Kumbh, Gangasagar, Ardha Kumbh, Purna Kumbh, Magh, Pushkar, "
-                "Sonepur, Ambubachi, Bhavnath, Nauchandi",
-            ],
-            [
-                "Key Yatras",
-                "Yatra names",
-                "Jagannath Rath Yatra (add Amarnath / Kedarnath / Vaishno Devi later)",
-            ],
-            [
-                "Languages",
-                "Conversation picker",
-                "English, Hindi, Bengali (language_menu = on)",
-            ],
-            [
-                "Answer source",
-                "Where facts come from",
-                "Tenant FAQ + uploaded pilgrimage KB PDFs; no invented helplines",
-            ],
-            [
-                "Emergency policy",
-                "Safety wording",
-                "Share only published helplines for that place; else ask pilgrim "
-                "to dial 112 / local police and escalate to human",
-            ],
-            [
-                "Never invent",
-                "Guardrail",
-                "Do not reuse Kumbh.gov.in / Maha Kumbh booking for other melas "
-                "or temples",
-            ],
-        ]
-    return [
-        ["Domain Field", "Why we need it", "Your Answer"],
-        ["Primary paths", "Top WhatsApp journeys", ""],
-        ["Key Melas", "Fair names to index", ""],
-        ["Key Yatras", "Yatra names", ""],
-        ["Languages", "Conversation picker", ""],
-        ["Answer source", "Where facts come from", ""],
-        ["Emergency policy", "Safety wording", ""],
-        ["Never invent", "Guardrail", ""],
-    ]
-
-
 def _menu_rows(*, filled: bool) -> list[list]:
+    """Home list only. Nested choosers are documented in 2-column tables below.
+
+    A 4-column table inside [SECTION: WHATSAPP MENU] is parsed as live buttons.
+    Language rows come first, then the path chooser (WhatsApp allows 10).
+    """
     header = ["Button Title (<=24ch)", "Description (<=72ch)", "Section", "Action"]
     if not filled:
-        return [header] + [["", "", "", ""] for _ in range(5)]
+        return [header] + [["", "", "", ""] for _ in range(8)]
     return [
         header,
-        ["Melas", "Kumbh · Gangasagar · 8 more fairs", "Paths", "submenu"],
-        ["Yatras", "Jagannath Rath Yatra", "Paths", "submenu"],
-        ["Pilgrimages", "Char Dham · Sapta Puri", "Paths", "submenu"],
-        ["Temples", "North · South · 12 Jyotirlingas", "Paths", "submenu"],
-        ["Change Language", "English · Hindi · Bengali", "Language", "language_menu"],
+        # Keep action cells short — PDF table extractors often split long tokens
+        # like set_language_en into "set langu _ age en".
+        ["English", "Continue in English", "Language", "set_language_en"],
+        ["Hindi", "Continue in Hindi", "Language", "set_language_hi"],
+        ["Bengali", "Continue in Bengali", "Language", "set_language_bn"],
+        ["Melas", "Kumbh, Gangasagar and 8 more fairs", "Paths", "submenu"],
+        ["Yatras", "Rath, Kailash, Kanwar, Amarnath, Shirdi", "Paths", "submenu"],
+        ["Pilgrimages", "Char Dham and Sapta Puri", "Paths", "submenu"],
+        ["Temples", "North, South, and 12 Jyotirlingas", "Paths", "submenu"],
+        ["Change Language", "English, Hindi, or Bengali", "Language", "language_menu"],
     ]
 
 
@@ -302,8 +256,8 @@ def _faq_rows(*, filled: bool) -> list[list]:
         ],
         [
             "How do I change language?",
-            "Tap Change Language on the main menu, then choose English, "
-            "Hindi, or Bengali. Answers continue in that language.",
+            "The first screen is English, Hindi, or Bengali. After that, "
+            "Change Language on the path menu returns to those three choices.",
             "Language",
         ],
         [
@@ -351,12 +305,13 @@ def _kb_rows(*, filled: bool) -> list[list]:
         [
             "How to use Melas · Yatras · Pilgrimages · Temples menus",
             "Menus",
-            "# Menus Melas open fair guides (Kumbh, Gangasagar, and eight "
-            "more). Yatras open Rath Yatra. Pilgrimages open Char Dham and "
-            "Sapta Puri. Temples open North, South, and 12 Jyotirlingas. "
-            "Each place opens topic leaves such as Spiritual Guide, "
-            "Darshan & Arti, Accommodation, Travel Assist, Nearby Places, "
-            "History, and Emergency.",
+            "# Menus Step 1 is English, Hindi, or Bengali. Step 2 is Melas, "
+            "Yatras, Pilgrimages, or Temples. Melas list 10 fairs. Yatras list "
+            "Rath, Kailash, Kanwar, Amarnath, and Shirdi. Pilgrimages open Char "
+            "Dham (Gangotri, Yamunotri, Kedarnath, Badrinath) and Sapta Puri "
+            "(Ayodhya, Mathura, Haridwar, Varanasi, Kanchipuram, Ujjain, Dwarka). "
+            "Temples open North top 10, South top 10, and 12 Jyotirlingas "
+            "(1-10, then Rameswaram and Grishneshwar). Each place then opens its topic menu.",
         ],
         [
             "Language menu (EN / HI / BN)",
@@ -414,6 +369,149 @@ def _guardrail_rows(*, filled: bool) -> list[list]:
     ]
 
 
+def _flow_tables(*, filled: bool) -> list[tuple[str, list[list]]]:
+    """Nested menus. Two columns so they are not parsed as extra home buttons."""
+    if not filled:
+        return []
+    mela_topics = (
+        "Spiritual Guide · Temple Darshan · Temple Arti · Accommodation · "
+        "Travel Assist · Holy Bathing · Calendar · Emergency"
+    )
+    yatra_topics = (
+        "Spiritual Guide · Temple Darshan · Temple Arti · Accommodation · "
+        "Travel Assist · Calendar · Emergency (no Holy Bathing)"
+    )
+    pilgrimage_topics = (
+        "Spiritual Guide · Temple Darshan · Temple Arti · Accommodation · "
+        "Travel Assist · History · Nearby Places · Emergency Helpline"
+    )
+    region_topics = (
+        "Spiritual Guide · Darshan & Arti · Accommodation · Travel Assist · "
+        "Nearby Places · History · Emergency"
+    )
+    jyotir_topics = (
+        "Temple Guide · How to Reach · Stay · Prasad · Nearby Places · "
+        "Senior Help · History"
+    )
+    return [
+        (
+            "Step 1 — Language (shown first)",
+            [
+                ["Choice", "What happens next"],
+                ["English", "Menus and answers stay in English"],
+                ["Hindi", "Menus and answers stay in Hindi"],
+                ["Bengali", "Menus and answers stay in Bengali"],
+            ],
+        ),
+        (
+            "Step 2 — Choose a path (after the language)",
+            [
+                ["Button", "Opens"],
+                ["Melas", "10 fairs, then that fair's topic menu"],
+                ["Yatras", "5 yatras, then that yatra's topic menu"],
+                ["Pilgrimages", "Char Dham or Sapta Puri, then a place, then topics"],
+                ["Temples", "North, South, or 12 Jyotirlingas, then a shrine, then topics"],
+                ["Change Language", "Back to English / Hindi / Bengali"],
+            ],
+        ),
+        (
+            "Step 3a — Melas (10 rows, the WhatsApp maximum)",
+            [
+                ["#", "Mela"],
+                ["1", "Kumbh Mela"],
+                ["2", "Gangasagar Mela"],
+                ["3", "Ardha Kumbh Mela (Mela dossier)"],
+                ["4", "Purna Kumbh Mela"],
+                ["5", "Magh Mela"],
+                ["6", "Pushkar Mela"],
+                ["7", "Sonepur Mela"],
+                ["8", "Ambubachi Mela"],
+                ["9", "Bhavnath Mela"],
+                ["10", "Nauchandi Mela"],
+                ["Then", mela_topics],
+            ],
+        ),
+        (
+            "Step 3b — Yatras",
+            [
+                ["#", "Yatra"],
+                ["1", "Jagannath Rath Yatra (Puri)"],
+                ["2", "Kailash Mansarovar"],
+                ["3", "Kanwar Yatra"],
+                ["4", "Amarnath Yatra"],
+                ["5", "Shirdi Sai Yatra"],
+                ["Then", yatra_topics],
+            ],
+        ),
+        (
+            "Step 3c — Pilgrimages, then Char Dham",
+            [
+                ["Tap", "Places"],
+                ["Char Dham", "Gangotri · Yamunotri · Kedarnath · Badrinath"],
+                ["Then each temple", pilgrimage_topics],
+            ],
+        ),
+        (
+            "Step 3d — Pilgrimages, then Sapta Puri (7 holy cities)",
+            [
+                ["#", "City"],
+                ["1", "Ayodhya"],
+                ["2", "Mathura"],
+                ["3", "Haridwar"],
+                ["4", "Varanasi"],
+                ["5", "Kanchipuram"],
+                ["6", "Ujjain"],
+                ["7", "Dwarka"],
+                ["Then each city", pilgrimage_topics],
+            ],
+        ),
+        (
+            "Step 3e — Temples, then North (top 10)",
+            [
+                ["#", "Temple"],
+                ["1", "Kashi Vishwanath, Varanasi"],
+                ["2", "Ram Janmabhoomi, Ayodhya"],
+                ["3", "Banke Bihari, Vrindavan"],
+                ["4", "Sankat Mochan, Varanasi"],
+                ["5", "Vaishno Devi, Katra"],
+                ["6", "Amarnath, Pahalgam"],
+                ["7", "Krishna Janmasthan, Mathura"],
+                ["8", "Shrinathji, Nathdwara"],
+                ["9", "Akshardham, Delhi"],
+                ["10", "Brahma Temple, Pushkar"],
+                ["Then", region_topics],
+            ],
+        ),
+        (
+            "Step 3f — Temples, then South (top 10)",
+            [
+                ["#", "Temple"],
+                ["1", "Tirumala Balaji"],
+                ["2", "Meenakshi, Madurai"],
+                ["3", "Udupi Krishna"],
+                ["4", "Padmanabhaswamy"],
+                ["5", "Sabarimala"],
+                ["6", "Brihadeeswarar, Thanjavur"],
+                ["7", "Ranganathaswamy, Srirangam"],
+                ["8", "Guruvayur"],
+                ["9", "Kalahasti"],
+                ["10", "Dharmasthala"],
+                ["Then", region_topics],
+            ],
+        ),
+        (
+            "Step 3g — Temples, then 12 Jyotirlingas",
+            [
+                ["Tap", "What opens"],
+                ["12 Jyotirlingas", "Two lists, because one WhatsApp menu holds 10 rows"],
+                ["Jyotirlingas 1-10", "Somnath, Mallikarjuna, Mahakaleshwar, Omkareshwar, Kedarnath, Bhimashankar, Kashi Vishwanath, Trimbakeshwar, Vaidyanath, Nageshwar"],
+                ["More Jyotirlingas", "Ramanathaswamy (Rameswaram) · Grishneshwar"],
+                ["Then each temple", jyotir_topics],
+            ],
+        ),
+    ]
+
+
 def build_pdf(path: Path, *, filled: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     styles = _styles()
@@ -433,51 +531,50 @@ def build_pdf(path: Path, *, filled: bool) -> None:
     story.append(Paragraph("AI WhatsApp Chatbot Onboarding Guide", styles["sub"]))
     story.append(
         Paragraph(
-            "Vertical: Spiritual &amp; Pilgrimage (<b>spiritual</b>)<br/>"
-            "Complete this template and upload it via "
-            "<b>POST /api/admin/tenants/spiritual/onboarding/stage</b> "
+            "Menu-first spiritual &amp; pilgrimage kit "
+            "(Brand &amp; Operations sections omitted).<br/>"
+            "Upload via <b>POST /api/admin/tenants/spiritual/onboarding/stage</b> "
             "(lane=<b>kit</b>), then publish the staged draft.",
             styles["sub"],
         )
     )
 
-    story.append(Paragraph("[SECTION: OPERATIONS &amp; DOMAIN]", styles["section"]))
+    story.append(Paragraph("[SECTION: WHATSAPP MENU]", styles["section"]))
     story.append(
         Paragraph(
-            "Vertical-specific wizard answers · classifier keywords, policies, pilgrim context.",
+            "Only the table below is the home menu (language first, then the path). "
+            "Later tables in this section use two columns so they stay a map, "
+            "not extra home buttons. WhatsApp shows at most 10 rows in one list.",
             styles["body"],
         )
     )
     story.append(Spacer(1, 4))
-    story.append(_table(_ops_rows(filled=filled), [40 * mm, 45 * mm, w - 85 * mm], styles))
-
-    story.append(Paragraph("[SECTION: WHATSAPP MENU]", styles["section"]))
     story.append(_table(_menu_rows(filled=filled), [38 * mm, w - 88 * mm, 28 * mm, 22 * mm], styles))
 
-    story.append(Spacer(1, 8))
-    story.append(
-        Paragraph(
-            "<b>Melas menu flow (required)</b><br/>"
-            "1) Pilgrim taps <b>Melas</b> on the main menu → show the mela list below.<br/>"
-            "2) Pilgrim taps <b>any mela name</b> → show the same 8 topic submenu for that mela.<br/>"
-            "3) Pilgrim taps a topic → answer from FAQ/KB for <b>that mela only</b> "
-            "(do not reuse another mela’s website / helpline).",
-            styles["body"],
+    if filled:
+        story.append(Spacer(1, 8))
+        story.append(
+            Paragraph(
+                "<b>How the pilgrim walks the bot</b><br/>"
+                "1) Pick <b>English, Hindi, or Bengali</b>.<br/>"
+                "2) Pick a path: <b>Melas, Yatras, Pilgrimages, or Temples</b> "
+                "(Jyotirlingas are inside Temples). Change Language is on this same list.<br/>"
+                "3) Pick the fair, yatra, city, or temple, then a topic. "
+                "Answers must use that place’s own dossier — never another place’s helpline.<br/><br/>"
+                "<b>Nested chooser map (documentation only — not home buttons)</b><br/>"
+                "• Melas → Kumbh, Gangasagar, Ardha/Purna/Magh/Pushkar/Sonepur/"
+                "Ambubachi/Bhavnath/Nauchandi → Spiritual Guide, Darshan, Arti, "
+                "Accommodation, Travel, Holy Bathing, Calendar, Emergency<br/>"
+                "• Yatras → Rath, Kailash, Kanwar, Amarnath, Shirdi → same topic set "
+                "(no Holy Bathing)<br/>"
+                "• Pilgrimages → Char Dham (Gangotri, Yamunotri, Kedarnath, Badrinath) "
+                "and Sapta Puri (Ayodhya, Mathura, Haridwar, Varanasi, Kanchipuram, "
+                "Ujjain, Dwarka) → Guide, Darshan, Arti, Stay, Travel, Nearby, History<br/>"
+                "• Temples → North (10), South (10), 12 Jyotirlingas "
+                "(1–10 list + More) → place topics from each dossier",
+                styles["body"],
+            )
         )
-    )
-    story.append(Spacer(1, 4))
-    story.append(Paragraph("<b>When Melas is clicked — show these mela names</b>", styles["body"]))
-    story.append(Spacer(1, 3))
-    story.append(_table(_mela_list_rows(filled=filled), [12 * mm, 55 * mm, w - 67 * mm], styles))
-    story.append(Spacer(1, 6))
-    story.append(
-        Paragraph(
-            "<b>When any mela is clicked — show this topic submenu (same for every mela)</b>",
-            styles["body"],
-        )
-    )
-    story.append(Spacer(1, 3))
-    story.append(_table(_mela_topic_rows(filled=filled), [12 * mm, 42 * mm, w - 54 * mm], styles))
 
     story.append(Paragraph("[SECTION: CATALOG &amp; OFFERINGS]", styles["section"]))
     story.append(

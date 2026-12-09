@@ -790,7 +790,13 @@ class MenuDeleteRouteTests(_ReviewApiCase):
     def test_static_menu_routes_are_registered_before_tenant_paths(self):
         paths = [getattr(route, "path", "") for route in self.tenants_routes.router.routes]
         first_param = next(index for index, path in enumerate(paths) if "{" in path)
-        for suffix in ("/menu/list", "/menu/add", "/menu/update", "/menu/delete"):
+        for suffix in (
+            "/menu/list",
+            "/menu/whatsapp-preview",
+            "/menu/add",
+            "/menu/update",
+            "/menu/delete",
+        ):
             path = "/api/admin/tenants" + suffix
             self.assertIn(path, paths)
             self.assertLess(paths.index(path), first_param)

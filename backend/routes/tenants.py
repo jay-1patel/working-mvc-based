@@ -16,6 +16,7 @@ versioned and rollbackable:
     POST /api/admin/tenants/{tenant_id}/tokens      -> mint a tenant-scoped token
     POST /api/admin/tenants/resolved               -> what the bot actually reads
     POST /api/admin/tenants/menu/list              -> WhatsApp menu options (session tenant)
+    POST /api/admin/tenants/menu/whatsapp-preview  -> same menus as WhatsApp screens (UI mock)
     POST /api/admin/tenants/menu/add               -> add menu option
     POST /api/admin/tenants/menu/update            -> edit menu option
     POST /api/admin/tenants/menu/delete            -> delete menu option
@@ -904,6 +905,49 @@ def menu_list(
         "hierarchy": shell.get("hierarchy"),
         "live_menu": live,
     }
+
+
+@router.post("/menu/whatsapp-preview")
+def menu_whatsapp_preview(
+    body: MenuListRequest,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+):
+    """Return main + submenu screens shaped exactly like WhatsApp interactive UI.
+
+    Frontend uses this to mock the phone: list drawer vs reply buttons, row
+    title limits, and drill-down via ``navigation`` / ``opens_screen``.
+    Same auth headers as ``/menu/list`` (``username`` + ``session_id``).
+    """
+    try:
+        from services.menu_api_hierarchy import build_whatsapp_menu_screens
+    except ImportError:
+        from backend.services.menu_api_hierarchy import build_whatsapp_menu_screens
+
+    tenant_id, _target = resolve_panel_tenant(request, body.user_id)
+    authorize_tenant_access(request, tenant_id, credentials)
+    payload = _menu_working_payload(tenant_id)
+    shell = _menu_shell(payload)
+    preview = build_whatsapp_menu_screens(shell)
+    live_preview = None
+    try:
+        live_shell = _menu_shell(tenancy_loader.get_tenant_profile(tenant_id).to_payload())
+        live_preview = build_whatsapp_menu_screens(live_shell)
+    except Exception:
+        live_preview = None
+    return {
+        "ok": True,
+        "tenant_id": tenant_id,
+        "has_draft": bool(tenancy_store.get_draft(tenant_id)),
+        "current_version": tenancy_store.current_version(tenant_id),
+        "start_screen": preview.get("start_screen") or "home",
+        "screen_count": preview.get("screen_count") or 0,
+        "screens": preview.get("screens") or [],
+        "navigation": preview.get("navigation") or [],
+        "limits": preview.get("limits") or {},
+        "live_preview": live_preview,
+    }
+
 
 @router.post("/menu/add")
 def menu_add(

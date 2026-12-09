@@ -115,6 +115,29 @@ def _table(rows: list[list], col_widths: list[float], styles: dict) -> Table:
     return t
 
 
+def _brand_rows(*, filled: bool) -> list[list]:
+    header = ["Parameter", "Your Answer"]
+    if not filled:
+        return [header] + [["Brand Name", ""], ["Bot Name", ""], ["Vertical", "spiritual"]]
+    return [
+        header,
+        ["Brand Name", "Spiritual Guide"],
+        ["Bot Name", "Pilgrim Guide"],
+        ["Tagline", "Melas, Yatras, Pilgrimages and Temples"],
+        ["Vertical", "spiritual"],
+        ["Website", "https://leewaybook.in"],
+        ["Support Email", "support@leewaybook.in"],
+        ["Support Phone", "+91 9876501234"],
+        ["Signature", "Spiritual Guide — Namaste."],
+        [
+            "Welcome Message",
+            "Namaste. Choose English, Hindi, or Bengali, then Melas, Yatras, Pilgrimages, or Temples.",
+        ],
+        ["Features enabled", "language_menu, faq, kb, lead_capture, callback, human_handover"],
+        ["Features disabled", "cart, buy_now, orders, offerings"],
+    ]
+
+
 def _ops_rows(*, filled: bool) -> list[list]:
     if filled:
         return [
@@ -592,6 +615,16 @@ def build_pdf(path: Path, *, filled: bool) -> None:
             styles["sub"],
         )
     )
+
+    story.append(Paragraph("[SECTION: BRAND &amp; PROFILE]", styles["section"]))
+    story.append(
+        Paragraph(
+            "Tenant vertical must stay <b>spiritual</b> so language and pilgrimage menus load.",
+            styles["body"],
+        )
+    )
+    story.append(Spacer(1, 4))
+    story.append(_table(_brand_rows(filled=filled), [48 * mm, w - 48 * mm], styles))
 
     story.append(Paragraph("[SECTION: OPERATIONS &amp; DOMAIN]", styles["section"]))
     story.append(

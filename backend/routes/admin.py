@@ -169,6 +169,9 @@ def _menu_page_data(tenant_id: str) -> dict:
         "current_version": tenancy_store.current_version(tenant_id),
         "menu": shell,
         "count": len(shell.get("buttons") or []),
+        "main_count": shell.get("main_count", len(shell.get("buttons") or [])),
+        "submenu_count": shell.get("submenu_count", 0),
+        "hierarchy": shell.get("hierarchy") or [],
         "live_menu": live,
     }
 

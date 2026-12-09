@@ -698,7 +698,7 @@ class MenuListRequest(BaseModel):
     user_id: Optional[int] = None
 
 class MenuButtonWriteRequest(BaseModel):
-    """Add or update one WhatsApp menu option."""
+    """Add or update one WhatsApp menu option (main or nested submenu)."""
     model_config = ConfigDict(extra="ignore")
     id: Optional[str] = None
     title: str = ""
@@ -711,6 +711,11 @@ class MenuButtonWriteRequest(BaseModel):
     out_of_hours_only: bool = False
     flow: Optional[str] = None
     intent: Optional[str] = None
+    # When set, tapping this row opens that nested submenu id.
+    opens_submenu: Optional[str] = None
+    # Which list this row belongs to: omit / "main" for home, else submenu id
+    # (e.g. "menu_melas" to add a row under Melas).
+    parent_submenu: Optional[str] = None
     # No publish field: a menu change always goes live at once.
     # Super admin only: the company admin selected in the dropdown.
     user_id: Optional[int] = None
@@ -718,6 +723,7 @@ class MenuButtonWriteRequest(BaseModel):
 class MenuButtonDeleteRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
+    parent_submenu: Optional[str] = None
     # No publish field: a delete always goes live at once.
     # Super admin only: the company admin selected in the dropdown.
     user_id: Optional[int] = None
@@ -753,20 +759,12 @@ def _menu_working_payload(tenant_id: str) -> dict:
         ) from exc
 
 def _menu_shell(payload: dict) -> dict:
-    menu = payload.get("menu") if isinstance(payload, dict) else None
-    if not isinstance(menu, dict):
-        menu = {}
-    buttons = menu.get("buttons") if isinstance(menu.get("buttons"), list) else []
-    clean = [dict(b) for b in buttons if isinstance(b, dict) and not b.get("__remove__")]
-    clean.sort(key=lambda b: int(b.get("sort_order") or 0))
-    return {
-        "key": str(menu.get("key") or "kb_main"),
-        "header": str(menu.get("header") or ""),
-        "body": str(menu.get("body") or ""),
-        "footer": str(menu.get("footer") or ""),
-        "button_text": str(menu.get("button_text") or "Show Options"),
-        "buttons": clean,
-    }
+    """Main buttons + submenus + hierarchy tree for admin UI / page-data."""
+    try:
+        from services.menu_api_hierarchy import menu_shell as _hierarchy_shell
+    except ImportError:
+        from backend.services.menu_api_hierarchy import menu_shell as _hierarchy_shell
+    return _hierarchy_shell(payload if isinstance(payload, dict) else {})
 
 def _publish_menu_draft(
     tenant_id: str,
@@ -805,18 +803,33 @@ def _save_menu_buttons(
     change: dict | None = None,
     edited: bool = False,
     changed_fields: dict | None = None,
+    submenus: dict | None = None,
+    parent_submenu: str | None = None,
 ) -> dict:
     by = principal.get("username") or principal.get("label", "")
-    snapshot = {
-        "menu": {
-            "key": menu_meta.get("key") or "kb_main",
-            "header": menu_meta.get("header") or "",
-            "body": menu_meta.get("body") or "",
-            "footer": menu_meta.get("footer") or "",
-            "button_text": menu_meta.get("button_text") or "Show Options",
-            "buttons": buttons,
-        }
+    try:
+        from services.menu_api_hierarchy import apply_rows_to_shell, ensure_submenu_slot
+    except ImportError:
+        from backend.services.menu_api_hierarchy import apply_rows_to_shell, ensure_submenu_slot
+
+    # Start from full shell (main + existing submenus), then write the edited list.
+    base_shell = {
+        "key": menu_meta.get("key") or "kb_main",
+        "header": menu_meta.get("header") or "",
+        "body": menu_meta.get("body") or "",
+        "footer": menu_meta.get("footer") or "",
+        "button_text": menu_meta.get("button_text") or "Show Options",
+        "buttons": list(menu_meta.get("buttons") or []),
+        "submenus": dict(
+            submenus if isinstance(submenus, dict) else (menu_meta.get("submenus") or {})
+        ),
     }
+    menu_payload = apply_rows_to_shell(base_shell, parent_submenu, buttons)
+    # Creating a parent that opens a nested list also creates the empty child list.
+    for row in buttons:
+        if isinstance(row, dict) and row.get("opens_submenu") and not row.get("__remove__"):
+            ensure_submenu_slot(menu_payload, str(row["opens_submenu"]))
+    snapshot = {"menu": menu_payload}
     draft = tenancy_store.get_draft(tenant_id) or {}
     merged = merge_drafts(draft, snapshot)
     tenant_record = tenancy_store.get_tenant(tenant_id) or {}
@@ -824,8 +837,11 @@ def _save_menu_buttons(
         merged, merged.get("vertical") or tenant_record.get("vertical") or "generic"
     )
     tenancy_store.save_draft(tenant_id, merged, updated_by=by)
+    visible = [b for b in buttons if isinstance(b, dict) and not b.get("__remove__")]
     audit_details = {
-        "button_count": len([b for b in buttons if not b.get("__remove__")]),
+        "button_count": len(visible),
+        "submenu_count": len(menu_payload.get("submenus") or {}),
+        "parent_submenu": parent_submenu or "main",
         "edited": bool(edited),
         "changed_fields": changed_fields or {},
     }
@@ -846,13 +862,15 @@ def _save_menu_buttons(
     publish_result = None
     if publish:
         publish_result = _publish_menu_draft(tenant_id, request, principal, credentials)
-    visible = [b for b in buttons if isinstance(b, dict) and not b.get("__remove__")]
-    shell = _menu_shell({"menu": {**snapshot["menu"], "buttons": visible}})
+    shell = _menu_shell({"menu": menu_payload})
     return {
         "ok": True,
         "tenant_id": tenant_id,
         "menu": shell,
         "count": len(shell["buttons"]),
+        "main_count": shell.get("main_count"),
+        "submenu_count": shell.get("submenu_count"),
+        "parent_submenu": parent_submenu or "main",
         "publish": publish_result,
         "edited": bool(edited),
         "changed_fields": changed_fields or {},
@@ -881,6 +899,9 @@ def menu_list(
         "current_version": tenancy_store.current_version(tenant_id),
         "menu": shell,
         "count": len(shell["buttons"]),
+        "main_count": shell.get("main_count"),
+        "submenu_count": shell.get("submenu_count"),
+        "hierarchy": shell.get("hierarchy"),
         "live_menu": live,
     }
 
@@ -890,33 +911,42 @@ def menu_add(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
-    """Add a WhatsApp menu option for the session tenant."""
+    """Add a WhatsApp menu option on the home list or under a submenu."""
     tenant_id, target = resolve_panel_tenant(request, body.user_id)
     principal = authorize_tenant_access(request, tenant_id, credentials)
     title = str(body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="title is required")
+    try:
+        from services.menu_api_hierarchy import rows_for_parent
+    except ImportError:
+        from backend.services.menu_api_hierarchy import rows_for_parent
     shell = _menu_shell(_menu_working_payload(tenant_id))
-    existing_ids = {str(b.get("id") or "") for b in shell["buttons"]}
-    button_id = str(body.id or "").strip() or _slug_menu_id(title, existing_ids)
+    parent = body.parent_submenu
+    scope_rows, scope = rows_for_parent(shell, parent)
+    # Unique across main + all submenu ids so WhatsApp callbacks stay unambiguous.
+    all_ids = {str(b.get("id") or "") for b in shell.get("buttons") or []}
+    for rows in (shell.get("submenus") or {}).values():
+        all_ids.update(str(b.get("id") or "") for b in rows if isinstance(b, dict))
+    button_id = str(body.id or "").strip() or _slug_menu_id(title, all_ids)
     if not _MENU_ID_RE.match(button_id):
         raise HTTPException(
             status_code=422,
             detail="id must be lowercase letters/digits/underscores, starting with a letter",
         )
-    if button_id in existing_ids:
+    if button_id in all_ids:
         raise HTTPException(status_code=409, detail=f"Menu id '{button_id}' already exists")
     new_title = title[:24]
     if any(
         str(b.get("title") or "").strip().lower() == new_title.lower()
-        for b in shell["buttons"]
+        for b in scope_rows
     ):
         raise HTTPException(
             status_code=409,
-            detail=f"A menu option titled '{new_title}' already exists",
+            detail=f"A menu option titled '{new_title}' already exists in {scope}",
         )
     if bool(body.enabled) and (
-        sum(1 for b in shell["buttons"] if b.get("enabled", True)) >= 10
+        sum(1 for b in scope_rows if b.get("enabled", True)) >= 10
     ):
         raise HTTPException(
             status_code=400,
@@ -925,7 +955,13 @@ def menu_add(
                 "already has 10 enabled options — disable or delete one first"
             ),
         )
-    sort_order = body.sort_order if body.sort_order is not None else len(shell["buttons"])
+    opens = str(body.opens_submenu or "").strip() or None
+    if opens and not _MENU_ID_RE.match(opens):
+        raise HTTPException(
+            status_code=422,
+            detail="opens_submenu must be a valid menu id (lowercase letters/digits/underscores)",
+        )
+    sort_order = body.sort_order if body.sort_order is not None else len(scope_rows)
     new_btn = {
         "id": button_id,
         "title": title[:24],
@@ -939,7 +975,12 @@ def menu_add(
         "flow": body.flow,
         "intent": body.intent,
     }
-    buttons = list(shell["buttons"]) + [new_btn]
+    if opens:
+        new_btn["opens_submenu"] = opens
+        # Nested parents answer via submenu, not a leaf intent/flow.
+        new_btn["flow"] = None
+        new_btn["intent"] = None
+    buttons = list(scope_rows) + [new_btn]
     return _save_menu_buttons(
         tenant_id=tenant_id,
         request=request,
@@ -950,9 +991,15 @@ def menu_add(
         publish=True,  # always live — publish is not a body field
         action="tenant_menu_add",
         target=target,
-        change={"button_id": button_id, "title": new_btn["title"]},
+        change={
+            "button_id": button_id,
+            "title": new_btn["title"],
+            "parent_submenu": scope,
+            "opens_submenu": opens,
+        },
         edited=True,
         changed_fields={"title": {"old": None, "new": new_btn["title"]}},
+        parent_submenu=parent,
     )
 
 @router.post("/menu/update")
@@ -961,18 +1008,34 @@ def menu_update(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
-    """Edit an existing WhatsApp menu option by id."""
+    """Edit an existing WhatsApp menu option by id (main or nested submenu)."""
     tenant_id, target = resolve_panel_tenant(request, body.user_id)
     principal = authorize_tenant_access(request, tenant_id, credentials)
     button_id = str(body.id or "").strip()
     if not button_id:
         raise HTTPException(status_code=400, detail="id is required")
+    try:
+        from services.menu_api_hierarchy import rows_for_parent
+    except ImportError:
+        from backend.services.menu_api_hierarchy import rows_for_parent
     shell = _menu_shell(_menu_working_payload(tenant_id))
+    parent = body.parent_submenu
+    # If parent omitted, find which list holds this id (main or a submenu).
+    if parent is None:
+        if any(str(b.get("id") or "") == button_id for b in shell.get("buttons") or []):
+            parent = None
+        else:
+            for key, rows in (shell.get("submenus") or {}).items():
+                if any(str(b.get("id") or "") == button_id for b in rows):
+                    parent = key
+                    break
+    scope_rows, scope = rows_for_parent(shell, parent)
     found = False
     old_title = None
     changed_fields: dict = {}
     buttons: list[dict] = []
-    for btn in shell["buttons"]:
+    title = ""
+    for btn in scope_rows:
         if str(btn.get("id") or "") != button_id:
             buttons.append(btn)
             continue
@@ -985,11 +1048,11 @@ def menu_update(
         if any(
             str(o.get("id") or "") != button_id
             and str(o.get("title") or "").strip().lower() == new_title.lower()
-            for o in shell["buttons"]
+            for o in scope_rows
         ):
             raise HTTPException(
                 status_code=409,
-                detail=f"A menu option titled '{new_title}' already exists",
+                detail=f"A menu option titled '{new_title}' already exists in {scope}",
             )
         if (
             "enabled" in body.model_fields_set
@@ -997,7 +1060,7 @@ def menu_update(
             and not bool(btn.get("enabled", True))
             and sum(
                 1
-                for o in shell["buttons"]
+                for o in scope_rows
                 if str(o.get("id") or "") != button_id and o.get("enabled", True)
             )
             >= 10
@@ -1008,6 +1071,18 @@ def menu_update(
                     "WhatsApp shows only 10 options in one menu and this menu "
                     "already has 10 enabled options — disable or delete one first"
                 ),
+            )
+        opens = (
+            str(body.opens_submenu).strip()
+            if body.opens_submenu is not None
+            else btn.get("opens_submenu")
+        )
+        if opens == "":
+            opens = None
+        if opens and not _MENU_ID_RE.match(str(opens)):
+            raise HTTPException(
+                status_code=422,
+                detail="opens_submenu must be a valid menu id",
             )
         updated = {
             **btn,
@@ -1035,12 +1110,19 @@ def menu_update(
             "flow": body.flow if body.flow is not None else btn.get("flow"),
             "intent": body.intent if body.intent is not None else btn.get("intent"),
         }
+        if opens:
+            updated["opens_submenu"] = opens
+            updated["flow"] = None
+            updated["intent"] = None
+        elif "opens_submenu" in body.model_fields_set and body.opens_submenu is None:
+            updated.pop("opens_submenu", None)
         if body.sort_order is not None:
             updated["sort_order"] = int(body.sort_order)
         buttons.append(updated)
         tracked_fields = (
             "title", "description", "section", "icon", "enabled",
-            "requires_feature", "out_of_hours_only", "flow", "intent", "sort_order",
+            "requires_feature", "out_of_hours_only", "flow", "intent",
+            "sort_order", "opens_submenu",
         )
         changed_fields = {
             field: {"old": btn.get(field), "new": updated.get(field)}
@@ -1059,9 +1141,15 @@ def menu_update(
         publish=True,  # always live — publish is not a body field
         action="tenant_menu_update",
         target=target,
-        change={"button_id": button_id, "title": title[:24], "old_title": old_title},
+        change={
+            "button_id": button_id,
+            "title": title[:24],
+            "old_title": old_title,
+            "parent_submenu": scope,
+        },
         edited=True,
         changed_fields=changed_fields,
+        parent_submenu=parent,
     )
 
 @router.post("/menu/delete")
@@ -1076,16 +1164,34 @@ def menu_delete(
     button_id = str(body.id or "").strip()
     if not button_id:
         raise HTTPException(status_code=400, detail="id is required")
+    try:
+        from services.menu_api_hierarchy import rows_for_parent
+    except ImportError:
+        from backend.services.menu_api_hierarchy import rows_for_parent
     shell = _menu_shell(_menu_working_payload(tenant_id))
-    if not any(str(b.get("id") or "") == button_id for b in shell["buttons"]):
+    parent = body.parent_submenu
+    if parent is None:
+        if any(str(b.get("id") or "") == button_id for b in shell.get("buttons") or []):
+            parent = None
+        else:
+            for key, rows in (shell.get("submenus") or {}).items():
+                if any(str(b.get("id") or "") == button_id for b in rows):
+                    parent = key
+                    break
+    scope_rows, scope = rows_for_parent(shell, parent)
+    if not any(str(b.get("id") or "") == button_id for b in scope_rows):
         raise HTTPException(status_code=404, detail=f"Menu id '{button_id}' not found")
     deleted_title = next(
-        (b.get("title") for b in shell["buttons"] if str(b.get("id") or "") == button_id),
+        (b.get("title") for b in scope_rows if str(b.get("id") or "") == button_id),
         None,
     )
-    kept = [b for b in shell["buttons"] if str(b.get("id") or "") != button_id]
-    # Tombstone so layered defaults cannot resurrect the row.
-    buttons = kept + [{"id": button_id, "__remove__": True}]
+    kept = [b for b in scope_rows if str(b.get("id") or "") != button_id]
+    # Tombstone so layered defaults cannot resurrect the row (main list only —
+    # nested submenu rows are draft-owned and can be dropped without tombstone).
+    if scope == "main":
+        buttons = kept + [{"id": button_id, "__remove__": True}]
+    else:
+        buttons = kept
     return _save_menu_buttons(
         tenant_id=tenant_id,
         request=request,
@@ -1096,9 +1202,10 @@ def menu_delete(
         publish=True,  # always live — publish is not a body field
         action="tenant_menu_delete",
         target=target,
-        change={"button_id": button_id, "title": deleted_title},
+        change={"button_id": button_id, "title": deleted_title, "parent_submenu": scope},
         edited=True,
         changed_fields={"title": {"old": deleted_title, "new": None}},
+        parent_submenu=parent,
     )
 
 # Flat panel segments under /api/admin/tenants/... that must never be treated

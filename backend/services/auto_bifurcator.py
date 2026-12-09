@@ -3078,13 +3078,22 @@ class AutoBifurcator:
         menu_buttons = _sanitize_menu_buttons(menu_items_raw, vertical=vertical)
 
         # Keep structured upload records once and build reusable hierarchical
-        # menu links from the AI output. The webhook can resolve these links
-        # without duplicating the underlying record in every submenu.
+        # menu links from the AI output. Persist as profile menu.submenus so
+        # WhatsApp + admin APIs share the same main/sub tree.
         try:
             from services.ai_dataset_menu_builder import build_hierarchical_menu, infer_menu_fields
+            from services.menu_api_hierarchy import (
+                collect_vertical_submenus_for_buttons,
+                hierarchical_dataset_to_profile_menu,
+            )
         except ImportError:
             from backend.services.ai_dataset_menu_builder import build_hierarchical_menu, infer_menu_fields
+            from backend.services.menu_api_hierarchy import (
+                collect_vertical_submenus_for_buttons,
+                hierarchical_dataset_to_profile_menu,
+            )
         dataset_records = bifurcation.get("records") or bifurcation.get("offerings") or []
+        hierarchical_menu = None
         if isinstance(dataset_records, list) and dataset_records:
             inferred = infer_menu_fields(dataset_records)
             hierarchical_menu = build_hierarchical_menu(
@@ -3095,6 +3104,13 @@ class AutoBifurcator:
             bifurcation["hierarchical_menu"] = hierarchical_menu
             summary["hierarchical_menu_groups"] = len(hierarchical_menu["main_menu"])
             summary["hierarchical_menu_records"] = len(hierarchical_menu["records"])
+            # When the PDF had no menu table but did have categorized offerings,
+            # promote the inferred groups into the home menu + nested lists.
+            if not menu_buttons and hierarchical_menu.get("main_menu"):
+                hm_buttons, hm_subs = hierarchical_dataset_to_profile_menu(hierarchical_menu)
+                if hm_buttons:
+                    menu_buttons = hm_buttons
+                    bifurcation["_profile_submenus_from_dataset"] = hm_subs
 
         has_real_menu = len(menu_buttons) > 0
         if not menu_buttons and not careful_brand_merge:
@@ -3104,6 +3120,9 @@ class AutoBifurcator:
                 {"id": "support", "title": "Customer Help"[:24], "description": "Ask questions"[:72], "section": "Main"[:24], "flow": "raise_ticket", "sort_order": 3, "enabled": True},
             ]
         summary["menu_buttons_count"] = len(menu_buttons)
+        summary["menu_opens_submenu_count"] = sum(
+            1 for b in menu_buttons if isinstance(b, dict) and b.get("opens_submenu")
+        )
 
         # 3.4 Sanitize Intents (preserve answer text for Technologies/Projects/Careers/Benefits)
         intents_raw = bifurcation.get("intents", []) or []
@@ -3214,14 +3233,33 @@ class AutoBifurcator:
                     draft["menu"] = _menu_keeping_chrome(
                         previous_menu, merged_buttons, fallbacks
                     )
+                    # Keep / refill nested lists so Melas → topics still open.
+                    prev_subs = (
+                        previous_menu.get("submenus")
+                        if isinstance(previous_menu, dict)
+                        else {}
+                    )
+                    dataset_subs = bifurcation.get("_profile_submenus_from_dataset") or {}
+                    merged_subs = collect_vertical_submenus_for_buttons(
+                        merged_buttons,
+                        vertical,
+                        previous_submenus=prev_subs if isinstance(prev_subs, dict) else {},
+                    )
+                    if isinstance(dataset_subs, dict):
+                        for key, rows in dataset_subs.items():
+                            if key and isinstance(rows, list) and key not in merged_subs:
+                                merged_subs[key] = rows
+                    draft["menu"]["submenus"] = merged_subs
                     summary.update(menu_stats)
+                    summary["submenu_count"] = len(merged_subs)
                     logger.info(
-                        "MENU_REUPLOAD_APPEND | tenant=%s | kept=%s | added=%s | skipped=%s | disabled=%s",
+                        "MENU_REUPLOAD_APPEND | tenant=%s | kept=%s | added=%s | skipped=%s | disabled=%s | submenus=%s",
                         tenant_id,
                         len(existing_rows),
                         menu_stats["menu_buttons_added"],
                         menu_stats["menu_buttons_skipped_duplicate"],
                         menu_stats["menu_buttons_added_disabled"],
+                        len(merged_subs),
                     )
                 else:
                     # Replace (every non-append caller, and a first append when
@@ -3241,6 +3279,24 @@ class AutoBifurcator:
                         previous_buttons if isinstance(previous_buttons, list) else [],
                         vertical_menu_defaults if isinstance(vertical_menu_defaults, list) else [],
                     )
+                    dataset_subs = bifurcation.get("_profile_submenus_from_dataset") or {}
+                    prev_subs = (
+                        raw_previous.get("submenus")
+                        if isinstance(raw_previous, dict)
+                        else {}
+                    )
+                    profile_subs = collect_vertical_submenus_for_buttons(
+                        menu_buttons,
+                        vertical,
+                        previous_submenus=(
+                            dataset_subs if isinstance(dataset_subs, dict) and dataset_subs
+                            else (prev_subs if isinstance(prev_subs, dict) else {})
+                        ),
+                    )
+                    if isinstance(dataset_subs, dict):
+                        for key, rows in dataset_subs.items():
+                            if key and isinstance(rows, list):
+                                profile_subs.setdefault(key, rows)
                     draft["menu"] = {
                         "key": "kb_main",
                         "header": fallbacks["header"],
@@ -3248,7 +3304,9 @@ class AutoBifurcator:
                         "footer": fallbacks["footer"],
                         "button_text": fallbacks["button_text"],
                         "buttons": menu_buttons + menu_removals,
+                        "submenus": profile_subs,
                     }
+                    summary["submenu_count"] = len(profile_subs)
                     if append_menu:
                         summary["menu_buttons_added"] = len(menu_buttons)
                         summary["menu_buttons_skipped_duplicate"] = 0

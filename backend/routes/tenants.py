@@ -742,7 +742,11 @@ def _slug_menu_id(title: str, existing: set[str]) -> str:
     return candidate
 
 def _menu_working_payload(tenant_id: str) -> dict:
-    """Pending draft menu if present, else live published menu."""
+    """Pending draft menu if present, else live published menu.
+
+    Used by menu *edit* routes (add/update/delete). List / preview APIs use
+    ``_menu_live_payload`` so the UI always shows what WhatsApp serves.
+    """
     draft = tenancy_store.get_draft(tenant_id)
     if draft:
         try:
@@ -751,6 +755,11 @@ def _menu_working_payload(tenant_id: str) -> dict:
             # Broken draft — still expose its menu section for editing.
             if isinstance(draft.get("menu"), dict):
                 return {"menu": draft.get("menu"), "vertical": draft.get("vertical")}
+    return _menu_live_payload(tenant_id)
+
+
+def _menu_live_payload(tenant_id: str) -> dict:
+    """Published profile only — what the bot / WhatsApp uses right now."""
     try:
         return tenancy_loader.get_tenant_profile(tenant_id).to_payload()
     except Exception as exc:
@@ -883,19 +892,18 @@ def menu_list(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
-    """List WhatsApp menu options for the session tenant (upload/AI + edits)."""
+    """List the **live published** WhatsApp menu (main + submenus).
+
+    Draft edits are not shown here — only what the bot serves. ``has_draft``
+    still flags an unpublished draft so the panel can warn.
+    """
     tenant_id, _target = resolve_panel_tenant(request, body.user_id)
     authorize_tenant_access(request, tenant_id, credentials)
-    payload = _menu_working_payload(tenant_id)
-    shell = _menu_shell(payload)
-    live = None
-    try:
-        live = _menu_shell(tenancy_loader.get_tenant_profile(tenant_id).to_payload())
-    except Exception:
-        live = None
+    shell = _menu_shell(_menu_live_payload(tenant_id))
     return {
         "ok": True,
         "tenant_id": tenant_id,
+        "source": "live",
         "has_draft": bool(tenancy_store.get_draft(tenant_id)),
         "current_version": tenancy_store.current_version(tenant_id),
         "menu": shell,
@@ -903,7 +911,8 @@ def menu_list(
         "main_count": shell.get("main_count"),
         "submenu_count": shell.get("submenu_count"),
         "hierarchy": shell.get("hierarchy"),
-        "live_menu": live,
+        # Same as ``menu`` — kept for older clients that read ``live_menu``.
+        "live_menu": shell,
     }
 
 
@@ -913,11 +922,10 @@ def menu_whatsapp_preview(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(security),
 ):
-    """Return main + submenu screens shaped exactly like WhatsApp interactive UI.
+    """WhatsApp-shaped screens from the **live published** menu only.
 
-    Frontend uses this to mock the phone: list drawer vs reply buttons, row
-    title limits, and drill-down via ``navigation`` / ``opens_screen``.
-    Same auth headers as ``/menu/list`` (``username`` + ``session_id``).
+    Frontend phone mock: list drawer vs reply buttons, row limits, drill-down
+    via ``navigation`` / ``opens_screen``. Same auth as ``/menu/list``.
     """
     try:
         from services.menu_api_hierarchy import build_whatsapp_menu_screens
@@ -926,18 +934,12 @@ def menu_whatsapp_preview(
 
     tenant_id, _target = resolve_panel_tenant(request, body.user_id)
     authorize_tenant_access(request, tenant_id, credentials)
-    payload = _menu_working_payload(tenant_id)
-    shell = _menu_shell(payload)
+    shell = _menu_shell(_menu_live_payload(tenant_id))
     preview = build_whatsapp_menu_screens(shell)
-    live_preview = None
-    try:
-        live_shell = _menu_shell(tenancy_loader.get_tenant_profile(tenant_id).to_payload())
-        live_preview = build_whatsapp_menu_screens(live_shell)
-    except Exception:
-        live_preview = None
     return {
         "ok": True,
         "tenant_id": tenant_id,
+        "source": "live",
         "has_draft": bool(tenancy_store.get_draft(tenant_id)),
         "current_version": tenancy_store.current_version(tenant_id),
         "start_screen": preview.get("start_screen") or "home",
@@ -945,7 +947,6 @@ def menu_whatsapp_preview(
         "screens": preview.get("screens") or [],
         "navigation": preview.get("navigation") or [],
         "limits": preview.get("limits") or {},
-        "live_preview": live_preview,
     }
 
 

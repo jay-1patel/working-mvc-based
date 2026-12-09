@@ -150,21 +150,15 @@ def _resolve_page_target_admin(user_id: int | None) -> dict:
 
 
 def _menu_page_data(tenant_id: str) -> dict:
-    """WhatsApp ``menu`` / ``profile-menu`` payload (stable shape)."""
-    from routes.tenants import _menu_shell, _menu_working_payload
-    from shared.tenancy import loader as tenancy_loader
+    """WhatsApp ``menu`` / ``profile-menu`` payload — **live published** only."""
+    from routes.tenants import _menu_live_payload, _menu_shell
     from shared.tenancy import store as tenancy_store
 
-    payload = _menu_working_payload(tenant_id)
-    shell = _menu_shell(payload)
-    live = None
-    try:
-        live = _menu_shell(tenancy_loader.get_tenant_profile(tenant_id).to_payload())
-    except Exception:
-        live = None
+    shell = _menu_shell(_menu_live_payload(tenant_id))
     return {
         "ok": True,
         "tenant_id": tenant_id,
+        "source": "live",
         "has_draft": bool(tenancy_store.get_draft(tenant_id)),
         "current_version": tenancy_store.current_version(tenant_id),
         "menu": shell,
@@ -172,7 +166,8 @@ def _menu_page_data(tenant_id: str) -> dict:
         "main_count": shell.get("main_count", len(shell.get("buttons") or [])),
         "submenu_count": shell.get("submenu_count", 0),
         "hierarchy": shell.get("hierarchy") or [],
-        "live_menu": live,
+        # Same as ``menu`` — kept for older clients that read ``live_menu``.
+        "live_menu": shell,
     }
 
 

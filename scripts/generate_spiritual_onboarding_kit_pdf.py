@@ -115,85 +115,6 @@ def _table(rows: list[list], col_widths: list[float], styles: dict) -> Table:
     return t
 
 
-def _brand_rows(*, filled: bool) -> list[list]:
-    header = ["Parameter", "Your Answer"]
-    if not filled:
-        return [header] + [["Brand Name", ""], ["Bot Name", ""], ["Vertical", "spiritual"]]
-    return [
-        header,
-        ["Brand Name", "Spiritual Guide"],
-        ["Bot Name", "Pilgrim Guide"],
-        ["Tagline", "Melas, Yatras, Pilgrimages and Temples"],
-        ["Vertical", "spiritual"],
-        ["Website", "https://leewaybook.in"],
-        ["Support Email", "support@leewaybook.in"],
-        ["Support Phone", "+91 9876501234"],
-        ["Signature", "Spiritual Guide — Namaste."],
-        [
-            "Welcome Message",
-            "Namaste. Choose English, Hindi, or Bengali, then Melas, Yatras, Pilgrimages, or Temples.",
-        ],
-        ["Features enabled", "language_menu, faq, kb, lead_capture, callback, human_handover"],
-        ["Features disabled", "cart, buy_now, orders, offerings"],
-    ]
-
-
-def _ops_rows(*, filled: bool) -> list[list]:
-    if filled:
-        return [
-            ["Domain Field", "Why we need it", "Your Answer"],
-            [
-                "Primary paths",
-                "Top WhatsApp journeys",
-                "Melas, Yatras, Pilgrimages (Char Dham · Sapta Puri), Temples "
-                "(North · South · 12 Jyotirlingas)",
-            ],
-            [
-                "Key Melas",
-                "Fair names to index",
-                "Kumbh, Gangasagar, Ardha Kumbh, Purna Kumbh, Magh, Pushkar, "
-                "Sonepur, Ambubachi, Bhavnath, Nauchandi",
-            ],
-            [
-                "Key Yatras",
-                "Yatra names",
-                "Jagannath Rath, Kailash Mansarovar, Kanwar, Amarnath, Shirdi Sai",
-            ],
-            [
-                "Languages",
-                "Conversation picker",
-                "English, Hindi, Bengali (language_menu = on)",
-            ],
-            [
-                "Answer source",
-                "Where facts come from",
-                "Tenant FAQ + uploaded pilgrimage KB PDFs; no invented helplines",
-            ],
-            [
-                "Emergency policy",
-                "Safety wording",
-                "Share only published helplines for that place; else ask pilgrim "
-                "to dial 112 / local police and escalate to human",
-            ],
-            [
-                "Never invent",
-                "Guardrail",
-                "Do not reuse Kumbh.gov.in / Maha Kumbh booking for other melas "
-                "or temples",
-            ],
-        ]
-    return [
-        ["Domain Field", "Why we need it", "Your Answer"],
-        ["Primary paths", "Top WhatsApp journeys", ""],
-        ["Key Melas", "Fair names to index", ""],
-        ["Key Yatras", "Yatra names", ""],
-        ["Languages", "Conversation picker", ""],
-        ["Answer source", "Where facts come from", ""],
-        ["Emergency policy", "Safety wording", ""],
-        ["Never invent", "Guardrail", ""],
-    ]
-
-
 def _menu_rows(*, filled: bool) -> list[list]:
     """Home list only. Nested choosers are documented in 2-column tables below.
 
@@ -608,33 +529,13 @@ def build_pdf(path: Path, *, filled: bool) -> None:
     story.append(Paragraph("AI WhatsApp Chatbot Onboarding Guide", styles["sub"]))
     story.append(
         Paragraph(
-            "Vertical: Spiritual &amp; Pilgrimage (<b>spiritual</b>)<br/>"
-            "Complete this template and upload it via "
-            "<b>POST /api/admin/tenants/spiritual/onboarding/stage</b> "
+            "Menu-first spiritual &amp; pilgrimage kit "
+            "(Brand &amp; Operations sections omitted).<br/>"
+            "Upload via <b>POST /api/admin/tenants/spiritual/onboarding/stage</b> "
             "(lane=<b>kit</b>), then publish the staged draft.",
             styles["sub"],
         )
     )
-
-    story.append(Paragraph("[SECTION: BRAND &amp; PROFILE]", styles["section"]))
-    story.append(
-        Paragraph(
-            "Tenant vertical must stay <b>spiritual</b> so language and pilgrimage menus load.",
-            styles["body"],
-        )
-    )
-    story.append(Spacer(1, 4))
-    story.append(_table(_brand_rows(filled=filled), [48 * mm, w - 48 * mm], styles))
-
-    story.append(Paragraph("[SECTION: OPERATIONS &amp; DOMAIN]", styles["section"]))
-    story.append(
-        Paragraph(
-            "Vertical-specific wizard answers · classifier keywords, policies, pilgrim context.",
-            styles["body"],
-        )
-    )
-    story.append(Spacer(1, 4))
-    story.append(_table(_ops_rows(filled=filled), [40 * mm, 45 * mm, w - 85 * mm], styles))
 
     story.append(Paragraph("[SECTION: WHATSAPP MENU]", styles["section"]))
     story.append(

@@ -432,6 +432,13 @@ def _normalize_phone(raw: str) -> str:
 def _guess_vertical(text: str) -> str:
     sample = (text or "").lower()
     slug_hints = (
+        # Spiritual before ecommerce: kits often say "not ecommerce".
+        ("spiritual", "spiritual"),
+        ("pilgrimage", "spiritual"),
+        ("jyotirling", "spiritual"),
+        ("char dham", "spiritual"),
+        ("sapta puri", "spiritual"),
+        ("kumbh mela", "spiritual"),
         ("automotive", "automotive"),
         ("automobile", "automotive"),
         ("car dealer", "automotive"),
@@ -480,6 +487,14 @@ def _guess_vertical(text: str) -> str:
         "healthcare": sum(1 for w in ("clinic", "doctor", "hospital", "consultation") if w in sample),
         "banking": sum(1 for w in ("credit card", "atm", "savings account", "loan emi") if w in sample),
         "finance": sum(1 for w in ("gst", "itr", "gold loan", "accounting") if w in sample),
+        "spiritual": sum(
+            1
+            for w in (
+                "mela", "yatra", "temple", "pilgrim", "jyotirlinga", "tirth",
+                "darshan", "kumbh", "gangasagar", "chardham",
+            )
+            if w in sample
+        ),
     }
     best = max(scores.items(), key=lambda kv: kv[1])
     return best[0] if best[1] > 0 else "generic"

@@ -2294,7 +2294,9 @@ class AutoBifurcator:
     # 5. Staging Pipeline (Review & Edit Before Publish)
     # ──────────────────────────────────────────────────────────────────────────
 
-    _CORE_KIT_SECTIONS = ("BRAND", "WHATSAPP", "CATALOG", "FAQS", "BOT PERSONA")
+    # Brand/Operations are optional — menu kits may omit them. Complete kit
+    # path still runs when WhatsApp + Catalog + FAQs + Persona are present.
+    _CORE_KIT_SECTIONS = ("WHATSAPP", "CATALOG", "FAQS", "BOT PERSONA")
 
     def _kit_section_presence(self, text: str) -> Dict[str, bool]:
         """Which core (and optional) kit section markers appear in the corpus."""
@@ -2679,9 +2681,10 @@ class AutoBifurcator:
     ) -> Dict[str, Any]:
         """Parse files into a reviewable staging draft without committing.
 
-        Complete kits (all 5 core ``[SECTION:]`` markers) use deterministic parsers
-        plus heuristic/LLM gap-fill. Incomplete kits and unstructured uploads use
-        the universal path (warn + continue for incomplete kits).
+        Complete kits (WhatsApp + Catalog + FAQs + Persona markers; Brand and
+        Operations are optional) use deterministic parsers plus heuristic/LLM
+        gap-fill. Incomplete kits and unstructured uploads use the universal
+        path (warn + continue for incomplete kits).
 
         Always persists source files as ``module=kb`` so the Files/Knowledge UI
         shows the upload even when the LLM path fails or returns empty.
@@ -2715,7 +2718,9 @@ class AutoBifurcator:
 
         # ── Complete kit path: deterministic + gap-fill ──────────────────────
         sections = self.partition_sections(extracted_docs)
-        brand, business_hours, vertical, profile_extras = self.extract_brand_section(sections["brand"])
+        brand, business_hours, vertical, profile_extras = self.extract_brand_section(
+            sections.get("brand") or {"text": "", "tables": []}
+        )
         operations = self.extract_operations_domain_section(
             sections.get("operations") or {"text": "", "tables": []}
         )
@@ -2724,15 +2729,24 @@ class AutoBifurcator:
             hv = (heur.get("brand") or {}).get(key)
             if hv and (not brand.get(key) or _is_placeholder_brand_value(key, brand.get(key), self.tenant_id)):
                 brand[key] = hv
+        if not brand.get("name"):
+            brand["name"] = self.tenant_id.replace("-", " ").replace("_", " ").title()
         if heur.get("vertical") in VALID_VERTICALS and (
             not vertical or vertical == "generic"
         ):
             vertical = heur["vertical"]
+        # Menu-only kits often omit Brand; guess vertical from full corpus.
+        if (not vertical or vertical == "generic") and combined_text:
+            guessed = _guess_vertical(combined_text)
+            if guessed in VALID_VERTICALS and guessed != "generic":
+                vertical = guessed
 
         menu_items = self.extract_menu_section(sections["menu"], vertical=vertical)
         offerings = self.extract_catalog_section(sections["catalog"], vertical=vertical)
         faqs, articles = self.extract_faq_section(
-            sections["faqs"], brand_name=brand["name"], vertical=vertical
+            sections["faqs"],
+            brand_name=brand.get("name") or self.tenant_id,
+            vertical=vertical,
         )
         intents = self.extract_info_pages_section(
             sections.get("info_pages") or {"text": "", "tables": []}

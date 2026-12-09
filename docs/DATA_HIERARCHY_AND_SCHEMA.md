@@ -320,13 +320,15 @@ Stored shape matches WhatsApp runtime:
 | `menu.submenus{id: buttons[]}` | Nested lists |
 | `opens_submenu` on a button | Tap opens that submenu id |
 
-**List / page-data** (`POST /api/admin/tenants/menu/list`, admin `page-data` for `menu` / `profile-menu`) returns:
+**List / page-data** (`POST /api/admin/tenants/menu/list`, admin `page-data` for `menu` / `profile-menu`) returns the **live published** menu only (`source: "live"`):
 
-- `menu.buttons`, `menu.submenus`
+- `menu.buttons`, `menu.submenus` (same payload as WhatsApp)
 - `menu.hierarchy` — nested tree (`level`: `main` \| `submenu`, `children`, `parent_id`)
 - `main_count`, `submenu_count`
+- `has_draft` — true if an unpublished draft exists (not shown in `menu`)
+- `live_menu` — same object as `menu` (compat for older clients)
 
-**WhatsApp phone preview** (`POST /api/admin/tenants/menu/whatsapp-preview`, same session auth as list):
+**WhatsApp phone preview** (`POST /api/admin/tenants/menu/whatsapp-preview`, same session auth as list) also uses **live only**:
 
 - `screens[]` — one entry per home + each submenu id
 - each screen has `messages` / `whatsapp` in live interactive shape (`kind`: `list` \| `buttons`, sections/rows or reply buttons)

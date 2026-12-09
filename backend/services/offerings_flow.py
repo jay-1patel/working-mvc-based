@@ -911,8 +911,29 @@ def is_offerings_request(tenant_id: str, text: str, pressed_id: str = "") -> boo
     return False
 
 
+def _looks_like_menu_row_id(text: str) -> bool:
+    """True for stable profile menu ids (``menu_*`` / ``lang_*``), not free text.
+
+    After ``_normalize``, ``menu_kanwar_yatra_arti`` becomes
+    ``menu kanwar yatra arti`` and would otherwise whole-word-match a product
+    named ``Kanwar Yatra`` — stealing leaf topic answers into a CTA card.
+    """
+    raw = str(text or "").strip()
+    if not raw:
+        return False
+    # Already resolved ids, or send2 delivering the id as the message body.
+    if raw.startswith(("menu_", "lang_")):
+        return True
+    return False
+
+
 def find_product(tenant_id: str, text: str, products: list = None) -> Optional[dict]:
-    needle = _normalize(text)
+    raw = str(text or "").strip()
+    # Menu leaf / nested row ids are not product names — leave them for
+    # intent_answers / FAQ (e.g. मंदिर आरती → menu_kanwar_yatra_arti).
+    if _looks_like_menu_row_id(raw):
+        return None
+    needle = _normalize(raw)
     if not needle or len(needle) < 3:
         return None
     db = _db()
@@ -1049,7 +1070,14 @@ async def handle_offerings_action(
             return {"handled": True, "action": "offerings_list"}
         return None
 
-    # 5. Free-text mention of a specific product / property
+    # 5. Free-text mention of a specific product / property.
+    # Nested menu leaf ids (menu_kanwar_yatra_arti) must fall through to
+    # intent/FAQ answers — do not treat them as product name hits.
+    if _looks_like_menu_row_id(raw_id or raw_text) and not is_offerings_request(
+        tenant_id, raw_text, raw_id
+    ):
+        return None
+
     prod = find_product(tenant_id, raw_text)
     if prod:
         if _has_enquiry_verb(raw_text):

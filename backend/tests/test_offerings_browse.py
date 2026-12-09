@@ -114,6 +114,46 @@ class SendOfferingsListTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(rows[-1]["id"].startswith("offerings_more_"))
 
 
+class FindProductMenuIdTests(unittest.TestCase):
+    """Leaf menu ids must not match parent product names (spiritual CTA steal)."""
+
+    def test_menu_leaf_id_does_not_match_product_substring(self):
+        products = [_product(1, "Kanwar Yatra", category="Yatras")]
+        with patch.object(offerings_flow, "_db", lambda: FakeDb(products)):
+            self.assertIsNone(
+                offerings_flow.find_product("t", "menu_kanwar_yatra_arti", products)
+            )
+            self.assertIsNone(
+                offerings_flow.find_product("t", "menu_kanwar_yatra_guide", products)
+            )
+
+    def test_plain_product_name_still_matches(self):
+        products = [_product(1, "Kanwar Yatra", category="Yatras")]
+        with patch.object(offerings_flow, "_db", lambda: FakeDb(products)):
+            hit = offerings_flow.find_product("t", "Kanwar Yatra", products)
+            self.assertIsNotNone(hit)
+            self.assertEqual(hit.get("name"), "Kanwar Yatra")
+
+class HandleMenuLeafSkipTests(unittest.IsolatedAsyncioTestCase):
+    async def test_handle_skips_menu_leaf_for_intent_answers(self):
+        products = [_product(1, "Kanwar Yatra")]
+
+        class Db(FakeDb):
+            def get_product(self, pid, tenant_id=None):
+                return None
+
+        with patch.object(offerings_flow, "_db", lambda: Db(products)), \
+             patch.object(offerings_flow, "is_offerings_request", return_value=False), \
+             patch.object(
+                 offerings_flow, "send_product_details", new_callable=AsyncMock
+             ) as details:
+            result = await offerings_flow.handle_offerings_action(
+                "wa", "menu_kanwar_yatra_arti", tenant_id="t",
+            )
+        self.assertIsNone(result)
+        details.assert_not_awaited()
+
+
 class ExploreRequestTests(unittest.TestCase):
     def test_explore_offerings_matched(self):
         with patch.object(offerings_flow, "get_tenant_vertical", return_value="tours_travel"), \

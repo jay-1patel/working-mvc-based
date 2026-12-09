@@ -104,6 +104,323 @@ def menu_shell(payload: dict) -> dict:
     }
 
 
+# WhatsApp interactive limits (same as live send path).
+_WA_LIST_ROW_LIMIT = 10
+_WA_BUTTON_LIMIT = 3
+_WA_ROW_TITLE = 24
+_WA_BTN_TITLE = 20
+_WA_DESC = 72
+_WA_SECTION = 24
+_WA_HEADER = 60
+_WA_BODY = 1024
+_WA_BUTTON_TEXT = 20
+
+
+def _enabled_rows(rows: Any) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for row in rows or []:
+        if not isinstance(row, dict) or row.get("__remove__"):
+            continue
+        if row.get("enabled") is False:
+            continue
+        bid = str(row.get("id") or "").strip()
+        title = str(row.get("title") or "").strip()
+        if not bid or not title:
+            continue
+        out.append(dict(row))
+    out.sort(key=lambda b: int(b.get("sort_order") or 0))
+    return out
+
+
+def _wa_list_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    list_rows: List[Dict[str, str]] = []
+    for row in rows:
+        item: Dict[str, str] = {
+            "id": str(row.get("id") or "").strip(),
+            "title": str(row.get("title") or "").strip()[:_WA_ROW_TITLE],
+        }
+        desc = str(row.get("description") or "").replace("\u00b7", "-").strip()[:_WA_DESC]
+        if desc:
+            item["description"] = desc
+        list_rows.append(item)
+    return list_rows
+
+
+def _smart_switch_messages(
+    *,
+    header: str,
+    body: str,
+    button_text: str,
+    footer: str,
+    section_title: str,
+    rows: List[Dict[str, Any]],
+    force_list: bool = False,
+) -> List[Dict[str, Any]]:
+    """Mirror live Smart Switch: ≤3 → reply buttons, else list (batched by 10)."""
+    list_rows = _wa_list_rows(rows)
+    if not list_rows:
+        return []
+
+    header = (header or "Menu")[:_WA_HEADER]
+    body = (body or "Choose an option:")[:_WA_BODY]
+    button_text = (button_text or "Show Options")[:_WA_BUTTON_TEXT]
+    footer = str(footer or "")
+    section_title = (section_title or "Options")[:_WA_SECTION]
+
+    if (not force_list) and 1 <= len(list_rows) <= _WA_BUTTON_LIMIT:
+        return [
+            {
+                "type": "buttons",
+                "kind": "buttons",
+                "text": f"*{header}*\n\n{body}" if header else body,
+                "header": header,
+                "body": body,
+                "footer": footer,
+                "buttons": [
+                    {
+                        "id": r["id"],
+                        "title": str(r["title"])[:_WA_BTN_TITLE],
+                    }
+                    for r in list_rows[:_WA_BUTTON_LIMIT]
+                ],
+            }
+        ]
+
+    messages: List[Dict[str, Any]] = []
+    batches = [
+        list_rows[i : i + _WA_LIST_ROW_LIMIT]
+        for i in range(0, len(list_rows), _WA_LIST_ROW_LIMIT)
+    ] or [[]]
+    for index, batch in enumerate(batches):
+        if not batch:
+            continue
+        batch_header = header if index == 0 else f"More · {header}"
+        batch_body = body if index == 0 else f"More options under {header}:"
+        section = section_title if index == 0 else "More"
+        messages.append(
+            {
+                "type": "list",
+                "kind": "list",
+                "header": batch_header[:_WA_HEADER],
+                "body": batch_body[:_WA_BODY],
+                "footer": footer if index == 0 else "",
+                "button_text": button_text,
+                "sections": [
+                    {
+                        "title": (section or "Options")[:_WA_SECTION],
+                        "rows": batch,
+                    }
+                ],
+            }
+        )
+    return messages
+
+
+def _title_for_submenu(
+    shell: dict,
+    submenu_id: str,
+) -> str:
+    key = str(submenu_id or "").strip()
+    if not key:
+        return "Menu"
+    for btn in list(shell.get("buttons") or []) + [
+        row
+        for rows in (shell.get("submenus") or {}).values()
+        for row in (rows or [])
+        if isinstance(row, dict)
+    ]:
+        if not isinstance(btn, dict):
+            continue
+        if str(btn.get("opens_submenu") or "").strip() == key:
+            return str(btn.get("title") or key).strip() or key
+        if str(btn.get("id") or "").strip() == key:
+            return str(btn.get("title") or key).strip() or key
+    return key.replace("menu_", "").replace("_", " ").title() or key
+
+
+def build_whatsapp_menu_screens(shell: dict) -> Dict[str, Any]:
+    """Frontend preview: every WhatsApp screen for main + nested submenus.
+
+    Each screen mirrors what the bot would send (Smart Switch + 10-row batches),
+    plus ``navigation`` so the UI can drill into the next screen on row tap.
+    """
+    shell = shell if isinstance(shell, dict) else {}
+    header = str(shell.get("header") or "Menu").strip() or "Menu"
+    body = str(shell.get("body") or "Choose an option:").strip() or "Choose an option:"
+    button_text = str(shell.get("button_text") or "Show Options").strip() or "Show Options"
+    footer = str(shell.get("footer") or "")
+    submenus = _clean_submenus(shell.get("submenus"))
+    main_rows = _enabled_rows(shell.get("buttons"))
+
+    screens: List[Dict[str, Any]] = []
+    navigation_edges: List[Dict[str, str]] = []
+
+    def _nav_map(rows: List[Dict[str, Any]]) -> Dict[str, str]:
+        mapping: Dict[str, str] = {}
+        for row in rows:
+            child = str(row.get("opens_submenu") or "").strip()
+            rid = str(row.get("id") or "").strip()
+            if child and rid:
+                mapping[rid] = child
+                navigation_edges.append(
+                    {"from_row": rid, "to_screen": child, "opens_submenu": child}
+                )
+        return mapping
+
+    main_nav = _nav_map(main_rows)
+    main_messages = _smart_switch_messages(
+        header=header,
+        body=body,
+        button_text=button_text,
+        footer=footer,
+        section_title="Options",
+        rows=main_rows,
+    )
+    screens.append(
+        {
+            "id": "home",
+            "label": header,
+            "level": "main",
+            "parent_screen": None,
+            "row_count": len(main_rows),
+            "messages": main_messages,
+            "whatsapp": main_messages[0] if main_messages else None,
+            "navigation": main_nav,
+            "rows": [
+                {
+                    "id": str(r.get("id") or ""),
+                    "title": str(r.get("title") or ""),
+                    "description": str(r.get("description") or ""),
+                    "opens_submenu": str(r.get("opens_submenu") or "") or None,
+                    "opens_screen": main_nav.get(str(r.get("id") or "")) or None,
+                }
+                for r in main_rows
+            ],
+        }
+    )
+
+    # Preserve declaration order from submenu map / opens_submenu walk.
+    ordered_ids: List[str] = []
+    seen: set[str] = set()
+
+    def _walk(rows: List[Dict[str, Any]]) -> None:
+        for row in rows:
+            child = str(row.get("opens_submenu") or "").strip()
+            if not child or child in seen:
+                continue
+            seen.add(child)
+            ordered_ids.append(child)
+            _walk(submenus.get(child) or [])
+
+    _walk(main_rows)
+    for key in submenus.keys():
+        if key not in seen:
+            seen.add(key)
+            ordered_ids.append(key)
+
+    parent_of: Dict[str, str] = {"home": ""}
+    for row in main_rows:
+        child = str(row.get("opens_submenu") or "").strip()
+        if child:
+            parent_of.setdefault(child, "home")
+    for sid, rows in submenus.items():
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            child = str(row.get("opens_submenu") or "").strip()
+            if child:
+                parent_of.setdefault(child, sid)
+
+    for sid in ordered_ids:
+        rows = _enabled_rows(submenus.get(sid) or [])
+        label = _title_for_submenu(shell, sid)
+        nav = _nav_map(rows)
+        messages = _smart_switch_messages(
+            header=label[:_WA_HEADER],
+            body=f"Choose an option under {label}:",
+            button_text="Options",
+            footer="",
+            section_title=label[:_WA_SECTION] or "Options",
+            rows=rows,
+        )
+        screens.append(
+            {
+                "id": sid,
+                "label": label,
+                "level": "submenu",
+                "parent_screen": parent_of.get(sid) or "home",
+                "row_count": len(rows),
+                "messages": messages,
+                "whatsapp": messages[0] if messages else None,
+                "navigation": nav,
+                "rows": [
+                    {
+                        "id": str(r.get("id") or ""),
+                        "title": str(r.get("title") or ""),
+                        "description": str(r.get("description") or ""),
+                        "opens_submenu": str(r.get("opens_submenu") or "") or None,
+                        "opens_screen": nav.get(str(r.get("id") or "")) or None,
+                    }
+                    for r in rows
+                ],
+            }
+        )
+
+    # Optional phone-shaped messages (delivery limits applied).
+    for screen in screens:
+        phone: List[Dict[str, Any]] = []
+        try:
+            from services.whatsapp_render import render_phone_messages
+        except ImportError:
+            try:
+                from backend.services.whatsapp_render import render_phone_messages
+            except ImportError:
+                render_phone_messages = None  # type: ignore
+        if render_phone_messages is not None:
+            try:
+                raw = []
+                for msg in screen.get("messages") or []:
+                    if not isinstance(msg, dict):
+                        continue
+                    if msg.get("kind") == "buttons" or msg.get("type") == "buttons":
+                        raw.append(
+                            {
+                                "type": "buttons",
+                                "text": msg.get("text") or msg.get("body") or "",
+                                "buttons": msg.get("buttons") or [],
+                            }
+                        )
+                    else:
+                        raw.append(
+                            {
+                                "type": "list",
+                                "header": msg.get("header") or "",
+                                "body": msg.get("body") or "",
+                                "button_text": msg.get("button_text") or "Options",
+                                "footer": msg.get("footer") or "",
+                                "sections": msg.get("sections") or [],
+                            }
+                        )
+                phone = render_phone_messages(raw) if raw else []
+            except Exception:
+                phone = []
+        screen["phone_messages"] = phone
+
+    return {
+        "start_screen": "home",
+        "screen_count": len(screens),
+        "screens": screens,
+        "navigation": navigation_edges,
+        "limits": {
+            "list_rows_max": _WA_LIST_ROW_LIMIT,
+            "reply_buttons_max": _WA_BUTTON_LIMIT,
+            "row_title_max": _WA_ROW_TITLE,
+            "button_title_max": _WA_BTN_TITLE,
+            "description_max": _WA_DESC,
+        },
+    }
+
+
 def rows_for_parent(
     shell: dict,
     parent_submenu: str | None,

@@ -326,6 +326,13 @@ Stored shape matches WhatsApp runtime:
 - `menu.hierarchy` — nested tree (`level`: `main` \| `submenu`, `children`, `parent_id`)
 - `main_count`, `submenu_count`
 
+**WhatsApp phone preview** (`POST /api/admin/tenants/menu/whatsapp-preview`, same session auth as list):
+
+- `screens[]` — one entry per home + each submenu id
+- each screen has `messages` / `whatsapp` in live interactive shape (`kind`: `list` \| `buttons`, sections/rows or reply buttons)
+- `navigation` / row `opens_screen` — tap path for the frontend mock
+- Smart Switch + 10-row batches match the bot send path
+
 **Add / update / delete** accept:
 
 | Body field | Meaning |

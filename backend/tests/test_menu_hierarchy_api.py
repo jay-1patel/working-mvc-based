@@ -14,6 +14,7 @@ for path in (BACKEND_DIR, PROJECT_ROOT):
 from services.menu_api_hierarchy import (  # noqa: E402
     apply_rows_to_shell,
     build_menu_hierarchy,
+    build_whatsapp_menu_screens,
     collect_vertical_submenus_for_buttons,
     fill_empty_submenu_slots,
     hierarchical_dataset_to_profile_menu,
@@ -252,6 +253,85 @@ class MenuHierarchyApiTests(unittest.TestCase):
         for vertical in ("ecommerce", "generic", "banking", "spiritual"):
             out = _sanitize_menu_buttons(raw, vertical=vertical)
             self.assertEqual(out[0].get("opens_submenu"), "menu_starters", vertical)
+
+    def test_whatsapp_preview_screens_main_and_submenu(self):
+        shell = menu_shell({
+            "menu": {
+                "header": "SpiceRoute",
+                "body": "What would you like?",
+                "button_text": "Show Options",
+                "buttons": [
+                    {
+                        "id": "menu_starters",
+                        "title": "Starters",
+                        "opens_submenu": "menu_starters",
+                        "enabled": True,
+                        "sort_order": 0,
+                    },
+                    {
+                        "id": "menu_mains",
+                        "title": "Mains",
+                        "opens_submenu": "menu_mains",
+                        "enabled": True,
+                        "sort_order": 1,
+                    },
+                    {
+                        "id": "menu_drinks",
+                        "title": "Drinks",
+                        "opens_submenu": "menu_drinks",
+                        "enabled": True,
+                        "sort_order": 2,
+                    },
+                    {
+                        "id": "menu_help",
+                        "title": "Help",
+                        "enabled": True,
+                        "sort_order": 3,
+                    },
+                ],
+                "submenus": {
+                    "menu_starters": [
+                        {"id": "menu_soup", "title": "Tomato Soup", "enabled": True},
+                        {"id": "menu_tikka", "title": "Paneer Tikka", "enabled": True},
+                    ],
+                    "menu_mains": [
+                        {"id": "menu_biryani", "title": "Biryani", "enabled": True},
+                    ],
+                    "menu_drinks": [
+                        {"id": "menu_lassi", "title": "Lassi", "enabled": True},
+                    ],
+                },
+            }
+        })
+        preview = build_whatsapp_menu_screens(shell)
+        self.assertEqual(preview["start_screen"], "home")
+        self.assertGreaterEqual(preview["screen_count"], 4)
+        by_id = {s["id"]: s for s in preview["screens"]}
+        self.assertIn("home", by_id)
+        self.assertIn("menu_starters", by_id)
+        # >3 home rows → list drawer (WhatsApp list, not reply buttons)
+        home_wa = by_id["home"]["whatsapp"]
+        self.assertEqual(home_wa["kind"], "list")
+        self.assertEqual(home_wa["header"], "SpiceRoute")
+        self.assertTrue(home_wa["sections"][0]["rows"])
+        self.assertEqual(by_id["home"]["navigation"]["menu_starters"], "menu_starters")
+        # ≤3 submenu rows → reply buttons
+        starters = by_id["menu_starters"]["whatsapp"]
+        self.assertEqual(starters["kind"], "buttons")
+        self.assertEqual(len(starters["buttons"]), 2)
+
+    def test_whatsapp_preview_batches_over_ten_rows(self):
+        rows = [
+            {"id": f"menu_item_{i}", "title": f"Item {i}", "enabled": True, "sort_order": i}
+            for i in range(12)
+        ]
+        shell = menu_shell({"menu": {"header": "Big", "buttons": rows, "submenus": {}}})
+        preview = build_whatsapp_menu_screens(shell)
+        home = preview["screens"][0]
+        self.assertEqual(len(home["messages"]), 2)
+        self.assertEqual(home["messages"][0]["kind"], "list")
+        self.assertEqual(len(home["messages"][0]["sections"][0]["rows"]), 10)
+        self.assertEqual(len(home["messages"][1]["sections"][0]["rows"]), 2)
 
 
 if __name__ == "__main__":

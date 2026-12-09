@@ -15,7 +15,9 @@ from services.menu_api_hierarchy import (  # noqa: E402
     apply_rows_to_shell,
     build_menu_hierarchy,
     collect_vertical_submenus_for_buttons,
+    fill_empty_submenu_slots,
     hierarchical_dataset_to_profile_menu,
+    merge_catalog_groups_into_opens_submenu,
     menu_shell,
     rows_for_parent,
 )
@@ -136,6 +138,120 @@ class MenuHierarchyApiTests(unittest.TestCase):
         key = main[0]["opens_submenu"]
         self.assertEqual(len(subs[key]), 2)
         self.assertEqual(subs[key][0]["title"], "Home Loan")
+
+    def test_merge_catalog_into_existing_home_opens_submenu_any_tenant(self):
+        """Food/ecommerce-style kit: home Action=submenu + catalog categories."""
+        home = [
+            {"id": "lang_en", "title": "English", "intent": "set_language_en"},
+            {
+                "id": "starters",
+                "title": "Starters",
+                "opens_submenu": "menu_starters",
+            },
+            {
+                "id": "mains",
+                "title": "Mains",
+                "opens_submenu": "menu_mains",
+            },
+            {"id": "track_order", "title": "Track Order", "intent": "track_order"},
+        ]
+        hm = {
+            "records": [
+                {"record_id": "tomato_shorba", "title": "Tomato Shorba"},
+                {"record_id": "paneer_tikka", "title": "Paneer Tikka"},
+                {"record_id": "butter_chicken", "title": "Butter Chicken"},
+                {"record_id": "junk_brand", "title": "Brand / Display Name"},
+            ],
+            "main_menu": [
+                {
+                    "id": "dataset_group_starters",
+                    "title": "Starters",
+                    "description": "2 options",
+                },
+                {
+                    "id": "dataset_group_mains",
+                    "title": "Mains",
+                    "description": "1 options",
+                },
+                {
+                    "id": "dataset_group_accessories",
+                    "title": "Accessories",
+                    "description": "1 options",
+                },
+            ],
+            "submenus": {
+                "dataset_group_starters": {
+                    "title": "Starters",
+                    "record_ids": ["tomato_shorba", "paneer_tikka"],
+                },
+                "dataset_group_mains": {
+                    "title": "Mains",
+                    "record_ids": ["butter_chicken"],
+                },
+                "dataset_group_accessories": {
+                    "title": "Accessories",
+                    "record_ids": ["junk_brand"],
+                },
+            },
+        }
+        merged = merge_catalog_groups_into_opens_submenu(home, hm)
+        self.assertEqual(
+            [r["title"] for r in merged["menu_starters"]],
+            ["Tomato Shorba", "Paneer Tikka"],
+        )
+        self.assertEqual(
+            [r["title"] for r in merged["menu_mains"]],
+            ["Butter Chicken"],
+        )
+        # Unrelated catalog group kept under its own key, not forced onto home.
+        self.assertIn("menu_dataset_group_accessories", merged)
+
+    def test_merge_does_not_overwrite_nonempty_vertical_defaults(self):
+        home = [{"id": "menu_melas", "title": "Melas", "opens_submenu": "menu_melas"}]
+        existing = {
+            "menu_melas": [
+                {"id": "menu_kumbh", "title": "Kumbh Mela", "enabled": True},
+            ]
+        }
+        hm = {
+            "records": [{"record_id": "other", "title": "Other Fair"}],
+            "main_menu": [{"id": "dataset_group_melas", "title": "Melas"}],
+            "submenus": {
+                "dataset_group_melas": {"title": "Melas", "record_ids": ["other"]},
+            },
+        }
+        merged = merge_catalog_groups_into_opens_submenu(
+            home, hm, existing_submenus=existing,
+        )
+        self.assertEqual(merged["menu_melas"][0]["id"], "menu_kumbh")
+        self.assertEqual(len(merged["menu_melas"]), 1)
+
+    def test_fill_empty_submenu_slots(self):
+        target = {"menu_starters": [], "menu_mains": [{"id": "keep", "title": "Keep"}]}
+        n = fill_empty_submenu_slots(
+            target,
+            {
+                "menu_starters": [{"id": "a", "title": "A"}],
+                "menu_mains": [{"id": "b", "title": "B"}],
+            },
+        )
+        self.assertEqual(n, 1)
+        self.assertEqual(target["menu_starters"][0]["title"], "A")
+        self.assertEqual(target["menu_mains"][0]["title"], "Keep")
+
+    def test_sanitize_submenu_action_any_vertical(self):
+        raw = [
+            {
+                "id": "starters",
+                "title": "Starters",
+                "description": "Soups",
+                "section": "Menu",
+                "action": "submenu",
+            }
+        ]
+        for vertical in ("ecommerce", "generic", "banking", "spiritual"):
+            out = _sanitize_menu_buttons(raw, vertical=vertical)
+            self.assertEqual(out[0].get("opens_submenu"), "menu_starters", vertical)
 
 
 if __name__ == "__main__":

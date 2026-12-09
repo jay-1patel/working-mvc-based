@@ -3085,12 +3085,14 @@ class AutoBifurcator:
             from services.menu_api_hierarchy import (
                 collect_vertical_submenus_for_buttons,
                 hierarchical_dataset_to_profile_menu,
+                merge_catalog_groups_into_opens_submenu,
             )
         except ImportError:
             from backend.services.ai_dataset_menu_builder import build_hierarchical_menu, infer_menu_fields
             from backend.services.menu_api_hierarchy import (
                 collect_vertical_submenus_for_buttons,
                 hierarchical_dataset_to_profile_menu,
+                merge_catalog_groups_into_opens_submenu,
             )
         dataset_records = bifurcation.get("records") or bifurcation.get("offerings") or []
         hierarchical_menu = None
@@ -3104,13 +3106,33 @@ class AutoBifurcator:
             bifurcation["hierarchical_menu"] = hierarchical_menu
             summary["hierarchical_menu_groups"] = len(hierarchical_menu["main_menu"])
             summary["hierarchical_menu_records"] = len(hierarchical_menu["records"])
-            # When the PDF had no menu table but did have categorized offerings,
-            # promote the inferred groups into the home menu + nested lists.
+            # No home menu table → promote catalog groups into main + nested.
             if not menu_buttons and hierarchical_menu.get("main_menu"):
                 hm_buttons, hm_subs = hierarchical_dataset_to_profile_menu(hierarchical_menu)
                 if hm_buttons:
                     menu_buttons = hm_buttons
                     bifurcation["_profile_submenus_from_dataset"] = hm_subs
+            # Home menu already present (any tenant) → fill empty opens_submenu
+            # slots from catalog categories (Starters → dishes, etc.).
+            elif menu_buttons and hierarchical_menu.get("main_menu"):
+                bifurcation["_profile_submenus_from_dataset"] = (
+                    merge_catalog_groups_into_opens_submenu(
+                        menu_buttons,
+                        hierarchical_menu,
+                    )
+                )
+                summary["menu_catalog_submenu_filled"] = sum(
+                    1
+                    for b in menu_buttons
+                    if isinstance(b, dict)
+                    and b.get("opens_submenu")
+                    and (
+                        bifurcation["_profile_submenus_from_dataset"].get(
+                            str(b["opens_submenu"])
+                        )
+                        or []
+                    )
+                )
 
         has_real_menu = len(menu_buttons) > 0
         if not menu_buttons and not careful_brand_merge:
@@ -3245,10 +3267,12 @@ class AutoBifurcator:
                         vertical,
                         previous_submenus=prev_subs if isinstance(prev_subs, dict) else {},
                     )
+                    try:
+                        from services.menu_api_hierarchy import fill_empty_submenu_slots
+                    except ImportError:
+                        from backend.services.menu_api_hierarchy import fill_empty_submenu_slots
                     if isinstance(dataset_subs, dict):
-                        for key, rows in dataset_subs.items():
-                            if key and isinstance(rows, list) and key not in merged_subs:
-                                merged_subs[key] = rows
+                        fill_empty_submenu_slots(merged_subs, dataset_subs)
                     draft["menu"]["submenus"] = merged_subs
                     summary.update(menu_stats)
                     summary["submenu_count"] = len(merged_subs)
@@ -3285,18 +3309,34 @@ class AutoBifurcator:
                         if isinstance(raw_previous, dict)
                         else {}
                     )
+                    # Prefer previous non-empty nested lists, then catalog fill,
+                    # then vertical defaults for still-empty opens_submenu keys.
+                    seed_subs: Dict[str, Any] = {}
+                    if isinstance(prev_subs, dict):
+                        seed_subs.update(
+                            {
+                                str(k): v
+                                for k, v in prev_subs.items()
+                                if str(k or "").strip() and isinstance(v, list) and v
+                            }
+                        )
+                    if isinstance(dataset_subs, dict):
+                        try:
+                            from services.menu_api_hierarchy import fill_empty_submenu_slots
+                        except ImportError:
+                            from backend.services.menu_api_hierarchy import fill_empty_submenu_slots
+                        fill_empty_submenu_slots(seed_subs, dataset_subs)
                     profile_subs = collect_vertical_submenus_for_buttons(
                         menu_buttons,
                         vertical,
-                        previous_submenus=(
-                            dataset_subs if isinstance(dataset_subs, dict) and dataset_subs
-                            else (prev_subs if isinstance(prev_subs, dict) else {})
-                        ),
+                        previous_submenus=seed_subs,
                     )
                     if isinstance(dataset_subs, dict):
-                        for key, rows in dataset_subs.items():
-                            if key and isinstance(rows, list):
-                                profile_subs.setdefault(key, rows)
+                        try:
+                            from services.menu_api_hierarchy import fill_empty_submenu_slots
+                        except ImportError:
+                            from backend.services.menu_api_hierarchy import fill_empty_submenu_slots
+                        fill_empty_submenu_slots(profile_subs, dataset_subs)
                     draft["menu"] = {
                         "key": "kb_main",
                         "header": fallbacks["header"],

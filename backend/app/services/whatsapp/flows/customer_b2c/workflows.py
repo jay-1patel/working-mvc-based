@@ -970,6 +970,19 @@ async def _fallback_to_rag(
                 svc_full = _svc_ans.answer_for_text(wa_id, message, tenant_id=tenant_id)
                 if svc_full:
                     tenant_answer = svc_full
+        # Free-text must not keep "Ask your question about…" stubs — fall through
+        # to FAQ/KB grounded retrieval for any tenant/entity.
+        if tenant_answer:
+            try:
+                from services.intent_answers import _is_prompt_stub
+            except ImportError:
+                from backend.services.intent_answers import _is_prompt_stub
+            try:
+                from services.menu_hierarchy import is_question_like
+            except ImportError:
+                from backend.services.menu_hierarchy import is_question_like
+            if is_question_like(message) and _is_prompt_stub(tenant_answer):
+                tenant_answer = None
         if tenant_answer:
             tid = tenant_id
             synthesized = await _llm_synthesize(tenant_answer, message, message, tenant_id=tid, wa_id=wa_id)

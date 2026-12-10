@@ -1998,6 +1998,29 @@ async def handle_faq_query(payload: dict) -> dict:
         search_query = f"{' '.join(indic_anchors)} {search_query}"
         logger.info(f"FAQ_QUERY_CROSS_LINGUAL_ANCHOR | wa_id={wa_id} -> search_query='{search_query}'")
 
+    # ── Conversation entity anchor (any nested entity menu: temple/project/…) ──
+    # Keep free-text follow-ups on the entity the user opened, same idea as
+    # package destination anchoring above.
+    entity_hints: list[str] = []
+    if wa_id:
+        try:
+            try:
+                from services.menu_hierarchy import conversation_entity_prefix
+            except ImportError:
+                from backend.services.menu_hierarchy import conversation_entity_prefix
+            entity_key = conversation_entity_prefix(wa_id, tenant_id)
+            if entity_key:
+                place_label = _SPIRITUAL_PLACE_QUERY.get(entity_key) or entity_key.replace("_", " ")
+                entity_hints.append(place_label)
+                if place_label.lower() not in search_query.lower():
+                    search_query = f"{place_label} {search_query}"
+                    logger.info(
+                        "FAQ_QUERY_ANCHORED_ENTITY | wa_id=%s | entity=%s -> search_query=%r",
+                        wa_id, entity_key, search_query[:160],
+                    )
+        except Exception:
+            logger.debug("conversation entity anchor skipped", exc_info=True)
+
     # ── Retrieve relevant context from this tenant's profile, FAQ, and KB ──
     try:
         from services.unified_retrieval import build_grounded_context
@@ -2009,6 +2032,7 @@ async def handle_faq_query(payload: dict) -> dict:
         tenant_id or "",
         k=5,
         wa_id=wa_id,
+        entity_hints=entity_hints,
     )
     if not retrieval_meta.get("evidence"):
         logger.info("No sufficiently relevant tenant evidence for query: %r", message)
@@ -2747,8 +2771,13 @@ _SPIRITUAL_PLACE_ALIASES: dict[str, tuple[str, ...]] = {
     "sp_mathura": ("mathura", "vrindavan"),
     "sp_haridwar": ("haridwar", "har ki pauri"),
     "cd_gangotri": ("gangotri", "bhagirathi"),
-    "cd_yamunotri": ("yamunotri",),
-    "cd_kedarnath": ("kedarnath",),
+    "cd_yamunotri": (
+        "yamunotri", "janki chatti", "janaki chatti", "kharsali",
+        "surya kund", "divya shila", "hanuman chatti", "barkot",
+        "saptrishi kund", "saptarishi kund",
+    ),
+    "cd_kedarnath": ("kedarnath", "gauri kund"),
+    "cd_badrinath": ("badrinath",),
     "kanwar_yatra": ("kanwar", "kanwar yatra"),
 }
 
@@ -3069,6 +3098,20 @@ async def synthesize_intent_answer(
         from services.unified_retrieval import build_grounded_context
     except ImportError:
         from backend.services.unified_retrieval import build_grounded_context
+
+    entity_hints: list[str] = []
+    place_from_search, _ = _resolve_spiritual_place_topic(intent_name or search_query)
+    if not place_from_search:
+        place_from_search, _ = _detect_spiritual_place_in_text(
+            f"{intent_name or ''} {user_query or ''} {search_query or ''}"
+        )
+    if not place_from_search and wa_id:
+        place_from_search, _ = _place_topic_from_active_submenu(wa_id, resolved_tenant)
+    if place_from_search:
+        entity_hints.append(
+            _SPIRITUAL_PLACE_QUERY.get(place_from_search, place_from_search.replace("_", " "))
+        )
+
     combined_context, retrieval_meta = await build_grounded_context(
         search_query or user_query,
         resolved_tenant,
@@ -3076,6 +3119,7 @@ async def synthesize_intent_answer(
         intent_name=intent_name,
         k=12 if is_stub else 8,
         wa_id=wa_id,
+        entity_hints=entity_hints,
     )
     sources = retrieval_meta.get("sources") or []
     has_corpus = any(src in ("tenant_faq", "tenant_kb") for src in sources)
@@ -3133,16 +3177,19 @@ async def synthesize_intent_answer(
     if not place_key and wa_id:
         place_key, _topic_key = _place_topic_from_active_submenu(wa_id, resolved_tenant)
     place_lock = ""
-    if place_key and place_key not in ("kumbh", "ardha_kumbh", "purna_kumbh", "magh"):
-        place_label = _SPIRITUAL_PLACE_QUERY.get(place_key, place_key)
+    if place_key or entity_hints:
+        place_label = (
+            _SPIRITUAL_PLACE_QUERY.get(place_key, place_key)
+            if place_key
+            else (entity_hints[0] if entity_hints else "")
+        )
         place_lock = (
-            f" CRITICAL PLACE LOCK: The user selected '{place_label}'. "
-            f"Use ONLY facts about that place/mela/temple. "
-            f"Ignore Mahakumbh / Prayagraj Kumbh / kumbh.gov.in / Kumbh booking or helpline "
-            f"details unless they explicitly belong to this same place. "
-            f"If the context only has another mela's website or helpline, say you do not have "
-            f"enough information for this place instead of substituting Kumbh contacts. "
-            f"Never invent sweets, unrelated temples, or general-knowledge facts."
+            f" CRITICAL ENTITY LOCK: The user is asking about '{place_label}'. "
+            f"Use ONLY facts that clearly belong to that entity (temple/place/product/project). "
+            f"Ignore facts about other temples, melas, cities, products, or brands in the context. "
+            f"If the context only has another entity's details, say you do not have "
+            f"enough information for this one instead of substituting another entity's answer. "
+            f"Never invent unrelated places, products, or general-knowledge facts."
         )
     system_prompt = (
         f"You are a helpful WhatsApp assistant for {brand}. "

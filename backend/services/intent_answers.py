@@ -12,6 +12,7 @@ through to the existing pipeline unchanged.
 """
 import logging
 import re
+from types import SimpleNamespace
 from typing import Dict
 
 logger = logging.getLogger("services.intent_answers")
@@ -589,6 +590,23 @@ def _add_technologies_header(text: str) -> str:
     return f"{header}\n\n{text}"
 
 
+_PROMPT_STUB_MARKERS = (
+    "ask your question about",
+    "will be shared here",
+    "details will be shared",
+    "to be updated",
+    "coming soon",
+)
+
+
+def _is_prompt_stub(answer: str) -> bool:
+    """True for leaf-topic prompts that invite a follow-up, not real answers."""
+    low = (answer or "").strip().lower()
+    if not low:
+        return True
+    return any(marker in low for marker in _PROMPT_STUB_MARKERS)
+
+
 def answer_for_text(wa_id: str, text: str, tenant_id=None) -> str | None:
     """Answer text for a typed query, via the rules tier of intent matching.
 
@@ -596,6 +614,11 @@ def answer_for_text(wa_id: str, text: str, tenant_id=None) -> str | None:
     runs in front of the LLM pipeline, so it must stay cheap and
     deterministic. An utterance that does not clearly name a panel falls
     through to the normal FAQ/KB path.
+
+    Multi-entity tenants (temples, projects, products under nested menus):
+      * Prefer intents whose name matches the active submenu entity prefix.
+      * Never return "Ask your question about…" stubs for free text — those
+        are menu-tap prompts; free text must go to grounded FAQ/KB synthesis.
     """
     if not (text or "").strip():
         return None
@@ -608,13 +631,57 @@ def answer_for_text(wa_id: str, text: str, tenant_id=None) -> str | None:
         candidates = _answered_intents(profile)
         if not candidates:
             return None
-        matched = match_by_rules(text, candidates)
+
+        tid = tenant_id or getattr(profile, "tenant_id", None)
+        entity_prefix = ""
+        try:
+            try:
+                from services.menu_hierarchy import conversation_entity_prefix
+            except ImportError:
+                from backend.services.menu_hierarchy import conversation_entity_prefix
+            entity_prefix = conversation_entity_prefix(wa_id, tid)
+        except Exception:
+            entity_prefix = ""
+
+        matched = None
+        if entity_prefix:
+            scoped = [
+                i for i in candidates
+                if i.name == entity_prefix or i.name.startswith(f"{entity_prefix}_")
+            ]
+            if scoped:
+                matched = match_by_rules(text, scoped)
+                if not matched:
+                    # Inside an open entity, allow topic-only words ("travel",
+                    # "prasad") — but ONLY against that entity's intents, never
+                    # globally (that was the cross-temple contamination bug).
+                    relaxed = []
+                    for intent in scoped:
+                        topic = ""
+                        if intent.name.startswith(f"{entity_prefix}_"):
+                            topic = intent.name[len(entity_prefix) + 1 :].replace("_", " ")
+                        extra = [topic] if topic else []
+                        relaxed.append(
+                            SimpleNamespace(
+                                name=intent.name,
+                                examples=list(getattr(intent, "examples", None) or []),
+                                keywords=list(getattr(intent, "keywords", None) or []) + extra,
+                            )
+                        )
+                    matched = match_by_rules(text, relaxed)
+        if not matched:
+            matched = match_by_rules(text, candidates)
         if not matched:
             return None
-        intent_name, score = matched
+        intent_name, _score = matched
         for intent in candidates:
             if intent.name == intent_name:
-                return intent.answer.strip()
+                answer = (intent.answer or "").strip()
+                # Stub prompts are only for menu taps (answer_for_button /
+                # answer_for_menu_title). Free-text must retrieve real facts.
+                if _is_prompt_stub(answer):
+                    return None
+                return answer
     except Exception as exc:
         logger.debug("intent_answers: text match failed (%s)", exc)
     return None

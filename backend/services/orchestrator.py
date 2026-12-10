@@ -559,9 +559,11 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
                 from services import menu_hierarchy
             except ImportError:
                 from backend.services import menu_hierarchy
+            # Only pass a real menu_/lang_ id as pressed_id. Free-text questions
+            # must not be treated as button ids (that reopened wrong submenus).
             pressed = message if str(message or "").startswith(("menu_", "lang_")) else ""
             sub_result = await menu_hierarchy.handle_submenu_action(
-                wa_id, message, tenant_id=tenant_id, pressed_id=pressed or message,
+                wa_id, message, tenant_id=tenant_id, pressed_id=pressed,
             )
             if sub_result and sub_result.get("handled"):
                 return {
@@ -638,6 +640,17 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
             or intent_answers.answer_for_intent(wa_id, message, tenant_id=tenant_id)
             or intent_answers.answer_for_text(wa_id, message, tenant_id=tenant_id)
         )
+        # Free-text questions must not keep leaf "Ask your question…" stubs —
+        # fall through to grounded FAQ/KB for whatever entity/tenant is active.
+        if intent_reply:
+            try:
+                from services.intent_answers import _is_prompt_stub
+                from services.menu_hierarchy import is_question_like
+            except ImportError:
+                from backend.services.intent_answers import _is_prompt_stub
+                from backend.services.menu_hierarchy import is_question_like
+            if is_question_like(message) and _is_prompt_stub(intent_reply):
+                intent_reply = None
         # How to Reach / location menu: send Send2 location pin first, then text.
         location_sent = False
         try:

@@ -28,6 +28,7 @@ backend/uploaded_files/
 backend/media_server_*.log
 backups/
 exports/
+exported_data/
 kb/__pycache__/
 bots/__pycache__/
 shared/__pycache__/

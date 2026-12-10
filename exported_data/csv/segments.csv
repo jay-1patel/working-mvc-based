@@ -1,3 +1,0 @@
-﻿_id,id,tenant_id,name,audience_type,criteria_json.tier,criteria_json.region,created_at,updated_at,criteria_json.city
-"{""$oid"": ""6afa93c6baab16bed28e4661""}",1,c,Dummy West Gold Partners,distributors,"[""gold""]","[""West""]",2026-11-16 02:41:05,2026-11-16 04:11:47,
-"{""$oid"": ""6afa93c6baab16bed28e4662""}",2,c,Dummy Hot Leads,customers,,,2026-11-16 02:51:05,2026-11-16 04:12:47,"[""Ahmedabad"", ""Surat""]"

@@ -1,3 +1,0 @@
-﻿_id,tenant_id,url,interval_hours,max_pages,auto_publish,is_enabled,updated_at,created_at,id
-"{""$oid"": ""6afa947e989e653631b707bf""}",sched-t2,https://example.com,168,,0,0,2026-11-16 05:32:53,2026-11-16 05:28:30.896000,1
-"{""$oid"": ""6afa947f989e653631b707c0""}",sched-t,https://example.com,168,,0,0,2026-11-16 05:32:53,2026-11-16 05:28:31.180000,2

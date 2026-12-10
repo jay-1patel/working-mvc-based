@@ -1930,8 +1930,8 @@ _SPIRITUAL = {
         "lead_capture": True, "quote": False, "callback": True, "book_appointment": False,
         "handoff": True, "faq": True, "kb": True, "complaints": True, "campaigns": False,
         "human_handover": True,
-        # Change Language on main menu; EN/HI/BN only after that tap.
-        "language_menu": True,
+        # Opt-in: most tenants want English-only. Enable for EN/HI/BN picker.
+        "language_menu": False,
     },
     "vocabulary": {
         "item_noun": "paths", "item_noun_singular": "path",
@@ -2314,8 +2314,8 @@ def _is_unused_location_menu_button(button: Dict[str, Any]) -> bool:
     return bool(_LOCATION_MENU_TITLE_RE.search(title))
 
 
-# Spiritual WhatsApp main menu is language + pilgrimage paths only.
-# Older publishes mixed generic kit rows (FAQs / Callback / Complaint / Human).
+# Legacy allow-list kept for tests / docs. Runtime no longer forces this set —
+# each tenant owns their home menu (add/update/delete via admin APIs).
 _SPIRITUAL_MAIN_MENU_IDS = frozenset({
     "lang_en", "lang_hi", "lang_bn", "menu_change_language",
     "menu_melas", "menu_yatras", "menu_pilgrimages", "menu_temples",
@@ -2323,26 +2323,13 @@ _SPIRITUAL_MAIN_MENU_IDS = frozenset({
 
 
 def scrub_spiritual_main_menu(layer: Dict[str, Any]) -> Dict[str, Any]:
-    """Keep only language + Melas/Yatras/Pilgrimages/Temples on spiritual home."""
-    if not isinstance(layer, dict):
-        return layer
-    if str(layer.get("vertical") or "") != "spiritual":
-        return layer
-    menu = layer.get("menu")
-    if not isinstance(menu, dict) or not isinstance(menu.get("buttons"), list):
-        return layer
-    before = len(menu["buttons"])
-    kept = []
-    for b in menu["buttons"]:
-        if not isinstance(b, dict):
-            continue
-        bid = str(b.get("id") or "").strip()
-        if bid in _SPIRITUAL_MAIN_MENU_IDS or bid.startswith("lang_"):
-            kept.append(b)
-    menu["buttons"] = kept
-    removed = before - len(kept)
-    if removed:
-        logger.info("SCRUB_SPIRITUAL_MENU | removed=%d stray button(s)", removed)
+    """Pass-through: do not force Melas/Yatras/… on spiritual home.
+
+    Older code dropped any home row outside ``_SPIRITUAL_MAIN_MENU_IDS``, which
+    blocked per-tenant custom menus. Foreign-kit contamination is handled by
+    ``scrub_foreign_vertical_artifacts`` instead. Vertical kit rows remain the
+    optional starter; admins reshape via ``/menu/add|update|delete``.
+    """
     return layer
 
 

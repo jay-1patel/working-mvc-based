@@ -289,11 +289,15 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         # Stubs only — leaf answers come from DB retrieval + LLM.
         self.assertIn("Ask your question", intents["sp_ayodhya_darshan"].get("answer") or "")
 
-    def test_language_menu_on_by_default(self):
+    def test_language_menu_off_by_default(self):
+        """English-only by default; tenants opt in via language-menu API."""
         layer = get_vertical_defaults("spiritual")
-        self.assertTrue((layer.get("features") or {}).get("language_menu"))
+        self.assertFalse((layer.get("features") or {}).get("language_menu"))
         feats = effective_features(layer.get("features"), "spiritual")
-        self.assertTrue(feats.get("language_menu"))
+        self.assertFalse(feats.get("language_menu"))
+        # Opt-in still works for spiritual.
+        on = effective_features({"language_menu": True}, "spiritual")
+        self.assertTrue(on.get("language_menu"))
 
     def test_profile_validates_with_submenus(self):
         layer = get_vertical_defaults("spiritual")
@@ -305,10 +309,48 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         visible = [b.id for b in profile.menu.visible_buttons(profile.features)]
         for bid in MAIN_IDS:
             self.assertIn(bid, visible)
-        self.assertIn("menu_change_language", visible)
+        # language_menu off → Change Language / lang_* hidden from home.
+        self.assertNotIn("menu_change_language", visible)
         gs = profile.menu.submenu_buttons("menu_gangasagar", profile.features)
         self.assertGreaterEqual(len(gs), 5)
         self.assertTrue(all(b.intent for b in gs))
+
+    def test_custom_main_button_survives_spiritual_scrub(self):
+        """Tenants may replace Melas-style home with their own rows."""
+        from shared.tenancy.defaults import scrub_spiritual_main_menu
+
+        layer = {
+            "vertical": "spiritual",
+            "menu": {
+                "buttons": [
+                    {
+                        "id": "menu_services",
+                        "title": "Services",
+                        "opens_submenu": "menu_services",
+                        "enabled": True,
+                    },
+                    {
+                        "id": "menu_contact",
+                        "title": "Contact",
+                        "intent": "contact_us",
+                        "enabled": True,
+                    },
+                ],
+                "submenus": {
+                    "menu_services": [
+                        {
+                            "id": "menu_delivery",
+                            "title": "Delivery",
+                            "intent": "delivery_info",
+                            "enabled": True,
+                        }
+                    ]
+                },
+            },
+        }
+        out = scrub_spiritual_main_menu(layer)
+        ids = [b["id"] for b in out["menu"]["buttons"]]
+        self.assertEqual(ids, ["menu_services", "menu_contact"])
 
     def test_jyotirling_lists_all_twelve_temples(self):
         layer = get_vertical_defaults("spiritual")

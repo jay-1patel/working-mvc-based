@@ -235,6 +235,16 @@ async def _send_main_menu(
     except Exception:
         logger.exception("OFFERINGS_CONTEXT_CLEAR_FAILED | wa=%s", wa_id)
 
+    # Home list must not keep a nested prefer_submenu from an earlier drill-down.
+    try:
+        try:
+            from services.menu_hierarchy import clear_submenu_navigation
+        except ImportError:
+            from backend.services.menu_hierarchy import clear_submenu_navigation
+        clear_submenu_navigation(wa_id, tenant_id=tenant_id)
+    except Exception:
+        logger.debug("SUBMENU_NAV_CLEAR_FAILED | wa=%s", wa_id, exc_info=True)
+
     menu_data = menus.get_main_menu(wa_id, tenant_id=tenant_id)
     if menu_data.get("type") == "buttons":
         body = f"{body_prefix}{menu_data.get('text', 'Here are your options:')}".strip()

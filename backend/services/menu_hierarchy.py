@@ -167,6 +167,33 @@ def set_active_submenu(
         logger.debug("active submenu save failed", exc_info=True)
 
 
+def clear_submenu_navigation(
+    wa_id: str,
+    *,
+    tenant_id: str | None = None,
+) -> None:
+    """Clear open-submenu + stack (after main menu / language pick).
+
+    Stale ``active_submenu_id`` makes shared home titles resolve under the
+    wrong nest (e.g. तीर्थ यात्रा while prefer=menu_kumbh).
+    """
+    if not wa_id:
+        return
+    try:
+        from database import update_user_context
+        update_user_context(
+            wa_id,
+            {ACTIVE_SUBMENU_KEY: "", SUBMENU_STACK_KEY: []},
+            tenant_id=tenant_id,
+        )
+    except Exception:
+        logger.debug("submenu navigation clear failed", exc_info=True)
+        try:
+            _set_submenu_stack(wa_id, [], tenant_id=tenant_id)
+        except Exception:
+            logger.debug("submenu stack clear fallback failed", exc_info=True)
+
+
 def _title_aliases(button_id: str, button_title: str) -> set[str]:
     """English + localized titles (WhatsApp truncates list titles to 20 chars)."""
     aliases: set[str] = set()
@@ -224,6 +251,12 @@ def _find_button(
             return b
     if not title:
         return None
+    # Main-menu row titles win over a stale open submenu (user got home again
+    # via language pick / hi / Back, but active_submenu_id was never cleared).
+    menu = getattr(profile, "menu", None)
+    home_hit = _match_button_by_title(getattr(menu, "buttons", None) or [], title)
+    if home_hit is not None:
+        return home_hit
     # Shared topic titles (Spiritual Guide / Temple Darshan / …) exist under
     # every mela. Prefer the submenu the user currently has open.
     prefer = str(prefer_submenu or "").strip()
@@ -466,15 +499,10 @@ async def _deliver_home_menu(
     if not sent:
         logger.error("home menu deliver failed | wa=%s", wa_id)
         return None
-    try:
-        from database import update_user_context
-        update_user_context(
-            wa_id,
-            {ACTIVE_SUBMENU_KEY: "", SUBMENU_STACK_KEY: []},
-            tenant_id=tenant_id or getattr(profile, "tenant_id", None),
-        )
-    except Exception:
-        _set_submenu_stack(wa_id, [], tenant_id=tenant_id or getattr(profile, "tenant_id", None))
+    clear_submenu_navigation(
+        wa_id,
+        tenant_id=tenant_id or getattr(profile, "tenant_id", None),
+    )
     return {
         "handled": True,
         "action": "menu",

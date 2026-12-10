@@ -134,7 +134,10 @@ async def get_product_endpoint(product_id: int, current_admin: dict = Depends(re
     return item
 
 @router.post('/products/by-slug/{slug}')
-async def get_product_by_slug_endpoint(slug: str):
+async def get_product_by_slug_endpoint(
+    slug: str,
+    current_admin: dict = Depends(require_permission("view_products")),
+):
     item = get_product_by_slug(slug)
     if not item:
         raise HTTPException(status_code=404, detail="Product not found")
@@ -253,6 +256,7 @@ async def delete_product_endpoint(
 async def get_catalog(
     category: str = Query(None),
     limit: int = Query(50, ge=1, le=200),
+    current_admin: dict = Depends(require_permission("view_products")),
 ):
     items = list_products(category=category, limit=limit)
     return {

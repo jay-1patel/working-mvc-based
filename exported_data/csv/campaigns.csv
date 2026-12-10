@@ -1,3 +1,0 @@
-﻿_id,id,tenant_id,name,status,campaign_type,audience_type,whatsapp_template,target_count,template_type,message_template,buttons_json,list_items_json,media_filename,schedule_mode,scheduled_at,timezone,sent,delivered,read_count,replied,failed,created_at,updated_at,segment_id
-"{""$oid"": ""6afa93c1baab16bed28e45b6""}",3,c,Dummy Festive Offer,draft,promotional,all,,120,plain_text,"Hi {{name}}, festive offers on Elevate & City are live.",[],[],,now,,Asia/Kolkata,0,0,0,0,0,2026-11-16 03:21:47,2026-11-16 03:21:47,
-"{""$oid"": ""6afa93c1baab16bed28e45b7""}",4,c,Dummy Service Reminder,completed,transactional,customers,,85,plain_text,"Hi {{name}}, your service is due this week.",[],[],,now,,Asia/Kolkata,80,76,40,12,4,2026-11-16 01:01:47,2026-11-16 01:51:47,

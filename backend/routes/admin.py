@@ -1135,11 +1135,21 @@ def download_remote_file(
 
     if not url.lower().startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="Invalid URL")
+    try:
+        from services.site_crawler import BlockedUrlError, assert_public_url
+    except ImportError:
+        from backend.services.site_crawler import BlockedUrlError, assert_public_url
+    try:
+        assert_public_url(url)
+    except BlockedUrlError as blocked:
+        raise HTTPException(status_code=400, detail=str(blocked) or "URL blocked") from blocked
     name = filename or url.split("/")[-1].split("?")[0] or "download"
     try:
         with httpx.Client(trust_env=False, follow_redirects=True, timeout=60) as client:
             resp = client.get(url)
         resp.raise_for_status()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"download-remote failed for {url}: {e}")
         raise HTTPException(status_code=502, detail=f"Failed to fetch remote file: {e}")

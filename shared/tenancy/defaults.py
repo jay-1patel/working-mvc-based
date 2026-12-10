@@ -1411,10 +1411,17 @@ def _spiritual_topic_intents(
         if suffix in skip:
             continue
         name = f"{prefix}_{suffix}"
+        # Never use bare topic tags ("travel", "prasad", "Spiritual Guide") as
+        # free-text keywords — they collide across every entity and pull the
+        # wrong temple/product into answers. Scope keywords to the place.
         out.append({
             "name": name,
-            "examples": [f"{place} {label}", f"{place} {suffix}"],
-            "keywords": [place.lower(), suffix, label.lower()],
+            "examples": [f"{place} {label}", f"{place} {suffix}", label],
+            "keywords": [
+                f"{place.lower()} {suffix}",
+                f"{place.lower()} {label.lower()}",
+                place.lower(),
+            ],
             "answer": (
                 f"*{place} — {label}*\n\n"
                 f"Ask your question about {label.lower()} at {place}, e.g.\n"
@@ -1874,10 +1881,15 @@ def _jyotirling_intents() -> List[Dict[str, Any]]:
         for suffix, label, _desc in _JYOTIRLING_TOPIC_SPECS:
             out.append({
                 "name": f"jy_{slug}_{suffix}",
-                "examples": [f"{title} {label}", f"{place} {suffix}"],
+                "examples": [f"{title} {label}", f"{place} {suffix}", label],
+                # Place-scoped keywords only — bare "prasad"/"reach"/"stay"
+                # previously matched Somnath (or any Jyotirlinga) for every temple.
                 "keywords": [
-                    title.lower(), slug.replace("_", " "), suffix,
-                    label.lower(), "jyotirlinga", state.lower(),
+                    f"{title.lower()} {suffix}",
+                    f"{title.lower()} {label.lower()}",
+                    f"{place.lower()} {suffix}",
+                    title.lower(),
+                    slug.replace("_", " "),
                 ],
                 "answer": (
                     f"*{place} — {label}*\n\n"

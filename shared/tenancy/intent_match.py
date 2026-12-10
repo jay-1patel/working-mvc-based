@@ -51,7 +51,12 @@ def _embedding_model():
 
 def match_by_rules(text: str, intents) -> Optional[Tuple[str, float]]:
     """Tier 1 + 2. Returns (intent_name, score) or None. Never raises on LLM
-    availability because it never touches one."""
+    availability because it never touches one.
+
+    Keyword scoring is cumulative: an utterance that hits both an entity name
+    and a topic ("yamunotri travel") outranks an intent that only shares the
+    bare topic word with many other entities.
+    """
     t = (text or "").strip().lower()
     if not t:
         return None
@@ -63,14 +68,20 @@ def match_by_rules(text: str, intents) -> Optional[Tuple[str, float]]:
 
     best = (None, 0.0)
     for intent in intents:
+        score = 0.0
+        matched_kw = 0
         for kw in intent.keywords:
             kw = (kw or "").strip().lower()
             if not kw:
                 continue
             if _word_in_text(kw, t):
-                score = min(1.0, 0.4 + len(kw) / 20.0)
-                if score > best[1]:
-                    best = (intent.name, score)
+                score += min(1.0, 0.4 + len(kw) / 20.0)
+                matched_kw += 1
+        if matched_kw > 1:
+            # Prefer multi-keyword hits (entity + topic) over a single shared tag.
+            score += 0.15 * (matched_kw - 1)
+        if score > best[1]:
+            best = (intent.name, score)
     return best if best[0] else None
 
 

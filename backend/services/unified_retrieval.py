@@ -633,8 +633,14 @@ async def build_grounded_context(
     intent_name: str = "",
     k: int = 5,
     wa_id: str | None = None,
+    entity_hints: Optional[List[str]] = None,
 ) -> Tuple[str, Dict]:
-    """Retrieve relevant tenant profile, FAQ, and KB evidence for one answer."""
+    """Retrieve relevant tenant profile, FAQ, and KB evidence for one answer.
+
+    ``entity_hints`` (optional) are conversation-scoped entity labels — e.g. the
+    temple/project/product the user opened in a nested menu. They are merged
+    into entity detection so retrieval stays on that entity for any tenant.
+    """
     import asyncio
 
     # MiniLM search is English-biased: translate HI/BN queries first.
@@ -660,7 +666,8 @@ async def build_grounded_context(
 
     from kb.services.kb_entities import chunk_conflicts, entity_display_names
 
-    entity_text = f"{query} {re.sub(r'[_-]+', ' ', intent_name or '')}"
+    hint_text = " ".join(str(h).strip() for h in (entity_hints or []) if str(h or "").strip())
+    entity_text = f"{query} {re.sub(r'[_-]+', ' ', intent_name or '')} {hint_text}".strip()
     named, catalog = _query_entities(entity_text, tid)
     entity_names = entity_display_names(named, catalog)
 

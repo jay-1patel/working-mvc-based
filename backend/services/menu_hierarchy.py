@@ -17,6 +17,37 @@ ACTIVE_SUBMENU_KEY = "active_submenu_id"
 # Breadcrumb stack of parent submenu ids (e.g. home → South Temples → Meenakshi topics).
 SUBMENU_STACK_KEY = "submenu_stack"
 
+# Leaf topic suffixes stripped when deriving the entity key from an active
+# submenu / intent id. Shared across spiritual temples, Jyotirlingas, and any
+# vertical that uses ``{entity}_{topic}`` menu ids.
+_TOPIC_LEAF_SUFFIXES = frozenset({
+    "guide", "darshan", "arti", "darshan_arti", "stay", "travel", "reach",
+    "bathing", "calendar", "emergency", "history", "nearby", "prasad",
+    "senior", "overview",
+})
+
+
+def is_question_like(text: str) -> bool:
+    """True for free-text questions that must not be treated as menu title taps."""
+    raw = str(text or "").strip()
+    if not raw:
+        return False
+    if raw.lower().startswith(("menu_", "lang_")):
+        return False
+    if "?" in raw:
+        return True
+    words = raw.split()
+    if len(words) >= 6:
+        return True
+    low = raw.lower()
+    return bool(
+        re.match(
+            r"^(what|where|when|why|which|who|how|are|is|can|could|do|does|did|"
+            r"tell|suggest|list|show|give|need|want)\b",
+            low,
+        )
+    )
+
 
 def _clean_title(text: str) -> str:
     cleaned = re.sub(
@@ -92,6 +123,30 @@ def get_active_submenu(wa_id: str, tenant_id: str | None = None) -> str:
     except Exception:
         logger.debug("active submenu load failed", exc_info=True)
         return ""
+
+
+def conversation_entity_prefix(wa_id: str, tenant_id: str | None = None) -> str:
+    """Stable entity key for the submenu the user is browsing.
+
+    ``menu_cd_yamunotri`` → ``cd_yamunotri``
+    ``menu_cd_yamunotri_guide`` → ``cd_yamunotri``
+    ``menu_jy_somnath`` → ``jy_somnath``
+
+    Used by free-text intent matching and retrieval so answers stay on the
+    entity the user opened — for any tenant with nested entity menus.
+    """
+    active = get_active_submenu(wa_id, tenant_id)
+    if not active:
+        return ""
+    key = active[5:] if active.startswith("menu_") else active
+    key = str(key or "").strip().lower()
+    if not key:
+        return ""
+    for suffix in sorted(_TOPIC_LEAF_SUFFIXES, key=len, reverse=True):
+        token = f"_{suffix}"
+        if key.endswith(token):
+            return key[: -len(token)]
+    return key
 
 
 def get_submenu_stack(wa_id: str, tenant_id: str | None = None) -> list[str]:
@@ -707,6 +762,12 @@ async def handle_submenu_action(
                 push_parent=False, trigger="menu_back",
             )
         return await _deliver_home_menu(wa_id, profile, tenant_id)
+
+    # Free-text questions must fall through to FAQ/KB — never reopen a shared
+    # topic submenu because the utterance happened to contain an entity name.
+    explicit_menu = str(pressed_id or "").strip().lower().startswith(("menu_", "lang_"))
+    if not explicit_menu and is_question_like(message):
+        return None
 
     prefer = get_active_submenu(wa_id, tid)
     submenu_id = resolve_submenu_id(

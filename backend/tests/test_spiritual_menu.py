@@ -541,6 +541,32 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
                 "menu_gangasagar_guide",
             )
 
+    def test_home_title_wins_over_stale_active_submenu(self):
+        """After language/home, तीर्थ यात्रा must open pilgrimages — not stay under Kumbh."""
+        from unittest.mock import patch
+        from shared.tenancy.defaults import get_vertical_defaults
+        from shared.tenancy.schemas import TenantProfile
+        from services import menu_hierarchy as mh
+
+        layer = get_vertical_defaults("spiritual")
+        profile = TenantProfile.model_validate({
+            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
+        })
+        mh._profile = lambda tid, wa="": profile
+        with patch.object(mh, "get_active_submenu", return_value="menu_kumbh"):
+            self.assertEqual(
+                mh.resolve_button_id(
+                    "spiritual", "तीर्थ यात्रा", wa_id="919512777899",
+                ),
+                "menu_pilgrimages",
+            )
+            self.assertEqual(
+                mh.resolve_button_id(
+                    "spiritual", "मेले", wa_id="919512777899",
+                ),
+                "menu_melas",
+            )
+
     def test_post_answer_contextual_buttons_are_back_and_language(self):
         """Spiritual follow-ups: Back to Menu + Change Language, no topic jumps."""
         from unittest.mock import patch

@@ -157,22 +157,36 @@ def list_tenant_conversations(
         conn.close()
 
 
-def conversation_detail(tenant_id: str, wa_id: str, limit: int = 300) -> dict:
+def conversation_detail(
+    tenant_id: str,
+    wa_id: str,
+    limit: Optional[int] = None,
+) -> dict:
+    """Load one customer's thread.
+
+    ``limit`` is optional. When omitted/None, every turn for that wa_id is
+    returned. When set, the newest ``limit`` turns are returned (ASC order).
+    """
     if use_mongodb():
         from .mongo import Repository
 
         legacy_wa = _state_wa_ids_mongo(tenant_id)
         # find() defaults to limit=100 which silently truncates long threads and
         # can drop the latest messages the Chats panel needs. Use find_all.
+        # Sort by numeric id only — created_at is "%d-%m-%Y %H:%M" and lexicographic
+        # ORDER BY buries real newest turns (e.g. 12-12) behind older 30-11 rows.
         rows = [
             r for r in Repository("chat_history").find_all(
-                {"wa_id": wa_id}, sort=[("created_at", 1), ("id", 1)]
+                {"wa_id": wa_id}, sort=[("id", 1)]
             )
             if _chat_belongs_tenant(r, tenant_id, legacy_wa)
-        ][-max(1, int(limit or 300)):]
+        ]
+        rows.sort(key=lambda r: int(r.get("id") or 0))
         owns = bool(rows)
         if not owns:
             return {"owned": False, "messages": []}
+        if limit is not None:
+            rows = rows[-max(1, int(limit)):]
         return {"owned": True, "messages": [_enrich_language_history_row(dict(r)) for r in rows]}
 
     tenant_scope = (
@@ -187,12 +201,25 @@ def conversation_detail(tenant_id: str, wa_id: str, limit: int = 300) -> dict:
         ).fetchone()
         if not owns:
             return {"owned": False, "messages": []}
-        rows = conn.execute(
-            f"""SELECT ch.* FROM chat_history ch
-                WHERE {tenant_scope} AND ch.wa_id = ?
-                ORDER BY ch.created_at ASC, ch.id ASC LIMIT ?""",
-            (tenant_id, tenant_id, wa_id, limit),
-        ).fetchall()
+        if limit is None:
+            rows = conn.execute(
+                f"""SELECT ch.* FROM chat_history ch
+                    WHERE {tenant_scope} AND ch.wa_id = ?
+                    ORDER BY ch.id ASC""",
+                (tenant_id, tenant_id, wa_id),
+            ).fetchall()
+        else:
+            # Newest N turns by id, then re-order ASC so callers can reverse for UI.
+            rows = conn.execute(
+                f"""SELECT * FROM (
+                        SELECT ch.* FROM chat_history ch
+                        WHERE {tenant_scope} AND ch.wa_id = ?
+                        ORDER BY ch.id DESC
+                        LIMIT ?
+                    ) newest
+                    ORDER BY id ASC""",
+                (tenant_id, tenant_id, wa_id, max(1, int(limit))),
+            ).fetchall()
         return {"owned": True, "messages": [_enrich_language_history_row(dict(r)) for r in rows]}
     finally:
         conn.close()

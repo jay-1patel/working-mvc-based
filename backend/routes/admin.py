@@ -110,13 +110,19 @@ def admin_dropdown(
 
 class PageDataRequest(BaseModel):
     """After dropdown select: load that page's data for the chosen admin."""
-    page: str | None = None
+    # ``customer`` is the default page so callers may send only user_id.
+    page: str | None = "customer"
     user_id: int | None = None  # admins.id from dropdown option
     id: int | None = None  # alias of user_id
     limit: int | None = 50
     q: str | None = None  # search (customers / chat)
     include_resolved: bool | None = True  # inbox
     wa_id: str | None = None  # optional conversation filter for chat history helpers
+
+
+class PrivilegesRequest(BaseModel):
+    """Selected company user whose menu privileges should be returned."""
+    user_id: int
 
 
 def _resolve_page_target_admin(user_id: int | None) -> dict:
@@ -468,7 +474,7 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
     if current_admin.get("role") != "super_admin":
         raise HTTPException(status_code=403, detail="Super admin access required")
 
-    canonical = _require_canonical_page(body.page)
+    canonical = _require_canonical_page(body.page or "customer")
     uid = body.user_id if body.user_id is not None else body.id
     if uid is None:
         if canonical == "privileges":
@@ -482,7 +488,7 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
         canonical, tenant_id, body, current_admin, target["user_id"], limit, q,
     )
     edit = bool(data.get("edit")) if canonical == "setup_chatbot" else False
-    return {
+    response = {
         "page": canonical,
         "edit": edit,
         "selection": {
@@ -493,6 +499,17 @@ def _page_data_payload(current_admin: dict, body: PageDataRequest) -> dict:
         },
         "data": data,
     }
+    # Include the selected user's menu grants as true/false flags. This lets
+    # the customer page determine whether the privileges page is available
+    # without making a second request.
+    from routes.auth import MenuPrivilegeGetRequest, _menu_privileges_get
+    privilege_data = _menu_privileges_get(MenuPrivilegeGetRequest(id=target["user_id"]))
+    response["privileges"] = {
+        item["key"]: bool(item.get("active"))
+        for item in privilege_data.get("items", [])
+        if item.get("key")
+    }
+    return response
 
 
 @router.post("/page-data")
@@ -510,6 +527,34 @@ def admin_page_data(
       2) POST /api/admin/page-data {\"page\":\"customer\",\"user_id\":…} → page rows
     """
     return _page_data_payload(current_admin, body)
+
+
+@router.post("/privileges")
+def admin_privileges(
+    body: PrivilegesRequest,
+    current_admin: dict = Depends(require_super_admin),
+):
+    """Return every menu privilege for one company user as boolean and 0/1."""
+    from routes.auth import MenuPrivilegeGetRequest, _menu_privileges_get
+
+    payload = _menu_privileges_get(MenuPrivilegeGetRequest(id=body.user_id))
+    privileges = []
+    for item in payload.get("items", []):
+        active = bool(item.get("active"))
+        privileges.append({
+            "id": item.get("id"),
+            "key": item.get("key"),
+            "name": item.get("menu_name") or item.get("label") or item.get("key"),
+            "active": active,
+            "enabled": int(active),
+        })
+    return {
+        "ok": True,
+        "user_id": payload.get("user_id"),
+        "username": payload.get("username"),
+        "privileges": privileges,
+        "count": len(privileges),
+    }
 
 
 def _record_audit(**kwargs):

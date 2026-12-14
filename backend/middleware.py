@@ -1,9 +1,10 @@
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import RedirectResponse
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 
-class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+class SecurityHeadersMiddleware:
+    """Pure ASGI middleware — avoids BaseHTTPMiddleware stream body drops."""
+
     def __init__(
         self,
         app: ASGIApp,
@@ -17,7 +18,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         x_content_type_options: str = "nosniff",
         x_frame_options: str = "DENY",
     ) -> None:
-        super().__init__(app)
+        self.app = app
         self.force_https = force_https
         self.headers: dict[str, str] = {}
 
@@ -34,15 +35,39 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         if x_frame_options or frame_options:
             self.headers["X-Frame-Options"] = x_frame_options or frame_options
 
-    async def dispatch(self, request, call_next):
-        if self.force_https and request.url.scheme == "http":
-            url = request.url.replace(scheme="https")
-            return RedirectResponse(url, status_code=307)
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
 
-        response = await call_next(request)
-        for key, value in self.headers.items():
-            response.headers.setdefault(key, value)
-        return response
+        if self.force_https and scope.get("scheme") == "http":
+            # Build absolute URL for redirect.
+            host = None
+            for key, value in scope.get("headers") or []:
+                if key == b"host":
+                    host = value.decode("latin-1")
+                    break
+            path = scope.get("path") or "/"
+            qs = scope.get("query_string") or b""
+            target = f"https://{host or 'localhost'}{path}"
+            if qs:
+                target = f"{target}?{qs.decode('latin-1')}"
+            response = RedirectResponse(target, status_code=307)
+            await response(scope, receive, send)
+            return
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                existing = {k.lower() for k, _ in headers}
+                for key, value in self.headers.items():
+                    raw_key = key.lower().encode("latin-1")
+                    if raw_key not in existing:
+                        headers.append((raw_key, value.encode("latin-1")))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 
 __all__ = ["SecurityHeadersMiddleware"]

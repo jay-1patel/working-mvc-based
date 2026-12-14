@@ -40,17 +40,16 @@ _local_ce_candidates = (
     os.path.join(_models_root, "BAAI", "bge-reranker-v2-m3"),
     os.path.join(_models_root, "bge-reranker-v2-m3"),
 )
-_local_ce_path = next(
-    (
-        p for p in _local_ce_candidates
-        if os.path.isdir(p) and (
-            os.path.exists(os.path.join(p, "config.json"))
-            or os.path.exists(os.path.join(p, "model.safetensors"))
-            or os.path.exists(os.path.join(p, "pytorch_model.bin"))
-        )
-    ),
-    "",
-)
+def _has_ce_weights(path: str) -> bool:
+    # config/tokenizer alone is not enough — CrossEncoder needs weights.
+    return os.path.isdir(path) and (
+        os.path.exists(os.path.join(path, "model.safetensors"))
+        or os.path.exists(os.path.join(path, "pytorch_model.bin"))
+        or os.path.exists(os.path.join(path, "model.safetensors.index.json"))
+    )
+
+
+_local_ce_path = next((p for p in _local_ce_candidates if _has_ce_weights(p)), "")
 CROSS_ENCODER_MODEL = (
     os.getenv("CROSS_ENCODER_MODEL")
     or (_local_ce_path if _local_ce_path else _CE_HF_ID)
@@ -749,7 +748,18 @@ if hasattr(embedding_model, "get_sentence_embedding_dimension"):
 elif hasattr(embedding_model, "get_embedding_dimension"):
     EMBEDDING_DIM = embedding_model.get_embedding_dimension()
 logger.info("Loading cross-encoder reranker from %s", CROSS_ENCODER_MODEL)
-cross_encoder   = CrossEncoder(CROSS_ENCODER_MODEL)
+try:
+    cross_encoder = CrossEncoder(CROSS_ENCODER_MODEL)
+except Exception as _ce_err:
+    if CROSS_ENCODER_MODEL != _CE_HF_ID:
+        logger.warning(
+            "Local cross-encoder failed (%s); falling back to %s",
+            _ce_err,
+            _CE_HF_ID,
+        )
+        cross_encoder = CrossEncoder(_CE_HF_ID)
+    else:
+        raise
 
 
 @lru_cache(maxsize=2048)
@@ -954,10 +964,10 @@ Remember: You must output ONLY valid JSON. No markdown, no code blocks, no expla
                         extracted = ans_match.group(1)
                     if extracted and len(extracted.strip()) > 10:
                         logger.info(f"FAQ_DYNAMIC_EXTRACTED_SUCCESS | provider={name}")
-                        return {"answer": extracted.strip(), "next_actions": suggested[:2]}
+                        return {"answer": extracted.strip(), "next_actions": []}
                 if not clean_ans.startswith("{") and len(clean_ans) > 15:
                     logger.info(f"FAQ_DYNAMIC_RAW_TEXT_SUCCESS | provider={name}")
-                    return {"answer": clean_ans, "next_actions": suggested[:2]}
+                    return {"answer": clean_ans, "next_actions": []}
 
             logger.warning(
                 f"FAQ_DYNAMIC_PARSE_FAIL | provider={name} | raw[:300]={raw_response[:300]!r}"
@@ -970,9 +980,7 @@ Remember: You must output ONLY valid JSON. No markdown, no code blocks, no expla
     logger.info("FAQ_DYNAMIC_ALL_FAILED | attempting direct plain text LLM generation")
     direct_ans = await _generate_direct_llm_answer(system_prompt, user_query, context)
     if direct_ans and direct_ans.strip():
-        from routing.button_actions import get_contextual_buttons
-        ctx_actions = get_contextual_buttons(user_query, tenant_id=tenant_id, limit=3)
-        return {"answer": direct_ans.strip(), "next_actions": ctx_actions or suggested[:2]}
+        return {"answer": direct_ans.strip(), "next_actions": []}
 
     logger.warning("DIRECT_LLM_FAILED | using retrieved knowledge base fallback from database")
     if context and context.strip():
@@ -1222,13 +1230,10 @@ def _validate_faq_dynamic_result(parsed: dict, user_query: str = "", tenant_id: 
             # Prefer the registry title (canonical, <= 20 chars).
             validated.append({"id": aid[:50], "title": spec["title"][:20]})
 
-    # If LLM didn't pick any valid buttons, fall back to high-relevance contextual buttons
-    if not validated:
-        try:
-            from routing.button_actions import get_contextual_buttons
-            validated = get_contextual_buttons(user_query, tenant_id=tenant_id, limit=3)
-        except Exception as exc:
-            logger.debug(f"get_contextual_buttons failed: {exc}")
+    # Do not synthesize buttons when the LLM did not select any.  The caller
+    # may have an answer generated from a fallback path (or no grounded
+    # answer at all); keyword-based contextual suggestions are not evidence
+    # that a follow-up is relevant to that answer.
 
     return {"answer": answer[:10000], "next_actions": validated[:3]}
 
@@ -1237,15 +1242,10 @@ def _fallback_dynamic_buttons(raw_text: str, user_query: str, source_file: str =
     if not raw_text:
         raw_text = "I'm having trouble generating a response. Please try again or contact our support team."
 
-    # Tenant-aware contextual suggestions
-    try:
-        from routing.button_actions import get_contextual_buttons
-        next_actions = get_contextual_buttons(user_query, tenant_id=tenant_id, limit=3)
-    except Exception as exc:
-        logger.warning(f"Contextual button suggestion failed: {exc}")
-        next_actions = []
-
-    return {"answer": raw_text[:4000], "next_actions": next_actions[:3]}
+    # Fallback answers are not reliable enough to receive keyword-based
+    # follow-ups.  Returning no actions prevents unrelated buttons from
+    # appearing when retrieval or structured generation failed.
+    return {"answer": raw_text[:4000], "next_actions": []}
 
 
 def _build_interactive(next_actions: list[dict]) -> dict | None:
@@ -1807,6 +1807,53 @@ def _detect_destination(text: str, tenant_id: str | None = None) -> str | None:
     return names[0] if len(names) == 1 else None
 
 
+def _named_entities_in_message(message: str, tenant_id: str | None) -> list[str]:
+    """Display names of every catalog entity the current message itself names."""
+    if not message or not tenant_id:
+        return []
+    try:
+        from kb.services.kb_entities import (
+            entity_display_names,
+            named_entities,
+            tenant_entity_catalog,
+        )
+
+        catalog = tenant_entity_catalog(_resolve_tenant_id(tenant_id))
+        return entity_display_names(
+            named_entities(re.sub(r"[_-]+", " ", message), catalog), catalog
+        )
+    except Exception:
+        logger.debug("named entity detection skipped", exc_info=True)
+        return []
+
+
+def _resolve_entity_anchor(
+    *,
+    named_in_message: list[str],
+    stored_key: str,
+    stored_label: str,
+) -> tuple[list[str], str | None, bool]:
+    """Decide entity hints + anchor prepend for one message.
+
+    Priority rule: an entity named in the CURRENT message always wins.
+    The stored submenu entity anchors only entity-less follow-ups
+    ("where is it located?", topic taps). Old context must never be
+    injected into a question that names a different entity.
+
+    Returns (entity_hints, label_to_prepend_or_None, anchor_overridden).
+    """
+    named = [n for n in (named_in_message or []) if str(n or "").strip()]
+    if named:
+        overridden = bool(stored_key) and all(
+            stored_label.lower() not in n.lower() and n.lower() not in stored_label.lower()
+            for n in named
+        )
+        return named, None, overridden
+    if stored_key and stored_label:
+        return [stored_label], stored_label, False
+    return [], None, False
+
+
 async def handle_faq_query(payload: dict) -> dict:
     message = payload.get("message", "").strip()
     tenant_id = _tenant_from_payload(payload)
@@ -1947,7 +1994,7 @@ async def handle_faq_query(payload: dict) -> dict:
             anchor = " ".join(anchor_parts)
             search_query = f"{anchor} {message}"
             logger.info(f"FAQ_QUERY_ANCHORED_PACKAGE | wa_id={wa_id} | pkg='{anchor}' -> search_query='{search_query}'")
-    elif history_turns and is_follow_up:
+    elif history_turns and is_follow_up and not msg_dest:
         last_user_turn = (history_turns[-1].get("user") or "").strip()
         # Never prefix with a greeting ("Hi Custom Itinerary") — that polluted
         # retrieval and mixed brands when Active Test Tenant was set.
@@ -2002,24 +2049,42 @@ async def handle_faq_query(payload: dict) -> dict:
     # Keep free-text follow-ups on the entity the user opened, same idea as
     # package destination anchoring above.
     entity_hints: list[str] = []
+    named_in_message = _named_entities_in_message(message, tenant_id)
+    if msg_dest and msg_dest not in named_in_message:
+        named_in_message.append(msg_dest)
+    stored_key = ""
+    stored_label = ""
     if wa_id:
         try:
             try:
                 from services.menu_hierarchy import conversation_entity_prefix
             except ImportError:
                 from backend.services.menu_hierarchy import conversation_entity_prefix
-            entity_key = conversation_entity_prefix(wa_id, tenant_id)
-            if entity_key:
-                place_label = _SPIRITUAL_PLACE_QUERY.get(entity_key) or entity_key.replace("_", " ")
-                entity_hints.append(place_label)
-                if place_label.lower() not in search_query.lower():
-                    search_query = f"{place_label} {search_query}"
-                    logger.info(
-                        "FAQ_QUERY_ANCHORED_ENTITY | wa_id=%s | entity=%s -> search_query=%r",
-                        wa_id, entity_key, search_query[:160],
-                    )
+            stored_key = conversation_entity_prefix(wa_id, tenant_id) or ""
+            if stored_key:
+                stored_label = (
+                    _SPIRITUAL_PLACE_QUERY.get(stored_key)
+                    or stored_key.replace("_", " ")
+                )
         except Exception:
             logger.debug("conversation entity anchor skipped", exc_info=True)
+    entity_hints, prepend_label, anchor_overridden = _resolve_entity_anchor(
+        named_in_message=named_in_message,
+        stored_key=stored_key,
+        stored_label=stored_label,
+    )
+    if anchor_overridden:
+        logger.info(
+            "FAQ_ANCHOR_OVERRIDDEN | wa_id=%s | stored=%s | named=%s | "
+            "old context not injected",
+            wa_id, stored_key, named_in_message,
+        )
+    elif prepend_label and prepend_label.lower() not in search_query.lower():
+        search_query = f"{prepend_label} {search_query}"
+        logger.info(
+            "FAQ_QUERY_ANCHORED_ENTITY | wa_id=%s | entity=%s -> search_query=%r",
+            wa_id, stored_key, search_query[:160],
+        )
 
     # ── Retrieve relevant context from this tenant's profile, FAQ, and KB ──
     try:
@@ -2168,12 +2233,9 @@ async def handle_faq_query(payload: dict) -> dict:
             result["media_url"]  = media_url
             result["media_type"] = media_type
 
-        # Ensure interactive buttons match the tenant's context
+        # Only render buttons explicitly selected and validated for this
+        # grounded answer. Do not add keyword-based buttons as a fallback.
         interactive = _build_interactive(next_actions)
-        if not interactive:
-            from routing.button_actions import get_contextual_buttons
-            ctx_btns = get_contextual_buttons(message, tenant_id=tenant_id, limit=3)
-            interactive = _build_interactive(ctx_btns)
 
         if interactive:
             result["interactive"] = interactive
@@ -2192,12 +2254,7 @@ async def handle_faq_query(payload: dict) -> dict:
                         tenant_id, offending, message,
                     )
                     return _unknown_result(tenant_id)
-                from routing.button_actions import get_contextual_buttons
-                ctx_btns = get_contextual_buttons(message, tenant_id=tenant_id, limit=3)
                 res = {"answer": _append_signature(_polish_user_answer(direct_ans), tenant_id)}
-                interactive = _build_interactive(ctx_btns)
-                if interactive:
-                    res["interactive"] = interactive
                 return res
         except Exception as e2:
             logger.error(f"Direct LLM fallback error: {e2}")

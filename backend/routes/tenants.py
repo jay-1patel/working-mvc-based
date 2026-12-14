@@ -768,13 +768,16 @@ def _menu_live_payload(tenant_id: str) -> dict:
             detail=f"No menu profile for tenant '{tenant_id}': {exc}",
         ) from exc
 
-def _menu_shell(payload: dict) -> dict:
+def _menu_shell(payload: dict, *, live_only: bool = False) -> dict:
     """Main buttons + submenus + hierarchy tree for admin UI / page-data."""
     try:
         from services.menu_api_hierarchy import menu_shell as _hierarchy_shell
     except ImportError:
         from backend.services.menu_api_hierarchy import menu_shell as _hierarchy_shell
-    return _hierarchy_shell(payload if isinstance(payload, dict) else {})
+    return _hierarchy_shell(
+        payload if isinstance(payload, dict) else {},
+        live_only=live_only,
+    )
 
 def _publish_menu_draft(
     tenant_id: str,
@@ -899,7 +902,7 @@ def menu_list(
     """
     tenant_id, _target = resolve_panel_tenant(request, body.user_id)
     authorize_tenant_access(request, tenant_id, credentials)
-    shell = _menu_shell(_menu_live_payload(tenant_id))
+    shell = _menu_shell(_menu_live_payload(tenant_id), live_only=True)
     return {
         "ok": True,
         "tenant_id": tenant_id,
@@ -934,7 +937,7 @@ def menu_whatsapp_preview(
 
     tenant_id, _target = resolve_panel_tenant(request, body.user_id)
     authorize_tenant_access(request, tenant_id, credentials)
-    shell = _menu_shell(_menu_live_payload(tenant_id))
+    shell = _menu_shell(_menu_live_payload(tenant_id), live_only=True)
     preview = build_whatsapp_menu_screens(shell)
     return {
         "ok": True,

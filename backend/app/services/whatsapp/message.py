@@ -158,8 +158,25 @@ def _tenant_profile(wa_id: str, tenant_id: str = None):
     return tid, get_tenant_profile(tid)
 
 
+class _ServiceGuardFallthrough(Exception):
+    """Internal control flow: skip service answers, continue to KB."""
+
+
+_NAVIGATION_BUTTON_IDS = frozenset({
+    "menu_back", "menu_back_parent", "back", "back_to_menu",
+    "main_menu", "menu_main", "menu_home", "change_language",
+    "menu_change_language",
+})
+
+
 def _profile_button_status(wa_id: str, button_id: str, tenant_id: str = None) -> tuple[bool, bool, str]:
     """Return whether a current-profile button exists and can be tapped."""
+    # Navigation buttons belong to the previous screen by design; they are
+    # never in the current menu's button list and must not be rejected as
+    # "no longer available".
+    if str(button_id or "").strip().lower() in _NAVIGATION_BUTTON_IDS:
+        tid, _profile = _tenant_profile(wa_id, tenant_id)
+        return True, True, tid
     try:
         from backend.services.menu_catalog import profile_button_status
 
@@ -957,10 +974,14 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
         service_enabled, _ = _tenant_feature_enabled(wa_id or "", "offerings", tenant_id)
         from backend.services.service_answers import is_service_query
         if not service_enabled and is_service_query(user_text):
-            result["answer"] = "Service information isn't available right now. Please contact our team for help."
-            result["query_type"] = "service_unavailable"
-            _record_unanswered(tenant_id, user_text, wa_id, "service_unavailable")
-            return result
+            # Offerings are off for this tenant: the word "services" in a
+            # question (e.g. "temple services of Mallikarjuna") must not
+            # hard-refuse. Fall through to the KB answer path below.
+            logger.info(
+                "SERVICE_GUARD_FALLTHROUGH | tenant=%s | offerings off, "
+                "routing service-worded query to KB", tenant_id,
+            )
+            raise _ServiceGuardFallthrough
         service_reply = service_answers.answer_for_text(
             wa_id or "", user_text, tenant_id=tenant_id
         )
@@ -979,6 +1000,8 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
             if _btns:
                 result["interactive"] = {"type": "button", "buttons": _btns}
             return result
+    except _ServiceGuardFallthrough:
+        pass  # offerings off: continue to intent/KB handling below
     except Exception as e:
         logger.warning("Service enquiry lookup failed: %s", e)
 

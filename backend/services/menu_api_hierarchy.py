@@ -13,19 +13,27 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 
-def _clean_buttons(rows: Any) -> List[Dict[str, Any]]:
+def _clean_buttons(rows: Any, *, live_only: bool = False, features: Any = None) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     if not isinstance(rows, list):
         return out
     for row in rows:
         if not isinstance(row, dict) or row.get("__remove__"):
             continue
+        if live_only:
+            if not bool(row.get("enabled", True)):
+                continue
+            required = str(row.get("requires_feature") or "").strip()
+            if required and not bool((features or {}).get(required, False)):
+                continue
+            if not str(row.get("title") or "").strip():
+                continue
         out.append(dict(row))
     out.sort(key=lambda b: int(b.get("sort_order") or 0))
     return out
 
 
-def _clean_submenus(raw: Any) -> Dict[str, List[Dict[str, Any]]]:
+def _clean_submenus(raw: Any, *, live_only: bool = False, features: Any = None) -> Dict[str, List[Dict[str, Any]]]:
     if not isinstance(raw, dict):
         return {}
     out: Dict[str, List[Dict[str, Any]]] = {}
@@ -33,7 +41,7 @@ def _clean_submenus(raw: Any) -> Dict[str, List[Dict[str, Any]]]:
         kid = str(key or "").strip()
         if not kid:
             continue
-        out[kid] = _clean_buttons(rows)
+        out[kid] = _clean_buttons(rows, live_only=live_only, features=features)
     return out
 
 
@@ -82,13 +90,29 @@ def build_menu_hierarchy(
     return tree
 
 
-def menu_shell(payload: dict) -> dict:
+def menu_shell(payload: dict, *, live_only: bool = False) -> dict:
     """Stable API shape including main buttons, submenus, and hierarchy tree."""
     menu = payload.get("menu") if isinstance(payload, dict) else None
     if not isinstance(menu, dict):
         menu = {}
-    buttons = _clean_buttons(menu.get("buttons"))
-    submenus = _clean_submenus(menu.get("submenus"))
+    features = payload.get("features") if isinstance(payload, dict) else None
+    if hasattr(features, "model_dump"):
+        features = features.model_dump()
+    elif hasattr(features, "dict"):
+        features = features.dict()
+    buttons = _clean_buttons(menu.get("buttons"), live_only=live_only, features=features)
+    submenus = _clean_submenus(menu.get("submenus"), live_only=live_only, features=features)
+    if live_only:
+        reachable: set[str] = set()
+        pending = list(buttons)
+        while pending:
+            row = pending.pop()
+            child = str(row.get("opens_submenu") or "").strip()
+            if not child or child in reachable:
+                continue
+            reachable.add(child)
+            pending.extend(submenus.get(child) or [])
+        submenus = {key: rows for key, rows in submenus.items() if key in reachable}
     hierarchy = build_menu_hierarchy(buttons, submenus)
     return {
         "key": str(menu.get("key") or "kb_main"),

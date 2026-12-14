@@ -618,6 +618,29 @@ def _retrieve_context(query: str, k: int = None, wa_id: str = "") -> Tuple[str, 
     if not candidates:
         return "", []
 
+    # Instruction / walkthrough documents live in the same KB as real
+    # content ("HOW TO READ THIS DATASET", menu step sheets). They must
+    # never be served as answers or outrank real content.
+    _META_MARKERS = (
+        "how to read this dataset",
+        "how to read this document",
+        "dataset instructions",
+        "menu walkthrough",
+        "what opens",
+    )
+    def _is_meta_chunk(cand) -> bool:
+        text = str(cand.get("text") or "").strip().lower()
+        head = text[:200]
+        if any(marker in head for marker in _META_MARKERS):
+            return True
+        meta = cand.get("metadata") or {}
+        title = str(meta.get("title") or meta.get("name") or meta.get("source_file") or "").lower()
+        return any(marker in title for marker in _META_MARKERS)
+
+    real = [c for c in candidates if not _is_meta_chunk(c)]
+    if real:
+        candidates = real
+
     candidates.sort(key=lambda c: c["score"], reverse=True)
     top = candidates[:k]
 
@@ -1230,13 +1253,21 @@ Remember: You must output ONLY valid JSON. No markdown, no code blocks, no expla
 
     for name, url, model, api_key, api_type in providers:
         if not api_key:
+            logger.info(f"DYNAMIC_SKIP | provider={name} | no api key configured")
             continue
         try:
             raw_response = await _call_llm_provider(name, url, model, api_key, api_type, json_prompt, user_query)
+            if not str(raw_response or "").strip():
+                logger.warning(f"DYNAMIC_EMPTY | provider={name} returned empty response")
+                continue
             parsed = _parse_dynamic_json(raw_response, user_query)
             if parsed:
                 logger.info(f"DYNAMIC_SUCCESS | provider={name} | answer_length={len(parsed.get('answer', ''))} | actions={len(parsed.get('next_actions', []))}")
                 return parsed
+            logger.warning(
+                f"DYNAMIC_PARSE_FAILED | provider={name} | "
+                f"raw_start={str(raw_response)[:200]!r}"
+            )
         except Exception as e:
             logger.warning(f"DYNAMIC_FALLBACK | provider={name} failed: {e}")
             continue
@@ -1327,6 +1358,14 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
 
 
 def _parse_dynamic_json(raw_response: str, user_query: str) -> Dict | None:
+    if not raw_response:
+        return None
+
+    # Reasoning models (qwen3) may wrap output in <think>...</think>;
+    # strip it so the JSON underneath can be parsed.
+    raw_response = re.sub(
+        r"<think>.*?</think>", "", str(raw_response), flags=re.DOTALL | re.IGNORECASE
+    ).strip()
     if not raw_response:
         return None
 

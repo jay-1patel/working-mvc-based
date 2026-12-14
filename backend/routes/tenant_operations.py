@@ -78,7 +78,9 @@ def export_tenant_customers(
         raise HTTPException(status_code=422, detail="format must be csv or xlsx")
     import csv as csv_mod
 
-    from fastapi.responses import StreamingResponse
+    # Use Response (not StreamingResponse): BaseHTTPMiddleware security headers
+    # drop/reset chunked stream bodies after headers are sent.
+    from fastapi.responses import Response
 
     rows = tenant_export_customer_rows(tenant_id)
 
@@ -88,10 +90,12 @@ def export_tenant_customers(
     ]
 
     def row_values(r):
+        phone = r.get("phone") or r.get("mobile") or r.get("wa_id")
+        last_seen = r.get("last_seen") or r.get("last_active")
         return [
-            r["wa_id"], r["name"], r["phone"] or r["wa_id"], r["email"], r["city"], r["state"],
-            r["company"], r["language"],
-            r["message_count"], r["first_seen"], r["last_seen"],
+            r.get("wa_id"), r.get("name"), phone, r.get("email"), r.get("city"), r.get("state"),
+            r.get("company"), r.get("language"),
+            r.get("message_count"), r.get("first_seen"), last_seen,
         ]
 
     if format == "xlsx":
@@ -105,9 +109,8 @@ def export_tenant_customers(
             sheet.append(row_values(r))
         buf = io.BytesIO()
         workbook.save(buf)
-        buf.seek(0)
-        return StreamingResponse(
-            buf,
+        return Response(
+            content=buf.getvalue(),
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={"Content-Disposition": f'attachment; filename="customers-{tenant_id}.xlsx"'},
         )
@@ -117,9 +120,9 @@ def export_tenant_customers(
     writer.writerow(headers)
     for r in rows:
         writer.writerow(row_values(r))
-    return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type="text/csv",
+    return Response(
+        content=buf.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="customers-{tenant_id}.csv"'},
     )
 

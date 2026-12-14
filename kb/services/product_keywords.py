@@ -29,25 +29,50 @@ _STOPWORDS = {
 }
 
 
-def _load_from_db() -> set:
-    """Fetch distinct significant words from product names and categories."""
-    try:
-        from ..database import get_db_context
-    except ImportError:
-        from database import get_db_context
+def _words_from_rows(rows) -> set:
+    words = set()
+    for row in rows:
+        if isinstance(row, dict) or hasattr(row, "keys"):
+            name = row.get("name") or ""
+            category = row.get("category") or ""
+        else:
+            name = row[0] or ""
+            category = row[1] or ""
+        for token in re.findall(r"[a-zA-Z]{3,}", f"{name} {category}".lower()):
+            if token not in _STOPWORDS:
+                words.add(token)
+    return words
 
+
+def _load_from_db() -> set:
+    """Fetch distinct significant words from product names and categories.
+
+    MongoDB-only deployments read the ``products`` collection through the
+    Repository; the SQL path runs only when MongoDB is not the backend.
+    """
     words = set()
     try:
+        try:
+            from db.core import use_mongodb
+        except ImportError:
+            use_mongodb = lambda: False  # noqa: E731
+        if use_mongodb():
+            from db.mongo import Repository
+
+            rows = [
+                r for r in Repository("products").find_all({})
+                if r.get("is_active") in (1, True, "1", None)
+            ]
+            return _words_from_rows(rows)
+        try:
+            from ..database import get_db_context
+        except ImportError:
+            from database import get_db_context
         with get_db_context() as conn:
             rows = conn.execute(
                 "SELECT DISTINCT name, category FROM products WHERE is_active = 1"
             ).fetchall()
-        for row in rows:
-            name = (row["name"] if isinstance(row, dict) or hasattr(row, "keys") else row[0]) or ""
-            category = (row["category"] if isinstance(row, dict) or hasattr(row, "keys") else row[1]) or ""
-            for token in re.findall(r"[a-zA-Z]{3,}", f"{name} {category}".lower()):
-                if token not in _STOPWORDS:
-                    words.add(token)
+        words = _words_from_rows(rows)
     except Exception:
         logger.exception("PRODUCT_KEYWORDS_LOAD_FAILED | returning %d words", len(words))
     return words

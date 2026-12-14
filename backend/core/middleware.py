@@ -135,6 +135,25 @@ def _admin_password_matches(admin: dict, supplied: str) -> bool:
     return hmac.compare_digest(str(recovered), plain)
 
 
+def _reinject_request_body(request: Request, body_bytes: bytes) -> None:
+    """Replay the cached body once, then disconnect.
+
+    Nested BaseHTTPMiddleware layers poll ``receive`` while streaming the
+    response and expect ``http.disconnect``. A receive that always returns
+    ``http.request`` raises ``Unexpected message received: http.request``.
+    """
+    sent = False
+
+    async def receive():
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body_bytes or b"", "more_body": False}
+        return {"type": "http.disconnect"}
+
+    request._receive = receive
+
+
 async def _load_body_credentials(request: Request) -> None:
     """Pull username + session_id (+ optional password) from JSON/form body."""
     content_type = (request.headers.get("content-type") or "").lower()
@@ -143,10 +162,7 @@ async def _load_body_credentials(request: Request) -> None:
     except Exception:
         return
 
-    async def receive():
-        return {"type": "http.request", "body": body_bytes, "more_body": False}
-
-    request._receive = receive
+    _reinject_request_body(request, body_bytes)
 
     username = ""
     session_id = ""
@@ -173,10 +189,7 @@ async def _load_body_credentials(request: Request) -> None:
         session_id = str(form.get("session_id") or "").strip()
         password = str(form.get("password") or "").strip()
         # Re-inject raw body so downstream can still parse multipart/form.
-        async def receive_again():
-            return {"type": "http.request", "body": body_bytes, "more_body": False}
-
-        request._receive = receive_again
+        _reinject_request_body(request, body_bytes)
 
     # Robust fallback: if body_bytes is present and credentials not yet
     # resolved, attempt JSON decode (e.g. curl -d without explicit Content-Type).
@@ -361,8 +374,7 @@ async def audit_mutations_middleware(request: Request, call_next):
     else:
         try:
             body_bytes = await request.body()
-            async def receive(): return {"type": "http.request", "body": body_bytes}
-            request._receive = receive
+            _reinject_request_body(request, body_bytes)
             body_content = body_bytes.decode('utf-8')
             if "application/json" in content_type:
                 body_content = json.loads(body_content)

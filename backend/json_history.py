@@ -1,27 +1,16 @@
-"""Append every chat exchange to a per-tenant, per-day JSON file.
 
-The SQLite ``chat_history`` table stays the primary store (the admin console and
-APIs read from it). This module writes an additional, human-readable JSON audit
-trail alongside each insert, one file per tenant per calendar day:
+"""
+Append every chat exchange to a per-tenant, per-day JSON file.
 
-    <PROJECT_ROOT>/exports/logs/<tenant_id>/<YYYY-MM-DD>.json
+SQLite chat_history remains the primary store.
 
-Each file is a JSON object::
+JSON audit trail:
+    exports/logs/<tenant_id>/<YYYY-MM-DD>.json
 
-    {
-      "tenant_id": "l",
-      "date": "2026-10-16",
-      "updated_at": "2026-10-16T11:30:00",
-      "count": 3,
-      "messages": [
-        {"wa_id": "...", "sender_name": "...", "message": "...",
-         "response": "...", "route": "send2", "created_at": "..."},
-        ...
-      ]
-    }
-
-Writes are guarded by a process lock and made atomic (temp file + replace) so a
-crash mid-write cannot leave a half-written, invalid JSON file.
+Each message contains:
+    user_message: Actual incoming WhatsApp message
+    bot_response: Chatbot response
+    route: Extracted processing route
 """
 
 import json
@@ -29,6 +18,7 @@ import os
 import re
 import logging
 import threading
+
 from datetime import datetime
 
 logger = logging.getLogger("json_history")
@@ -38,19 +28,58 @@ PROJECT_ROOT = os.path.dirname(BASE_DIR)
 LOG_ROOT = os.path.join(PROJECT_ROOT, "exports", "logs")
 
 _LOCK = threading.Lock()
+
 _SAFE_TENANT = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def _safe_tenant(tenant_id: str | None) -> str:
-    """Filesystem-safe tenant folder name; unknown tenants go to `_default`."""
+    """Filesystem-safe tenant folder name."""
+
     name = _SAFE_TENANT.sub("_", (tenant_id or "").strip()) or "_default"
-    # Guard against path traversal via dots only.
+
+    # Prevent path traversal.
     name = name.strip(".") or "_default"
+
     return name
 
 
 def _file_path(tenant_id: str | None, day: str) -> str:
-    return os.path.join(LOG_ROOT, _safe_tenant(tenant_id), f"{day}.json")
+    """Return tenant-specific daily JSON file path."""
+
+    return os.path.join(
+        LOG_ROOT,
+        _safe_tenant(tenant_id),
+        f"{day}.json"
+    )
+
+
+def _extract_message_and_route(
+    message: str | None,
+    route: str | None
+) -> tuple[str, str]:
+    """
+    Extract actual user message and route.
+
+    Example:
+        Input:  [send2] Nearby Places
+        Output: ("Nearby Places", "send2")
+    """
+
+    user_message = (message or "").strip()
+    extracted_route = route or "faq"
+
+    if user_message.startswith("[") and "]" in user_message:
+
+        prefix, actual_message = user_message.split("]", 1)
+
+        parsed_route = prefix.lstrip("[").strip()
+
+        if parsed_route and extracted_route == "faq":
+            extracted_route = parsed_route
+
+        user_message = actual_message.strip()
+
+    return user_message, extracted_route
 
 
 def append_chat(
@@ -62,50 +91,164 @@ def append_chat(
     tenant_id: str | None = None,
     created_at: str | None = None,
 ) -> None:
-    """Append one exchange to the tenant's daily JSON log.
-
-    Never raises: a logging failure must not break message handling.
     """
+    Append one user-bot exchange to the tenant's daily JSON log.
+
+    Logging failures never interrupt WhatsApp message handling.
+    """
+
     try:
-        created_at = created_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        # Generate timestamp.
+        created_at = (
+            created_at
+            or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        )
+
+        # Extract date.
         day = created_at[:10]
+
+        # Extract actual user message and route.
+        user_message, route = _extract_message_and_route(
+            message,
+            route
+        )
+
+        # Create individual exchange record.
         record = {
             "wa_id": wa_id,
             "sender_name": sender_name or "",
-            "message": message,
-            "response": response,
+            "user_message": user_message,
+            "bot_response": response or "",
             "route": route,
+            "tenant_id": tenant_id,
             "created_at": created_at,
         }
+
+        # Generate tenant-specific file path.
         path = _file_path(tenant_id, day)
+
         with _LOCK:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            data = {"tenant_id": tenant_id, "date": day, "messages": []}
+
+            os.makedirs(
+                os.path.dirname(path),
+                exist_ok=True
+            )
+
+            # Default JSON structure.
+            data = {
+                "tenant_id": tenant_id,
+                "date": day,
+                "updated_at": None,
+                "count": 0,
+                "messages": []
+            }
+
+            # Load existing daily history.
             if os.path.exists(path):
+
                 try:
+
                     with open(path, "r", encoding="utf-8") as f:
                         loaded = json.load(f)
-                    if isinstance(loaded, dict) and isinstance(loaded.get("messages"), list):
+
+                    if (
+                        isinstance(loaded, dict)
+                        and isinstance(loaded.get("messages"), list)
+                    ):
                         data = loaded
+
                     elif isinstance(loaded, list):
-                        data = {"tenant_id": tenant_id, "date": day, "messages": loaded}
+                        data["messages"] = loaded
+
                 except (json.JSONDecodeError, OSError):
-                    # Corrupt file: keep a backup once, then start fresh.
+
+                    # Preserve corrupt file as backup.
                     try:
-                        os.replace(path, path + ".corrupt")
+                        os.replace(
+                            path,
+                            path + ".corrupt"
+                        )
+
                     except OSError:
-                        # deliberate: keeping a .corrupt backup is best-effort — the
-                        # fresh file is still written.
-                        logger.debug("CORRUPT_BACKUP_SKIPPED | path=%s", path, exc_info=True)
+                        logger.debug(
+                            "CORRUPT_BACKUP_SKIPPED | path=%s",
+                            path,
+                            exc_info=True
+                        )
+
+            # Normalize existing records for backward compatibility.
+            normalized_messages = []
+
+            for old_record in data.get("messages", []):
+
+                if not isinstance(old_record, dict):
+                    continue
+
+                old_record = old_record.copy()
+
+                # Support previously stored message field.
+                if "user_message" not in old_record:
+                    old_record["user_message"] = old_record.pop(
+                        "message", ""
+                    )
+
+                # Support previously stored response field.
+                if "bot_response" not in old_record:
+                    old_record["bot_response"] = old_record.pop(
+                        "response", ""
+                    )
+
+                normalized_messages.append(old_record)
+
+            data["messages"] = normalized_messages
+
+            # Append new exchange.
+            data["messages"].append(record)
+
+            # Update metadata.
             data["tenant_id"] = tenant_id
             data["date"] = day
-            data["messages"].append(record)
             data["count"] = len(data["messages"])
-            data["updated_at"] = datetime.now().isoformat(timespec="seconds")
+            data["updated_at"] = datetime.now().isoformat(
+                timespec="seconds"
+            )
 
+            # Write atomically using a temporary file.
             tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, path)
-    except Exception as e:  # pragma: no cover - best-effort audit trail
-        logger.warning(f"json_history append failed for {wa_id}: {e}")
+
+            try:
+
+                with open(tmp, "w", encoding="utf-8") as f:
+
+                    json.dump(
+                        data,
+                        f,
+                        ensure_ascii=False,
+                        indent=2
+                    )
+
+                    f.flush()
+                    os.fsync(f.fileno())
+
+                os.replace(tmp, path)
+
+            finally:
+
+                # Clean up leftover temporary file.
+                if os.path.exists(tmp):
+                    try:
+                        os.remove(tmp)
+                    except OSError:
+                        logger.debug(
+                            "TEMP_FILE_CLEANUP_FAILED | path=%s",
+                            tmp,
+                            exc_info=True
+                        )
+
+    except Exception:
+
+        logger.exception(
+            "JSON_HISTORY_APPEND_FAILED | wa_id=%s",
+            wa_id
+        )

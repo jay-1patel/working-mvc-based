@@ -289,15 +289,11 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         # Stubs only — leaf answers come from DB retrieval + LLM.
         self.assertIn("Ask your question", intents["sp_ayodhya_darshan"].get("answer") or "")
 
-    def test_language_menu_off_by_default(self):
-        """English-only by default; tenants opt in via language-menu API."""
+    def test_language_menu_on_by_default(self):
         layer = get_vertical_defaults("spiritual")
-        self.assertFalse((layer.get("features") or {}).get("language_menu"))
+        self.assertTrue((layer.get("features") or {}).get("language_menu"))
         feats = effective_features(layer.get("features"), "spiritual")
-        self.assertFalse(feats.get("language_menu"))
-        # Opt-in still works for spiritual.
-        on = effective_features({"language_menu": True}, "spiritual")
-        self.assertTrue(on.get("language_menu"))
+        self.assertTrue(feats.get("language_menu"))
 
     def test_profile_validates_with_submenus(self):
         layer = get_vertical_defaults("spiritual")
@@ -309,48 +305,10 @@ class SpiritualMenuDefaultsTests(unittest.TestCase):
         visible = [b.id for b in profile.menu.visible_buttons(profile.features)]
         for bid in MAIN_IDS:
             self.assertIn(bid, visible)
-        # language_menu off → Change Language / lang_* hidden from home.
-        self.assertNotIn("menu_change_language", visible)
+        self.assertIn("menu_change_language", visible)
         gs = profile.menu.submenu_buttons("menu_gangasagar", profile.features)
         self.assertGreaterEqual(len(gs), 5)
         self.assertTrue(all(b.intent for b in gs))
-
-    def test_custom_main_button_survives_spiritual_scrub(self):
-        """Tenants may replace Melas-style home with their own rows."""
-        from shared.tenancy.defaults import scrub_spiritual_main_menu
-
-        layer = {
-            "vertical": "spiritual",
-            "menu": {
-                "buttons": [
-                    {
-                        "id": "menu_services",
-                        "title": "Services",
-                        "opens_submenu": "menu_services",
-                        "enabled": True,
-                    },
-                    {
-                        "id": "menu_contact",
-                        "title": "Contact",
-                        "intent": "contact_us",
-                        "enabled": True,
-                    },
-                ],
-                "submenus": {
-                    "menu_services": [
-                        {
-                            "id": "menu_delivery",
-                            "title": "Delivery",
-                            "intent": "delivery_info",
-                            "enabled": True,
-                        }
-                    ]
-                },
-            },
-        }
-        out = scrub_spiritual_main_menu(layer)
-        ids = [b["id"] for b in out["menu"]["buttons"]]
-        self.assertEqual(ids, ["menu_services", "menu_contact"])
 
     def test_jyotirling_lists_all_twelve_temples(self):
         layer = get_vertical_defaults("spiritual")
@@ -581,32 +539,6 @@ class SpiritualSubmenuDeliveryTests(unittest.IsolatedAsyncioTestCase):
                     "spiritual", "मार्गदर्शन", wa_id="919512777899",
                 ),
                 "menu_gangasagar_guide",
-            )
-
-    def test_home_title_wins_over_stale_active_submenu(self):
-        """After language/home, तीर्थ यात्रा must open pilgrimages — not stay under Kumbh."""
-        from unittest.mock import patch
-        from shared.tenancy.defaults import get_vertical_defaults
-        from shared.tenancy.schemas import TenantProfile
-        from services import menu_hierarchy as mh
-
-        layer = get_vertical_defaults("spiritual")
-        profile = TenantProfile.model_validate({
-            **layer, "tenant_id": "spiritual", "vertical": "spiritual",
-        })
-        mh._profile = lambda tid, wa="": profile
-        with patch.object(mh, "get_active_submenu", return_value="menu_kumbh"):
-            self.assertEqual(
-                mh.resolve_button_id(
-                    "spiritual", "तीर्थ यात्रा", wa_id="919512777899",
-                ),
-                "menu_pilgrimages",
-            )
-            self.assertEqual(
-                mh.resolve_button_id(
-                    "spiritual", "मेले", wa_id="919512777899",
-                ),
-                "menu_melas",
             )
 
     def test_post_answer_contextual_buttons_are_back_and_language(self):

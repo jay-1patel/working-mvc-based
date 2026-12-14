@@ -71,7 +71,8 @@ ALLOWED_PRIORITIES = {"low", "normal", "high", "urgent"}
 
 class ConversationDetailRequest(BaseModel):
     wa_id: str
-    limit: int = 300
+    # Omit / null = return every turn for this wa_id.
+    limit: Optional[int] = None
 
 class ConversationsListRequest(BaseModel):
     """Body for flat POST /conversations (tenant from session)."""
@@ -80,7 +81,8 @@ class ConversationsListRequest(BaseModel):
 
 class ConversationThreadRequest(BaseModel):
     """Body for tenant-scoped thread POST (wa_id is in the path)."""
-    limit: int = 300
+    # Omit / null = return every turn for this wa_id.
+    limit: Optional[int] = None
 
 class ChatHistoryRequest(BaseModel):
     days: int = 30
@@ -233,23 +235,232 @@ _TENANT_SCOPE = _tenant_scope("ch")
 
 # ── conversation threads ──────────────────────────────────────────────────
 
+def _strip_route_prefix(raw: str) -> str:
+    text = (raw or "").strip()
+    if text.startswith("[") and "] " in text:
+        return text.split("] ", 1)[1].strip()
+    return text
+
+
+def _thread_entry(
+    *,
+    row: dict,
+    role: str,
+    name: str,
+    text: str,
+    suffix: str,
+) -> dict:
+    base_id = row.get("id")
+    return {
+        "id": f"{base_id}_{suffix}" if base_id is not None else None,
+        "turn_id": base_id,
+        "wa_id": row.get("wa_id"),
+        "role": role,
+        "name": name,
+        "text": text,
+        "message": text,
+        "route": row.get("route"),
+        "tenant_id": row.get("tenant_id"),
+        "created_at": row.get("created_at"),
+    }
+
+
 def _format_thread_messages(rows: list) -> list:
+    """Expand each chat_history turn into separate user / bot (or agent) bubbles.
+
+    User bubbles use the customer's WhatsApp display name.
+    Bot replies use name ``bot``. Human-agent replies use the agent username.
+    """
     messages = []
     for item in rows:
-        raw = item.get("message") or ""
-        item["user_message"] = (
-            raw.split("] ", 1)[1] if raw.startswith("[") and "] " in raw else raw
-        )
-        messages.append(item)
+        user_text = _strip_route_prefix(item.get("message") or "")
+        bot_text = (item.get("response") or "").strip()
+        route = str(item.get("route") or "").strip().lower()
+        sender = (item.get("sender_name") or "").strip() or str(item.get("wa_id") or "user")
+
+        # Inbox / complaint agent sends store the outbound text in both columns.
+        if route in ("agent", "complaint"):
+            text = bot_text or user_text
+            if text:
+                messages.append(
+                    _thread_entry(
+                        row=item,
+                        role="agent",
+                        name=sender or "agent",
+                        text=text,
+                        # 1_ so lexicographic id sort stays after user (0_).
+                        suffix="1_agent",
+                    )
+                )
+            continue
+
+        if user_text:
+            messages.append(
+                _thread_entry(
+                    row=item,
+                    role="user",
+                    name=sender,
+                    text=user_text,
+                    # 0_user before 1_bot if a client sorts bubble ids as strings.
+                    suffix="0_user",
+                )
+            )
+        if bot_text:
+            messages.append(
+                _thread_entry(
+                    row=item,
+                    role="bot",
+                    name="bot",
+                    text=bot_text,
+                    suffix="1_bot",
+                )
+            )
     return messages
 
-def _conversation_thread_payload(tenant_id: str, wa_id: str, limit: int) -> dict:
-    if limit > 1000:
-        raise HTTPException(status_code=422, detail="limit must be less than or equal to 1000")
+
+def _customer_name_from_rows(rows: list, wa_id: str) -> str:
+    for item in reversed(rows or []):
+        route = str(item.get("route") or "").strip().lower()
+        if route in ("agent", "complaint"):
+            continue
+        name = (item.get("sender_name") or "").strip()
+        if name:
+            return name
+    return wa_id
+
+
+def _group_thread_turns(messages: list) -> list:
+    """Group flat bubbles into turns: user message first, its replies under it.
+
+    Each turn: {turn_id, created_at, user_message, replies}
+    - user_message: the user bubble, or None for agent-only turns
+    - replies: bot/agent bubbles belonging to that query only
+    Expects ``messages`` in chronological order (oldest first, WhatsApp-style).
+    """
+    turns = []
+    by_turn = {}
+    for bubble in messages:
+        turn_id = bubble.get("turn_id")
+        turn = by_turn.get(turn_id)
+        if turn is None:
+            turn = {
+                "turn_id": turn_id,
+                "created_at": bubble.get("created_at"),
+                "user_message": None,
+                "replies": [],
+            }
+            by_turn[turn_id] = turn
+            turns.append(turn)
+        if bubble.get("role") == "user" and turn["user_message"] is None:
+            turn["user_message"] = bubble
+        else:
+            turn["replies"].append(bubble)
+    return turns
+
+
+def _merge_orphan_bot_turns(turns: list) -> list:
+    """Fold bot-only follow-up rows into the preceding user turn.
+
+    Multi-part WhatsApp replies (language confirm + menu, etc.) store the user
+    text only on the first ``chat_history`` row; later rows have an empty
+    message and a bot response. Those must stay under the user query so the
+    thread stays WhatsApp-ordered (user, then its bot replies).
+    """
+    merged: list = []
+    for turn in turns:
+        replies = turn.get("replies") or []
+        if (
+            turn.get("user_message") is None
+            and replies
+            and merged
+            and merged[-1].get("user_message") is not None
+            and all(str(r.get("role") or "") == "bot" for r in replies)
+        ):
+            merged[-1]["replies"].extend(replies)
+            continue
+        merged.append(turn)
+    return merged
+
+
+def _flatten_turns_to_messages(turns: list) -> list:
+    """Expand turns back to a flat bubble list (user then replies per turn)."""
+    messages = []
+    for turn in turns:
+        user_msg = turn.get("user_message")
+        if user_msg:
+            messages.append(user_msg)
+        messages.extend(turn.get("replies") or [])
+    return messages
+
+
+def _finalize_thread_display(turns: list) -> tuple:
+    """Stamp display ``seq`` on each bubble; build the flat ``messages`` list.
+
+    ``seq`` 0 is the top of the UI (newest turn first). Within a turn the
+    order is always user → bot/agent replies. Each turn keeps only
+    ``user_message`` + ``replies`` (no duplicate ``items`` array). Frontends
+    should bind either flat ``messages`` or each turn's user then replies —
+    not both, and never re-sort by role / ``created_at`` / raw history id.
+    """
+    seq = 0
+    flat: list = []
+    for turn in turns:
+        ordered: list = []
+        user_msg = turn.get("user_message")
+        if user_msg:
+            ordered.append(user_msg)
+        ordered.extend(turn.get("replies") or [])
+
+        stamped: list = []
+        for bubble in ordered:
+            item = dict(bubble)
+            role = str(item.get("role") or "bot")
+            item["seq"] = seq
+            # Zero-padded seq first so id ASC == on-screen order.
+            item["id"] = f"{seq:05d}_{role}"
+            stamped.append(item)
+            flat.append(item)
+            seq += 1
+
+        # Drop any leftover ``items`` key so the payload is not duplicated.
+        turn.pop("items", None)
+        if stamped and str(stamped[0].get("role") or "") == "user":
+            turn["user_message"] = stamped[0]
+            turn["replies"] = stamped[1:]
+        else:
+            turn["user_message"] = None
+            turn["replies"] = stamped
+    return turns, flat
+
+
+def _conversation_thread_payload(
+    tenant_id: str,
+    wa_id: str,
+    limit: Optional[int] = None,
+) -> dict:
+    if limit is not None:
+        if limit < 1:
+            raise HTTPException(status_code=422, detail="limit must be at least 1")
+        if limit > 1000:
+            raise HTTPException(status_code=422, detail="limit must be less than or equal to 1000")
     detail = conversation_detail(tenant_id, wa_id, limit=limit)
     if not detail.get("owned"):
         raise HTTPException(status_code=404, detail="This conversation does not belong to this tenant")
-    return {"wa_id": wa_id, "messages": _format_thread_messages(detail["messages"])}
+    rows = detail["messages"]
+    # WhatsApp order: oldest turn at top, newest at bottom. Within each turn
+    # user then bot/agent. Merge multi-part bot follow-ups under the user query
+    # so a later empty-message bot row never floats above "Hi"/"Hie".
+    chronological = _format_thread_messages(rows)
+    turns = _merge_orphan_bot_turns(_group_thread_turns(chronological))
+    turns, messages = _finalize_thread_display(turns)
+    return {
+        "wa_id": wa_id,
+        "customer_name": _customer_name_from_rows(rows, wa_id),
+        # Same as WhatsApp: top→bottom oldest→newest (or sort by seq ascending).
+        "display_order": "whatsapp_asc",
+        "messages": messages,
+        "turns": turns,
+    }
 
 def _conversations_list_payload(tenant_id: str, limit: int, search: Optional[str]) -> dict:
     """One row per customer: who they are, the last line, and the counts."""
@@ -294,7 +505,7 @@ def get_conversation_for_tenant(
     principal: dict = Depends(_require("view_inbox")),
 ):
     """Thread for the Chats panel — scoped by path tenant_id (POST)."""
-    limit = body.limit if body is not None else 300
+    limit = body.limit if body is not None else None
     return _conversation_thread_payload(tenant_id, wa_id, limit)
 
 @flat_router.post("/chat/thread")

@@ -7,7 +7,6 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from database import (
@@ -75,10 +74,11 @@ def export_leads(
             r.get("assignee"), r.get("source"), r.get("flow"),
             r.get("created_at"), r.get("updated_at"),
         ])
-    buf.seek(0)
-    return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type="text/csv",
+    # Response (not StreamingResponse): BaseHTTPMiddleware can drop stream bodies.
+    from fastapi.responses import Response
+    return Response(
+        content=buf.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": "attachment; filename=leads.csv"},
     )
 

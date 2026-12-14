@@ -7,7 +7,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from database import get_db, get_db_context, record_admin_audit_event
+from database import get_db, get_db_context, record_admin_audit_event, list_admin_records
 from db.core import unique_violation_error_types, use_mongodb
 from shared.tenancy import store as tenancy_store
 from routes.auth import get_current_admin, has_permission
@@ -58,6 +58,54 @@ class DecisionBody(BaseModel):
         if re.search(r"(?:sk_live_|sk_test_|api[_-]?key\s*[:=]|secret\s*[:=]|password\s*[:=])", value, re.IGNORECASE):
             raise ValueError("Do not include credentials or secrets in the review note")
         return value
+
+
+class UserOnboardingBody(BaseModel):
+    """Minimal identity payload used when a user is onboarded."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    username: str = Field(min_length=1, max_length=150)
+    user_id: int = Field(gt=0)
+
+    @field_validator("username")
+    @classmethod
+    def strip_username(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Username must not be empty")
+        return value
+
+
+@router.post("/api/onboarding")
+def onboard_user(
+    body: Optional[dict] = None,
+    current_admin: dict = Depends(get_current_admin),
+):
+    """Create/echo one onboarding identity, or list all onboarded users.
+
+    The no-body form is used by the customer-care onboarding screen.  Keep
+    the old body form working for clients that still submit one identity.
+    """
+    if body:
+        identity = UserOnboardingBody.model_validate(body)
+        return {"username": identity.username, "user_id": identity.user_id}
+
+    users = []
+    for admin in list_admin_records():
+        if str(admin.get("role") or "").strip() not in ("admin", "sub_admin"):
+            continue
+        try:
+            user_id = int(admin.get("id"))
+        except (TypeError, ValueError):
+            continue
+        users.append({
+            "username": str(admin.get("username") or "").strip(),
+            "user_id": user_id,
+        })
+
+    users.sort(key=lambda user: (user["username"].lower(), user["user_id"]))
+    return {"users": users, "count": len(users)}
 
 def _require_tenant_admin(admin: dict) -> str:
     """Only a tenant-bound admin with operation-management permission may request access."""

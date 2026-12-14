@@ -117,6 +117,11 @@ def search_faq_db(query: str, limit: int = 5, tenant_id: str = None) -> list:
         return [d for _, d in scored[:limit]]
 
 
+def search_source_chunks(query: str, limit: int = 5, tenant_id: str = None) -> list:
+    """Return optional structured source chunks when supported by the store."""
+    return []
+
+
 def search_knowledge_base_db(query: str, limit: int = 5, tenant_id: str = None) -> list:
     words = [w for w in _re.findall(r"[a-zA-Z]{2,}", query.lower())]
     if not words:

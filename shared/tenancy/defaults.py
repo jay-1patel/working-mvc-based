@@ -2262,9 +2262,15 @@ def foreign_vertical_menu_button_ids(vertical: str | None) -> set[str]:
 
 
 def foreign_vertical_default_button_titles(vertical: str | None) -> Dict[str, str]:
-    """Foreign default button id → its canned title (for contamination checks)."""
+    """Foreign default button id → one canned title (first seen; for tests/docs)."""
+    multi = foreign_vertical_default_button_title_sets(vertical)
+    return {bid: sorted(titles)[0] for bid, titles in multi.items() if titles}
+
+
+def foreign_vertical_default_button_title_sets(vertical: str | None) -> Dict[str, set[str]]:
+    """Foreign default button id → all canned titles used by other vertical kits."""
     own = _vertical_default_button_ids(vertical or "generic")
-    out: Dict[str, str] = {}
+    out: Dict[str, set[str]] = {}
     for other, layer in VERTICAL_DEFAULTS.items():
         if other == (vertical or "generic"):
             continue
@@ -2279,8 +2285,8 @@ def foreign_vertical_default_button_titles(vertical: str | None) -> Dict[str, st
             if bid in own:
                 continue
             title = str(b.get("title") or "").strip()
-            if title and bid not in out:
-                out[bid] = title
+            if title:
+                out.setdefault(bid, set()).add(title)
     return out
 
 
@@ -2345,6 +2351,23 @@ def scrub_spiritual_main_menu(layer: Dict[str, Any]) -> Dict[str, Any]:
     return layer
 
 
+_MENU_TITLE_EMOJI_RE = re.compile(
+    "["
+    "\U0001F300-\U0001FAFF"
+    "\U00002600-\U000027BF"
+    "\U0000FE00-\U0000FE0F"
+    "\U0000200D"
+    "]+",
+    flags=re.UNICODE,
+)
+
+
+def _normalize_menu_button_title(title: str | None) -> str:
+    """Strip emoji / zero-width joiners so '🛍️ View Products' == 'View Products'."""
+    cleaned = _MENU_TITLE_EMOJI_RE.sub(" ", str(title or ""))
+    return " ".join(cleaned.split()).casefold()
+
+
 def scrub_foreign_vertical_artifacts(layer: Dict[str, Any], vertical: str | None = None) -> Dict[str, Any]:
     """Drop menu rows / intents that only exist on other vertical kits.
 
@@ -2356,22 +2379,52 @@ def scrub_foreign_vertical_artifacts(layer: Dict[str, Any], vertical: str | None
     PDF-extracted rows that reuse a foreign id but keep a custom title
     (e.g. dealer "Why Us") are kept — only canned foreign titles are
     treated as contamination. Location / nearest-branch rows are always dropped.
+
+    Emoji / icon prefixes on canned titles (``🛍️ View Products``) still count
+    as contamination — otherwise spiritual menus keep ecommerce browse rows.
     """
     vert = str(vertical or layer.get("vertical") or "generic")
     drop_buttons = foreign_vertical_menu_button_ids(vert)
-    foreign_titles = foreign_vertical_default_button_titles(vert)
+    foreign_title_sets = foreign_vertical_default_button_title_sets(vert)
     drop_intents = foreign_vertical_intent_names(vert) | _LOCATION_MENU_INTENT_NAMES
+    # Common browse paraphrases that still mean the foreign kit row.
+    _BROWSE_ALIASES = {
+        "menu_properties": frozenset({
+            "explore properties", "view properties", "our properties", "properties",
+        }),
+        "menu_products": frozenset({
+            "view products", "browse products", "our products", "products",
+            "all products",
+        }),
+        "menu_services": frozenset({
+            "our services", "view services", "browse services", "services",
+        }),
+        "menu_packages": frozenset({
+            "packages", "our packages", "tour packages", "browse packages",
+        }),
+    }
 
     def _is_foreign_contamination(button: Dict[str, Any]) -> bool:
         bid = str(button.get("id") or "")
         if bid not in drop_buttons:
             return False
-        canned = (foreign_titles.get(bid) or "").strip().casefold()
-        title = str(button.get("title") or "").strip().casefold()
-        # Custom PDF title on a reused id → keep. Exact canned kit title → drop.
-        if canned and title and title != canned:
-            return False
-        return True
+        title = _normalize_menu_button_title(button.get("title") or "")
+        canned_norms = {
+            _normalize_menu_button_title(t)
+            for t in (foreign_title_sets.get(bid) or set())
+        }
+        canned_norms.discard("")
+        # Custom PDF title on a reused id → keep (e.g. dealer "Why Us").
+        # Exact canned kit title (emoji-stripped) or known browse alias → drop.
+        if title and title in canned_norms:
+            return True
+        if title and title in (_BROWSE_ALIASES.get(bid) or ()):
+            return True
+        if not title:
+            return True
+        if not canned_norms and bid in drop_buttons:
+            return True
+        return False
 
     menu = layer.get("menu")
     if isinstance(menu, dict) and isinstance(menu.get("buttons"), list):

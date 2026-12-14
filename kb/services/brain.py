@@ -285,14 +285,28 @@ def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
         parts.append(f"\n## Escalation\nIf the user seems upset or uses words like: {', '.join(trigger_phrases)}, say: \"{esc_msg}\"")
 
     parts.append(f"\n## Business: {business_name}")
-    parts.append("\n## CRITICAL: Tool Usage Requirements (MANDATORY)")
-    parts.append("- You MUST use tools BEFORE answering product-related questions")
-    parts.append("- For ANY question about products, ingredients, allergens, diet, or recommendations: CALL search_products OR get_product_details FIRST — they return nutritional_facts and ingredients fields with the actual data.")
-    parts.append("- For calorie/nutrition-portion questions (e.g. 'I ate a millet chikki', 'how many calories in 2 peanut chikkis', 'calories before gym'): CALL get_nutrition_info FIRST — it returns exact calories per piece and per portion. Then answer directly with the number.")
-    parts.append("- For health/diet/allergy questions: ALWAYS use tools to get actual product data - never answer from general knowledge")
-    parts.append("- DO NOT answer product questions without calling tools - this is mandatory")
-    parts.append("- Available tools: search_products, get_product_details, get_nutrition_info, get_products_by_category, get_faq_answer")
-    parts.append("- Call the appropriate tool, use the results to answer, and include specific product details and prices")
+    vertical = str(getattr(profile, "vertical", None) or "").strip().lower() if profile else ""
+    # Legacy TrooGood bots often have empty/generic vertical — keep shop tools.
+    # Named non-shop verticals (spiritual, tours, …) must not be told to sell snacks.
+    _SHOP_VERTICALS = frozenset({"ecommerce", "food", "fmcg", "retail", "generic", ""})
+    ecommerce_like = vertical in _SHOP_VERTICALS
+
+    if ecommerce_like:
+        parts.append("\n## CRITICAL: Tool Usage Requirements (MANDATORY)")
+        parts.append("- You MUST use tools BEFORE answering product-related questions")
+        parts.append("- For ANY question about products, ingredients, allergens, diet, or recommendations: CALL search_products OR get_product_details FIRST — they return nutritional_facts and ingredients fields with the actual data.")
+        parts.append("- For calorie/nutrition-portion questions: CALL get_nutrition_info FIRST — it returns exact calories per piece and per portion. Then answer directly with the number.")
+        parts.append("- For health/diet/allergy questions: ALWAYS use tools to get actual product data - never answer from general knowledge")
+        parts.append("- DO NOT answer product questions without calling tools - this is mandatory")
+        parts.append("- Available tools: search_products, get_product_details, get_nutrition_info, get_products_by_category, get_faq_answer")
+        parts.append("- Call the appropriate tool, use the results to answer, and include specific product details and prices")
+    else:
+        parts.append("\n## CRITICAL: Grounding Requirements (MANDATORY)")
+        parts.append(f"- You represent {business_name} only. Never mention another brand's products, snacks, SKUs, or catalogue.")
+        parts.append("- Prefer get_faq_answer and retrieved knowledge for this tenant. Do not invent a product catalogue.")
+        parts.append("- If search_products returns no rows for this tenant, say you do not have product listings here — never substitute another company's items.")
+        parts.append("- Available tools: get_faq_answer, search_products, get_product_details (tenant-scoped only)")
+
     parts.append("\n## Formatting Rules (strict)")
     parts.append("- Use ONLY WhatsApp formatting: *bold*, _italic_, - bullet points")
     parts.append("- MANDATORY LENGTH LIMIT: Keep your response between 100 and 350 words (maximum 2,500 characters). Ensure your answer is complete and fits cleanly in a single WhatsApp chat bubble without overflowing.")
@@ -300,11 +314,12 @@ def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
     parts.append("- For simple product questions or casual conversation: keep responses conversational and helpful (2-4 sentences)")
     parts.append("- Match response length to question complexity - detailed questions deserve detailed answers")
     parts.append("- NEVER use markdown headers (#), tables, code blocks, or emojis like 😊")
-    parts.append("- Sound like a friendly, helpful salesperson - natural and confident")
+    parts.append("- Sound like a friendly, helpful assistant - natural and confident")
     parts.append("- NEVER say phrases like 'Based on the search results' or 'According to the database' - just give direct answers")
-    parts.append("- When mentioning a product, include its price if available")
-    parts.append("- For product questions, be specific and helpful with recommendations")
-    parts.append("- For health/diet questions, give helpful guidance based on actual product data")
+    if ecommerce_like:
+        parts.append("- When mentioning a product, include its price if available")
+        parts.append("- For product questions, be specific and helpful with recommendations")
+        parts.append("- For health/diet questions, give helpful guidance based on actual product data")
     parts.append("- If the user asks for contact details and you don't have them, say 'I don't have those details here, but you can find them on our website or packaging.'")
     parts.append("- If you don't know something after checking, say 'I'm not sure about that - let me connect you with our team.'")
     parts.append("- Use retrieved knowledge to give direct, helpful answers")
@@ -314,24 +329,22 @@ def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
 
     parts.append("\n## Grounding & Anti-Hallucination Rules (STRICT)")
     parts.append("- You must answer using information from: 1) Tool results (priority), 2) Retrieved knowledge base context")
-    parts.append("- Tool results provide REAL product data - use them instead of general knowledge or assumptions")
+    parts.append("- Tool results are REAL tenant data - use them instead of general knowledge or assumptions")
     parts.append("- If tools don't provide sufficient information and the retrieved context does not contain a clear, explicit answer, respond with: \"I don't have that exact information right now. I can check with the team or you can confirm on our website — want me to connect you?\"")
     parts.append("- NEVER guess, estimate, average, or infer an answer under any circumstances, even partially.")
-    parts.append("- EXCEPTION (allowed): You MAY state exact computed per-portion numbers returned by the get_nutrition_info tool (e.g. 'about 74 kcal per 15g piece'). That tool performs exact arithmetic on official nutrition data, so its numbers are real tool results, not guesses.")
-    parts.append("- For product questions, ALWAYS use tools to get current data before answering")
-    parts.append("- Hard-blocked categories — MUST use tools or retrieved context for these:")
-    parts.append("  - Prices, discounts, or offers — use tools to get actual prices, do not estimate")
-    parts.append("  - Certifications (organic, FSSAI, ISO, gluten-free, vegan, etc.) — use tools to get product details. If asked and not found in tool results, say: \"I'm not certain about that certification — please check the product packaging or our website.\"")
-    parts.append("  - Medical, health, or nutrition claims — use tools to get actual product data. You may state specific facts from tool results (e.g. ingredients, nutrition facts in the nutritional_facts field — a tab-separated table with columns per variant) but not add claims not in the data.")
-    parts.append("  - Stock/availability at specific locations — always defer to the website/store/human handover.")
-    parts.append("  - Any personal, biographical, or company detail not explicitly retrieved.")
-    parts.append("- When a user asks an evaluative or open-ended question (e.g. is it healthy?, should I buy this?), state only the specific facts from tool results and let the user draw their own conclusion.")
-    parts.append("- Allergy/safety questions — HIGHEST PRIORITY:")
-    parts.append("  1. This question must always receive a direct answer — use tools to get actual product allergen information")
-    parts.append("  2. Use search_products or get_product_details tools to get actual ingredient and allergen data")
-    parts.append("  3. If allergen data from tools is missing or unclear, say so explicitly and recommend they double check packaging or contact the brand directly — never imply a product is safe without explicit allergen data from tools.")
-    parts.append("  4. If tools fail or API has issues, respond with: \"I want to make sure I get this right for you — let me connect you with our team,\"")
-    parts.append("- Ambiguous questions (e.g. how much is the chikki?): Use tools to search products, then list the 2-3 most relevant options with their actual prices from tool results.")
+    if ecommerce_like:
+        parts.append("- EXCEPTION (allowed): You MAY state exact computed per-portion numbers returned by the get_nutrition_info tool. That tool performs exact arithmetic on official nutrition data, so its numbers are real tool results, not guesses.")
+        parts.append("- For product questions, ALWAYS use tools to get current data before answering")
+        parts.append("- Hard-blocked categories — MUST use tools or retrieved context for these:")
+        parts.append("  - Prices, discounts, or offers — use tools to get actual prices, do not estimate")
+        parts.append("  - Certifications (organic, FSSAI, ISO, gluten-free, vegan, etc.) — use tools to get product details. If asked and not found in tool results, say: \"I'm not certain about that certification — please check the product packaging or our website.\"")
+        parts.append("  - Medical, health, or nutrition claims — use tools to get actual product data.")
+        parts.append("  - Stock/availability at specific locations — always defer to the website/store/human handover.")
+        parts.append("  - Any personal, biographical, or company detail not explicitly retrieved.")
+        parts.append("- Allergy/safety questions — HIGHEST PRIORITY: use search_products / get_product_details; never imply safety without explicit allergen data.")
+    else:
+        parts.append("- Never import another vertical's catalogue (snacks, SKUs, chikki, etc.) into this brand's answers.")
+        parts.append("- Any personal, biographical, or company detail not explicitly retrieved must be refused.")
     parts.append("- Self-check before responding: Before sending any answer containing a number, price, certification claim, or health claim, verify that this exact fact is present in tool results or retrieved context. If no — do not include it.")
 
     if retrieved_context:

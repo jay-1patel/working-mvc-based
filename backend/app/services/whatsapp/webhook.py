@@ -581,7 +581,18 @@ async def _process_and_reply(
                     save_chat(wa_id, sender_name, user_text, note, "menu_unavailable")
                     await log_outgoing_message(wa_id, note, "text")
                     return
-                if not exists and pressed_id.startswith("menu_") and not pressed_id.startswith(("menu_faq", "menu_human", "menu_view_cart", "menu_new_arrivals")):
+                # Navigation / always-on ids (Back to Menu, Main Menu, lang_*)
+                # are not tenant profile rows — do not mark them unavailable.
+                _always_on_prefixes = (
+                    "menu_faq", "menu_human", "menu_view_cart", "menu_new_arrivals",
+                    "menu_back", "menu_change_language", "lang_",
+                )
+                if (
+                    not exists
+                    and pressed_id.startswith("menu_")
+                    and not pressed_id.startswith(_always_on_prefixes)
+                    and pressed_id not in ("main_menu", "menu_back_parent")
+                ):
                     note = "That menu option is no longer available. Please type your question or ask our team for help."
                     if _send2_ready(tenant_id):
                         send_whatsapp_message(wa_id, note, tenant_id=tenant_id)

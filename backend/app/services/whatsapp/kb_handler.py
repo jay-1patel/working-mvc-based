@@ -751,10 +751,10 @@ async def handle_kb_query(
         set_state(wa_id, UserState.BROWSING_CATEGORIES)
         sent = False
         if can_send_whatsapp:
-            logger.info(f"SENDING_PRODUCTS | to={wa_id} | action=PRODUCTS")
+            logger.info(f"SENDING_PRODUCTS | to={wa_id} | action=PRODUCTS | tenant={tenant_id}")
             try:
                 from backend.app.services.whatsapp.kb_sender import send_products_by_category
-                sent = bool(send_products_by_category(wa_id))
+                sent = bool(send_products_by_category(wa_id, tenant_id=tenant_id))
             except Exception as e:
                 logger.error(f"Failed to send products list to {wa_id}: {e}")
         response_text = "📋 Here are our products."

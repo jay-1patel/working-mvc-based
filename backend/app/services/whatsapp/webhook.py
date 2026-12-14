@@ -581,7 +581,18 @@ async def _process_and_reply(
                     save_chat(wa_id, sender_name, user_text, note, "menu_unavailable")
                     await log_outgoing_message(wa_id, note, "text")
                     return
-                if not exists and pressed_id.startswith("menu_") and not pressed_id.startswith(("menu_faq", "menu_human", "menu_view_cart", "menu_new_arrivals")):
+                # Runtime chrome / legacy aliases are not profile rows. Rejecting
+                # them here made spiritual "Back to Menu" (menu_back) return
+                # menu_unavailable before menu_hierarchy could reopen the submenu.
+                _MENU_GATE_ALLOW_MISSING = frozenset({
+                    "menu_faq", "menu_human", "menu_view_cart", "menu_new_arrivals",
+                    "menu_back", "menu_back_parent", "main_menu",
+                })
+                if (
+                    not exists
+                    and pressed_id.startswith("menu_")
+                    and pressed_id not in _MENU_GATE_ALLOW_MISSING
+                ):
                     note = "That menu option is no longer available. Please type your question or ask our team for help."
                     if _send2_ready(tenant_id):
                         send_whatsapp_message(wa_id, note, tenant_id=tenant_id)

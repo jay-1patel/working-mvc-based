@@ -160,6 +160,110 @@ class WhatsAppRoutingDedupTests(unittest.IsolatedAsyncioTestCase):
         )
         pipeline.assert_not_awaited()
 
+    async def test_menu_back_not_gated_as_unavailable(self):
+        """Post-answer menu_back is runtime chrome — must reach submenu handler."""
+        from contextlib import ExitStack
+
+        message = {
+            "type": "interactive",
+            "interactive": {
+                "type": "button_reply",
+                "button_reply": {"id": "menu_back", "title": "Back to Menu"},
+            },
+        }
+        sub_result = {
+            "handled": True,
+            "action": "submenu",
+            "submenu_id": "menu_nt_kedarnath",
+            "trigger": "menu_back",
+        }
+        with ExitStack() as stack:
+            stack.enter_context(patch(
+                "shared.tenancy.resolver.resolve_effective_tenant_id",
+                return_value="spiritual",
+            ))
+            stack.enter_context(patch.object(
+                webhook_router, "_is_handover_active", return_value=False,
+            ))
+            stack.enter_context(patch.object(
+                webhook_router, "_wants_human_agent", return_value=False,
+            ))
+            stack.enter_context(patch(
+                "backend.services.flow_runner.is_running", return_value=False,
+            ))
+            stack.enter_context(patch.object(
+                webhook_router, "_is_doc_button_reply", return_value=False,
+            ))
+            # Not a profile row — old gate wrongly treated this as menu_unavailable.
+            stack.enter_context(patch(
+                "backend.services.menu_catalog.profile_button_status",
+                return_value=(False, False),
+            ))
+            stack.enter_context(patch(
+                "backend.services.flow_runner.flow_for_button", return_value=None,
+            ))
+            stack.enter_context(patch(
+                "backend.services.conversation_language.handle_language_action",
+                new_callable=AsyncMock,
+                return_value=None,
+            ))
+            stack.enter_context(patch(
+                "backend.services.conversation_language.prompt_language_if_needed",
+                new_callable=AsyncMock,
+                return_value=None,
+            ))
+            submenu = stack.enter_context(patch(
+                "backend.services.menu_hierarchy.handle_submenu_action",
+                new_callable=AsyncMock,
+                return_value=sub_result,
+            ))
+            stack.enter_context(patch(
+                "routing.message._menu_as_stored_text",
+                return_value="*Kedarnath*\nDarshan",
+            ))
+            stack.enter_context(patch("routing.database.touch_customer"))
+            stack.enter_context(patch.object(
+                webhook_router, "log_incoming_message", new_callable=AsyncMock,
+            ))
+            stack.enter_context(patch.object(
+                webhook_router, "log_outgoing_message", new_callable=AsyncMock,
+            ))
+            save = stack.enter_context(patch.object(webhook_router, "save_chat"))
+            stack.enter_context(patch.object(webhook_router, "log_webhook"))
+            stack.enter_context(patch.object(
+                webhook_router, "_send2_ready", return_value=True,
+            ))
+            stack.enter_context(patch.object(
+                webhook_router, "send_whatsapp_message",
+            ))
+            pipeline = stack.enter_context(patch.object(
+                webhook_router, "process_message", new_callable=AsyncMock,
+            ))
+            stack.enter_context(patch(
+                "services.whatsapp_sender.begin_capture", return_value=None,
+            ))
+            stack.enter_context(patch(
+                "services.whatsapp_sender.drain_captured",
+                return_value=[{"type": "text", "text": "*Kedarnath*\nDarshan"}],
+            ))
+            stack.enter_context(patch("services.whatsapp_sender.end_capture"))
+            await webhook_router._process_and_reply(
+                "918690983030",
+                "Harsh",
+                "Back to Menu",
+                "interactive",
+                message,
+                "wamid.menu-back",
+                tenant_id="spiritual",
+            )
+
+        submenu.assert_awaited_once()
+        pipeline.assert_not_awaited()
+        save.assert_called()
+        saved_routes = [c.args[4] for c in save.call_args_list if len(c.args) > 4]
+        self.assertNotIn("menu_unavailable", saved_routes)
+        self.assertIn("submenu", saved_routes)
+
     async def test_webhook_claims_repeated_meta_message_only_once(self):
         request = SimpleNamespace()
         request.body = AsyncMock(return_value=json.dumps({

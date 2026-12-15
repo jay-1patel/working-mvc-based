@@ -122,9 +122,9 @@ KB_KEYWORDS = [
     # Shelf life / storage / certifications
     "shelf life", "expiry", "expire", "expiration", "best before", "storage",
     "certified", "certification", "fssai", "gmp", "iso", "halal", "approval", "test report",
-    #products
-    "view products","show products","product list",
-    "about company","about troogood","about us",
+    # Catalogue browse ("view products" / product list) is claimed by
+    # offerings_flow before FAQ/KB — do not keyword-force it into kb.
+    "about company","about us","brand story",
 ]
 
 
@@ -330,11 +330,10 @@ EXACT_MATCHES = {
     "how to store": "kb",
     "brand story": "kb",
     "about company": "kb",
-    "view products": "kb",
+    # "view products" intentionally omitted — offerings_flow owns catalogue browse
     "tell me about": "kb",
     "explain": "kb",
-    "about troogood": "kb",
-    "about company": "kb",
+    "brand story": "kb",
 }
 
 

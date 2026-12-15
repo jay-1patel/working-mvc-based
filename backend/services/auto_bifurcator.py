@@ -45,7 +45,6 @@ from shared.tenancy import schemas as tenancy_schemas
 from shared.tenancy import store as tenancy_store
 from shared.tenancy.defaults import get_vertical_defaults
 from shared.tenancy.merge import merge_menu_buttons_additive
-from shared.tenancy.paths import BACKEND_CLIENTS_DIR
 from services.kit_profile_extract import (
     fields_to_brand_bundle,
     merge_operations_into_draft,
@@ -1668,7 +1667,7 @@ class AutoBifurcator:
                     "real_estate": sum(1 for w in ("property", "bhk", "villa", "penthouse", "rera", "carpet area") if w in full_sample),
                     "tours_travel": sum(1 for w in ("flight", "tour", "itinerary", "visa", "holiday") if w in full_sample),
                     "it_software": sum(1 for w in ("software", "devops", "tech stack", "fastapi", "react", "kubernetes", "flutter") if w in full_sample),
-                    "ecommerce": sum(1 for w in ("sku", "cart", "warranty", "cod", "chikki") if w in full_sample),
+                    "ecommerce": sum(1 for w in ("sku", "cart", "warranty", "cod", "checkout") if w in full_sample),
                     "healthcare": sum(1 for w in ("clinic", "doctor", "hospital", "patient", "consultation fee") if w in full_sample),
                     "banking": sum(1 for w in ("credit card", "atm", "ifsc", "savings account") if w in full_sample),
                     "finance": sum(1 for w in ("gst", "itr", "gold loan", "two-wheeler loan", "nbfc") if w in full_sample),
@@ -3589,23 +3588,12 @@ class AutoBifurcator:
         faqs_saved = self._save_faq_pairs(faqs_publishable, source_file=kb_source)
         summary["faqs_saved"] = faqs_saved
 
-        # 3.7 Write Knowledge Base Markdown Files & Build Vector Embeddings
-        knowledge_dir = BACKEND_CLIENTS_DIR / tenant_id / "knowledge"
-        knowledge_dir.mkdir(parents=True, exist_ok=True)
-
+        # 3.7 Index knowledge into MongoDB + FAISS only (no data/tenants disk dump).
         articles = bifurcation.get("knowledge_articles", []) or []
         all_chunks_to_index: List[str] = []
 
         for idx, art in enumerate(articles):
-            title = art.get("title", f"Knowledge Article {idx+1}")
-            md_content = art.get("markdown_content", "")
-            file_slug = f"{idx+1:02d}_{_slugify(title)}.md"
-            target_path = knowledge_dir / file_slug
-            try:
-                target_path.write_text(md_content, encoding="utf-8")
-            except Exception as e:
-                logger.warning("Could not write knowledge file %s: %s", target_path, e)
-
+            md_content = art.get("markdown_content", "") or ""
             sections = md_content.split("\n## ")
             for sec in sections:
                 if sec.strip():

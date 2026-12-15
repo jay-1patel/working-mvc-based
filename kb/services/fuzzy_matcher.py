@@ -410,10 +410,10 @@ def get_product_variants_suggestions(base_query: str, product_id: int = None) ->
     """
     Get variant suggestions when user searches for a product base.
 
-    Example: User searches "chikki" → suggests "Original Millet Chikki", "Peanut Chikki", etc.
+    Example: User searches a base product word → suggests matching catalogue variants from the DB.
 
     Args:
-        base_query: Base product name (e.g., "chikki", "spread")
+        base_query: Base product name (e.g., a category or short product keyword)
         product_id: Optional specific product ID for variant matching
 
     Returns:
@@ -461,7 +461,7 @@ def _determine_variant_type(product_name: str) -> str:
     Returns:
         str: Variant type (flavor, size, category, etc.)
     """
-    flavor_keywords = ["peanut", "pistachio", "almond", "cashew", "coconut", "original", "classic"]
+    flavor_keywords = ["original", "classic", "signature", "premium", "standard"]
     size_keywords = ["mini", "regular", "large", "family", "pack"]
 
     product_lower = product_name.lower()

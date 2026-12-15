@@ -245,7 +245,12 @@ def _tenant_contact_details(profile) -> Dict:
 def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
     profile = _get_tenant_profile(wa_id)
     business_name = get_brand_name(wa_id, profile=profile)
-    personality = get_personality()
+    personality = get_personality() or ""
+    # bot_config personality may still embed the global BUSINESS_NAME — rewrite
+    # to this tenant's brand so RAG answers do not speak for the wrong company.
+    if BUSINESS_NAME and business_name and BUSINESS_NAME != business_name:
+        personality = personality.replace(BUSINESS_NAME, business_name)
+    personality = personality.replace("{BUSINESS_NAME}", business_name)
     guardrails = get_guardrails()
 
     # Identity first so per-tenant prompts never share a cache key prefix,
@@ -295,7 +300,7 @@ def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
         parts.append("\n## CRITICAL: Tool Usage Requirements (MANDATORY)")
         parts.append("- You MUST use tools BEFORE answering product-related questions")
         parts.append("- For ANY question about products, ingredients, allergens, diet, or recommendations: CALL search_products OR get_product_details FIRST — they return nutritional_facts and ingredients fields with the actual data.")
-        parts.append("- For calorie/nutrition-portion questions: CALL get_nutrition_info FIRST — it returns exact calories per piece and per portion. Then answer directly with the number.")
+        parts.append("- For calorie/nutrition-portion questions (e.g. 'calories in 2 pieces', 'nutrition for 100g', 'calories before gym'): CALL get_nutrition_info FIRST — it returns exact calories per piece and per portion. Then answer directly with the number.")
         parts.append("- For health/diet/allergy questions: ALWAYS use tools to get actual product data - never answer from general knowledge")
         parts.append("- DO NOT answer product questions without calling tools - this is mandatory")
         parts.append("- Available tools: search_products, get_product_details, get_nutrition_info, get_products_by_category, get_faq_answer")
@@ -342,6 +347,9 @@ def _build_system_prompt(retrieved_context: str = "", wa_id: str = "") -> str:
         parts.append("  - Stock/availability at specific locations — always defer to the website/store/human handover.")
         parts.append("  - Any personal, biographical, or company detail not explicitly retrieved.")
         parts.append("- Allergy/safety questions — HIGHEST PRIORITY: use search_products / get_product_details; never imply safety without explicit allergen data.")
+        parts.append("- When a user asks an evaluative or open-ended question (e.g. is it healthy?, should I buy this?), state only the specific facts from tool results and let the user draw their own conclusion.")
+        parts.append("- Ambiguous questions (e.g. how much is it?): Use tools to search products, then list the 2-3 most relevant options with their actual prices from tool results.")
+        parts.append("- NEVER invent product names, prices, or a catalogue. If tools/retrieval return no products for this tenant, say you do not have a product list available — do not invent snacks or other items from general knowledge.")
     else:
         parts.append("- Never import another vertical's catalogue (snacks, SKUs, chikki, etc.) into this brand's answers.")
         parts.append("- Any personal, biographical, or company detail not explicitly retrieved must be refused.")
@@ -409,11 +417,12 @@ def _score_faq(faq: Dict, query_tokens: List[str]) -> float:
     return score
 
 
-def _format_kb_candidates(kb_results, faiss_results, query: str, k: int):
+def _format_kb_candidates(kb_results, faiss_results, query: str, k: int, tenant_id: str = ""):
     import re as _re
     query_tokens = _tokenize(query)
     seen_ids = set()
     candidates = []
+    tid = str(tenant_id or "").strip()
 
     for doc in (kb_results or [])[:k]:
         doc_id = doc.get("id")
@@ -488,6 +497,10 @@ def _format_kb_candidates(kb_results, faiss_results, query: str, k: int):
             if not row:
                 continue
             doc = dict(row)
+            row_tid = str(doc.get("tenant_id") or "").strip()
+            # Defense in depth: never hydrate another tenant's document body.
+            if tid and row_tid and row_tid != tid:
+                continue
             chunks_json = doc.get("chunks_json")
             content = doc.get("content", "")
 
@@ -593,7 +606,7 @@ def _retrieve_context(query: str, k: int = None, wa_id: str = "") -> Tuple[str, 
     # ---- Source 2: Knowledge base ----
     kb_results = search_knowledge_base_db(query, limit=k, tenant_id=tenant_id)
     faiss_results = search_kb_faiss(query, limit=k, tenant_id=tenant_id)
-    for doc in _format_kb_candidates(kb_results, faiss_results, query, k):
+    for doc in _format_kb_candidates(kb_results, faiss_results, query, k, tenant_id=tenant_id or ""):
         candidates.append({
             "text": doc["text"],
             "score": doc["score"],
@@ -967,6 +980,54 @@ def process_with_brain(
                 is_escalation = True
                 break
 
+    # Refuse when retrieval found nothing — never invent a catalogue / FAQ.
+    if not (retrieved_context or "").strip() and not is_escalation:
+        refuse = (
+            "I don't have enough information in this tenant's knowledge base "
+            "to answer that accurately."
+        )
+        logger.info(
+            "BRAIN_NO_RETRIEVAL | wa=%s | q=%r",
+            wa_id, (user_message or "")[:80],
+        )
+        return {
+            "success": True,
+            "answer": refuse,
+            "sources": [],
+            "confidence": "low",
+            "is_escalation": False,
+            "tools_used": [],
+            "media_url": None,
+        }
+
+    # Browse / product-list asks must not invent SKUs when catalogue is empty.
+    _browse = re.search(
+        r"\b(view products?|show products?|product list|browse products?|"
+        r"our products?|catalogue|catalog)\b",
+        (user_message or ""),
+        re.I,
+    )
+    if _browse:
+        has_product = any((s.get("source") == "product") for s in (sources or []))
+        if not has_product:
+            refuse = (
+                "I don't have a product catalogue available for this brand right now. "
+                "Please ask about a specific topic from the menu, or contact support."
+            )
+            logger.info(
+                "BRAIN_BROWSE_NO_PRODUCTS | wa=%s | q=%r",
+                wa_id, (user_message or "")[:80],
+            )
+            return {
+                "success": True,
+                "answer": refuse,
+                "sources": sources or [],
+                "confidence": "low",
+                "is_escalation": False,
+                "tools_used": [],
+                "media_url": None,
+            }
+
     system_prompt = _build_system_prompt(retrieved_context, wa_id=wa_id)
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -1168,7 +1229,7 @@ def extract_products_from_response(response_text: str, product_names: List[str])
     prompt = f"""You are a product matcher. Your job is to find EVERY product from the list that is mentioned, referenced, or discussed in the chatbot response.
 
 RULES:
-- Look for EXACT product names OR partial matches (e.g. "Peanut Millet Chikki" matches "Millet Chikki -15g & Peanut Millet Chikki")
+- Look for EXACT product names OR partial matches (e.g. a short name in the reply that matches a longer catalogue name)
 - If a product name (or most of its words) appears in the response, include it
 - Return the exact product names from the list, one per line
 - If NO product from the list is mentioned at all, return "NONE"

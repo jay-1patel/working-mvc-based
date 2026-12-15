@@ -27,29 +27,35 @@ def _dir_from_env(name: str, default: Path) -> Path:
     return default
 
 
-# Per-tenant config packs: clients/<tenant_id>/config.json + clients/<id>/knowledge/
+# Optional per-tenant config packs: clients/<tenant_id>/config.json
+# Knowledge / FAQ / products live in MongoDB — not under data/tenants.
 CLIENTS_DIR = _dir_from_env("CLIENTS_DIR", REPO_ROOT / "clients")
 
-# Tenant knowledge data that used to live inside the backend folder.
-# One definition for every consumer; override with BACKEND_CLIENTS_DIR.
+# Legacy disk root (was data/tenants/<id>/knowledge/*.md). Kept as a path
+# constant for purge/migrate scripts; runtime knowledge is DB-only.
 BACKEND_CLIENTS_DIR = _dir_from_env(
     "BACKEND_CLIENTS_DIR", REPO_ROOT / "data" / "tenants"
 )
 
 
 def validate_backend_clients_dir() -> Path:
-    """Fail loudly at startup if the moved tenant-data root is wrong."""
+    """Startup check for the legacy disk root — optional, never required.
+
+    Knowledge is stored in MongoDB. An empty or missing data/tenants folder
+    must not block API startup.
+    """
     root = BACKEND_CLIENTS_DIR
     try:
-        valid = root.is_dir() and any(child.is_dir() for child in root.iterdir())
-    except Exception:
-        valid = False
-    if not valid:
-        logger.error(
-            "TENANT_DATA_PATH_INVALID | path=%s | expected a directory containing tenant folders",
-            root,
-        )
-        raise RuntimeError(f"TENANT_DATA_PATH_INVALID: {root}")
+        if not root.exists():
+            root.mkdir(parents=True, exist_ok=True)
+            logger.info("TENANT_DATA_DIR_CREATED | path=%s (DB is source of truth)", root)
+        elif any(child.is_dir() for child in root.iterdir()):
+            logger.info(
+                "TENANT_DATA_DIR_LEGACY | path=%s | disk packs present but unused for RAG",
+                root,
+            )
+    except Exception as exc:
+        logger.warning("TENANT_DATA_DIR_SKIPPED | path=%s | %s", root, exc)
     return root
 
 
@@ -88,11 +94,12 @@ def client_config_path(tenant_id: str) -> Path:
 
 
 def client_knowledge_dir(tenant_id: str) -> Path:
+    """Deprecated path helper — knowledge lives in MongoDB, not on disk."""
     return client_dir(tenant_id) / "knowledge"
 
 
 def ensure_client_dir(tenant_id: str) -> Path:
+    """Ensure clients/<id>/ exists for optional config.json packs (no knowledge/)."""
     d = client_dir(tenant_id)
     d.mkdir(parents=True, exist_ok=True)
-    (d / "knowledge").mkdir(exist_ok=True)
     return d

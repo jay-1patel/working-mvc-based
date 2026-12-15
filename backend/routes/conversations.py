@@ -24,11 +24,16 @@ written before that column existed fall back to the tenant on their state row
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import queue as queue_module
+import os
+import re
+import time
 from datetime import datetime
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials
@@ -68,6 +73,179 @@ flat_router = APIRouter(prefix="/api/admin/tenants", tags=["conversations"])
 
 ALLOWED_STATUSES = {"open", "in_progress", "awaiting_info", "resolved", "closed"}
 ALLOWED_PRIORITIES = {"low", "normal", "high", "urgent"}
+
+# Upload-only /inbox/attach often precedes a text-only /inbox/reply (UI two-step).
+# Stash the last stored file per tenant+agent so reply can still send + persist media.
+# Disk-backed so multi-worker / reload still finds the pending file.
+_PENDING_ATTACH_TTL_SEC = 30 * 60
+_PENDING_ATTACHMENTS: dict[str, dict] = {}
+_UPLOAD_URL_RE = re.compile(
+    r"(https?://[^\s<>\"']+/(?:api/uploads/chat|uploaded_files/chat_attachments)/[^\s<>\"']+"
+    r"|/?(?:api/uploads/chat|uploaded_files/chat_attachments)/[^\s<>\"']+)",
+    re.IGNORECASE,
+)
+_ATTACHMENT_LABEL_RE = re.compile(r"\[attachment:([^\]]+)\]", re.IGNORECASE)
+
+
+def _pending_attach_key(tenant_id: str, username: str) -> str:
+    return f"{str(tenant_id or '').strip()}::{str(username or '').strip().lower()}"
+
+
+def _pending_attach_dir() -> str:
+    try:
+        from routing.config import UPLOAD_DIR
+        root = os.path.join(UPLOAD_DIR, ".pending_inbox_attach")
+    except Exception:
+        root = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "uploaded_files",
+            ".pending_inbox_attach",
+        )
+    os.makedirs(root, exist_ok=True)
+    return root
+
+
+def _pending_attach_path(key: str) -> str:
+    digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+    return os.path.join(_pending_attach_dir(), f"{digest}.json")
+
+
+def _stash_pending_attachment(
+    tenant_id: str,
+    username: str,
+    stored: dict,
+    *,
+    wa_id: str | None = None,
+) -> None:
+    url = str((stored or {}).get("url") or "").strip()
+    if not url:
+        return
+    key = _pending_attach_key(tenant_id, username)
+    entry = {
+        "attachment": {
+            "url": url,
+            "type": (stored or {}).get("type") or "document",
+            "media_type": (stored or {}).get("media_type") or "application/octet-stream",
+            "name": (stored or {}).get("name") or "attachment",
+        },
+        "wa_id": _clean_inbox_wa_id(wa_id) if wa_id else None,
+        "ts": time.time(),
+    }
+    _PENDING_ATTACHMENTS[key] = entry
+    try:
+        with open(_pending_attach_path(key), "w", encoding="utf-8") as handle:
+            json.dump(entry, handle)
+    except Exception:
+        logger.exception("INBOX_PENDING_ATTACH_STASH_FAILED | key=%s", key)
+
+
+def _pop_pending_attachment(
+    tenant_id: str,
+    username: str,
+    *,
+    wa_id: str | None = None,
+) -> dict | None:
+    key = _pending_attach_key(tenant_id, username)
+    entry = _PENDING_ATTACHMENTS.get(key)
+    path = _pending_attach_path(key)
+    if entry is None:
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                entry = json.load(handle)
+        except Exception:
+            entry = None
+    if not entry:
+        return None
+    if time.time() - float(entry.get("ts") or 0) > _PENDING_ATTACH_TTL_SEC:
+        _PENDING_ATTACHMENTS.pop(key, None)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return None
+    pending_wa = _clean_inbox_wa_id(entry.get("wa_id")) if entry.get("wa_id") else None
+    want_wa = _clean_inbox_wa_id(wa_id) if wa_id else None
+    # If the stash was tagged to a specific chat, only apply on that chat.
+    if pending_wa and want_wa and pending_wa != want_wa:
+        return None
+    _PENDING_ATTACHMENTS.pop(key, None)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    attach = entry.get("attachment")
+    return dict(attach) if isinstance(attach, dict) else None
+
+
+def _inbox_media_url_candidates(url: str) -> list[str]:
+    """Distinct absolute public URLs Send2 can fetch for the same chat file.
+
+    Relative duplicates are skipped — retrying the same host path only burns
+    Send2 timeouts (15–60s each).
+    """
+    raw = str(url or "").strip()
+    if not raw:
+        return []
+    try:
+        from routing.config import PUBLIC_BASE_URL
+        base = (PUBLIC_BASE_URL or "").rstrip("/")
+    except Exception:
+        base = ""
+
+    def _abs(value: str) -> str:
+        value = str(value or "").strip()
+        if not value:
+            return ""
+        if value.startswith(("http://", "https://")):
+            return value
+        if base and value.startswith("/"):
+            return f"{base}{value}"
+        return value
+
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def _add(value: str) -> None:
+        abs_url = _abs(value)
+        if not abs_url or abs_url in seen:
+            return
+        seen.add(abs_url)
+        ordered.append(abs_url)
+
+    _add(raw)
+    try:
+        from kb.services.whatsapp import resolve_public_media_url
+        resolved = resolve_public_media_url(raw)
+        if resolved:
+            _add(resolved)
+    except Exception:
+        pass
+
+    path = raw
+    if raw.startswith(("http://", "https://")):
+        path = urlparse(raw).path or ""
+    name = path.rstrip("/").split("/")[-1] if path else ""
+    if name and ("/" in path):
+        _add(f"/uploaded_files/chat_attachments/{name}")
+        _add(f"/api/uploads/chat/{name}")
+    # One absolute URL — duplicate path retries only burn Send2 timeouts.
+    return ordered[:1]
+
+
+def _media_fields_from_text(*parts: str) -> dict:
+    """Recover url/name from history text when media_* columns are empty."""
+    text = "\n".join(str(p or "") for p in parts)
+    url = ""
+    match = _UPLOAD_URL_RE.search(text)
+    if match:
+        url = match.group(1).strip().rstrip(").,;")
+        if url.startswith("api/uploads/"):
+            url = f"/{url}"
+    name = ""
+    label = _ATTACHMENT_LABEL_RE.search(text)
+    if label:
+        name = (label.group(1) or "").strip()
+    return {"url": url, "name": name}
 
 class ConversationDetailRequest(BaseModel):
     wa_id: str
@@ -242,6 +420,45 @@ def _strip_route_prefix(raw: str) -> str:
     return text
 
 
+def _attachment_from_row(row: dict) -> dict | None:
+    """Build a thread attachment object from chat_history media fields.
+
+    Also recovers URL/name from message/response text for older rows (or UI
+    replies that only stored ``[attachment:name]`` / an uploads URL in text).
+    """
+    url = str((row or {}).get("media_url") or "").strip()
+    name = str((row or {}).get("attachment_name") or "").strip()
+    media_type = str((row or {}).get("media_type") or "").strip() or None
+    attach_type = str((row or {}).get("attachment_type") or "").strip() or None
+    if not url or not name:
+        recovered = _media_fields_from_text(
+            (row or {}).get("message"),
+            (row or {}).get("response"),
+        )
+        if not url:
+            url = recovered.get("url") or ""
+        if not name:
+            name = recovered.get("name") or ""
+    if not url:
+        return None
+    name = name or "attachment"
+    if not attach_type:
+        if (media_type or "").startswith("image/") or url.lower().endswith(
+            (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+        ):
+            attach_type = "image"
+        else:
+            attach_type = "document"
+    return {
+        "url": url,
+        "name": name,
+        "type": attach_type,
+        "media_type": media_type or (
+            "image/png" if attach_type == "image" else "application/octet-stream"
+        ),
+    }
+
+
 def _thread_entry(
     *,
     row: dict,
@@ -251,7 +468,7 @@ def _thread_entry(
     suffix: str,
 ) -> dict:
     base_id = row.get("id")
-    return {
+    entry = {
         "id": f"{base_id}_{suffix}" if base_id is not None else None,
         "turn_id": base_id,
         "wa_id": row.get("wa_id"),
@@ -263,6 +480,15 @@ def _thread_entry(
         "tenant_id": row.get("tenant_id"),
         "created_at": row.get("created_at"),
     }
+    attach = _attachment_from_row(row)
+    # Always expose media_url on every bubble (URL when attached, else "").
+    entry["media_url"] = (attach or {}).get("url") or ""
+    if attach:
+        entry["attachment"] = attach
+        entry["media_type"] = attach.get("media_type")
+    else:
+        entry["media_type"] = ""
+    return entry
 
 
 def _format_thread_messages(rows: list) -> list:
@@ -281,13 +507,16 @@ def _format_thread_messages(rows: list) -> list:
         # Inbox / complaint agent sends store the outbound text in both columns.
         if route in ("agent", "complaint"):
             text = bot_text or user_text
-            if text:
+            # Still emit a bubble when only an attachment was stored (no caption).
+            if text or _attachment_from_row(item):
                 messages.append(
                     _thread_entry(
                         row=item,
                         role="agent",
                         name=sender or "agent",
-                        text=text,
+                        text=text or (
+                            f"[attachment:{item.get('attachment_name') or 'file'}]"
+                        ),
                         # 1_ so lexicographic id sort stays after user (0_).
                         suffix="1_agent",
                     )
@@ -453,6 +682,11 @@ def _conversation_thread_payload(
     chronological = _format_thread_messages(rows)
     turns = _merge_orphan_bot_turns(_group_thread_turns(chronological))
     turns, messages = _finalize_thread_display(turns)
+    try:
+        from database import get_user_state
+        state = get_user_state(wa_id, tenant_id=tenant_id) or {}
+    except Exception:
+        state = {}
     return {
         "wa_id": wa_id,
         "customer_name": _customer_name_from_rows(rows, wa_id),
@@ -460,6 +694,10 @@ def _conversation_thread_payload(
         "display_order": "whatsapp_asc",
         "messages": messages,
         "turns": turns,
+        # Persist across page refresh / menu nav until a new-day inbound or
+        # a new human-handover problem clears handover_resolved_at.
+        "resolved": bool(state.get("handover_resolved_at")),
+        "handover_mode": "human" if state.get("human_handover") else "bot",
     }
 
 def _conversations_list_payload(tenant_id: str, limit: int, search: Optional[str]) -> dict:
@@ -477,6 +715,7 @@ def _conversations_list_payload(tenant_id: str, limit: int, search: Optional[str
             "inbound": t.get("inbound", 0),
             "handover": t.get("handover_mode") == "human",
             "bot_state": t.get("bot_state"),
+            "resolved": bool(t.get("resolved")),
         }
         for t in raw
     ]
@@ -678,7 +917,7 @@ def resolve_handoff(
     )
     if target is not None:
         _require_owned_chat(tenant_id, wa_id)
-    set_human_handover(wa_id, active=False)
+    set_human_handover(wa_id, active=False, tenant_id=tenant_id)
     from services.inbox_events import publish_inbox_event
     publish_inbox_event(tenant_id, wa_id, "resolve")
     sent = False
@@ -701,13 +940,130 @@ def resolve_handoff(
             logger.warning(f"Could not send resolve message to {wa_id}: {exc}")
     logger.info(f"INBOX_RESOLVED | tenant={tenant_id} | wa={wa_id} | notified={sent}")
     _audit_super_inbox(request, principal, target, tenant_id)
-    return {"status": "ok", "wa_id": wa_id, "notified": sent, "message": RESOLVED_MESSAGE}
+    return {
+        "status": "ok",
+        "wa_id": wa_id,
+        "resolved": True,
+        "notified": sent,
+        "message": RESOLVED_MESSAGE,
+    }
 
 class InboxReply(BaseModel):
     message: str = ""
     attachment: Optional[dict] = None
 
 @flat_router.post("/inbox/reply")
+async def reply_to_customer_route(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+):
+    """Send an agent's message (and optional desktop attachment) to WhatsApp.
+
+    Accepts JSON ``InboxReplyRequest`` or ``multipart/form-data`` with
+    ``wa_id``, optional ``message`` / ``caption``, and optional ``file``.
+    Desktop UIs that attach a file and send with a caption often POST
+    multipart to this path — previously only JSON was accepted, so the
+    file was dropped and the customer only got the text.
+    """
+    body = await _parse_inbox_reply_request(request)
+    return reply_to_customer(body, request, credentials)
+
+
+async def _parse_inbox_reply_request(request: Request) -> "InboxReplyRequest":
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in content_type:
+        from routes.admin import store_chat_attachment
+
+        form = await request.form()
+
+        def _form_text(*keys: str) -> str:
+            for key in keys:
+                raw = form.get(key)
+                if raw is None or hasattr(raw, "read"):
+                    continue
+                text = str(raw).strip().strip('"').strip("'").strip()
+                if text:
+                    return text
+            return ""
+
+        wa_id = _clean_inbox_wa_id(_form_text("wa_id", "wab_id", "waId"))
+        if not wa_id:
+            raise HTTPException(status_code=400, detail="wa_id is required")
+        message = _form_text("message", "caption", "text")
+        user_raw = _form_text("user_id", "userId")
+        user_id = None
+        if user_raw:
+            try:
+                user_id = int(user_raw)
+            except ValueError:
+                user_id = user_raw
+
+        attachment = None
+        upload = None
+        for key in ("file", "attachment", "document", "pdf", "files"):
+            candidate = form.get(key)
+            if candidate is not None and hasattr(candidate, "read"):
+                upload = candidate
+                break
+        if upload is None:
+            for key in ("file", "files", "attachment"):
+                items = form.getlist(key) if hasattr(form, "getlist") else []
+                for item in items or []:
+                    if item is not None and hasattr(item, "read"):
+                        upload = item
+                        break
+                if upload is not None:
+                    break
+
+        if upload is not None:
+            content = await upload.read()
+            if not content:
+                raise HTTPException(status_code=400, detail="The file is empty")
+            filename = (
+                str(getattr(upload, "filename", None) or _form_text("filename") or "attachment")
+            ).strip() or "attachment"
+            media_type = (
+                getattr(upload, "content_type", None)
+                or _form_text("media_type")
+                or None
+            )
+            stored = await store_chat_attachment(filename, content, media_type)
+            attachment = {
+                "url": stored.get("url"),
+                "type": stored.get("type"),
+                "media_type": stored.get("media_type"),
+                "name": stored.get("name") or filename,
+            }
+        else:
+            url_field = _form_text("attachment_url", "url", "media_url")
+            if url_field:
+                name = _form_text("attachment_name", "name", "filename") or "attachment"
+                attachment = {
+                    "url": url_field,
+                    "name": name,
+                    "type": _form_text("attachment_type", "type") or (
+                        "image" if url_field.lower().endswith(
+                            (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+                        ) else "document"
+                    ),
+                    "media_type": _form_text("media_type") or "",
+                }
+        return InboxReplyRequest(
+            wa_id=wa_id,
+            message=message,
+            attachment=attachment,
+            user_id=user_id,
+        )
+
+    try:
+        data = await request.json()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid JSON body ({type(exc).__name__})") from exc
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="JSON body must be an object")
+    return InboxReplyRequest(**data)
+
+
 def reply_to_customer(
     body: InboxReplyRequest,
     request: Request,
@@ -720,7 +1076,41 @@ def reply_to_customer(
     )
     message = (body.message or "").strip()
     attach = body.attachment or None
-    attach_url = (attach or {}).get("url") or ""
+    attach_url = str((attach or {}).get("url") or "").strip()
+    agent_name = principal.get("username") or ""
+    # UI often uploads via /inbox/attach then POSTs a text-only reply. Reuse the
+    # last stored file for this agent so WhatsApp + chat_history still get media.
+    if not attach_url:
+        pending = _pop_pending_attachment(
+            tenant_id,
+            agent_name,
+            wa_id=wa_id,
+        )
+        if pending:
+            attach = pending
+            attach_url = str(pending.get("url") or "").strip()
+            logger.info(
+                "INBOX_REPLY_PENDING_ATTACH | tenant=%s | wa=%s | url=%s",
+                tenant_id, wa_id, attach_url[:120],
+            )
+    else:
+        # Explicit attachment on the reply — drop any leftover upload-only stash.
+        _pop_pending_attachment(tenant_id, agent_name, wa_id=None)
+    # Caption-only replies that still embed an uploads URL in the message text.
+    if not attach_url:
+        recovered = _media_fields_from_text(message)
+        if recovered.get("url"):
+            attach_url = recovered["url"]
+            attach = {
+                "url": attach_url,
+                "name": recovered.get("name") or (attach or {}).get("name") or "attachment",
+                "type": (attach or {}).get("type") or (
+                    "image" if attach_url.lower().endswith(
+                        (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+                    ) else "document"
+                ),
+                "media_type": (attach or {}).get("media_type") or "",
+            }
     attach_type = ((attach or {}).get("type") or "").lower().strip()
     attach_media_type = ((attach or {}).get("media_type") or "").lower().strip()
     attach_name = (attach or {}).get("name") or "attachment"
@@ -750,11 +1140,15 @@ def reply_to_customer(
     if not tenant_owns_conversation(tenant_id, wa_id):
         raise HTTPException(status_code=404, detail="This conversation does not belong to this tenant")
 
+    media_ok = False
+    text_ok = False
+    resolved = attach_url
     try:
         from routing.whatsapp import send_whatsapp_message
-        sent = True
-        if message:
-            sent = bool(send_whatsapp_message(wa_id, message, tenant_id=tenant_id)) and sent
+        # Media first (native image/document), then caption as follow-up text.
+        # When an attachment was requested, native media must succeed — do not
+        # silently report success after text-only delivery (mobile then shows
+        # only the message).
         if send_as_media:
             is_image = (
                 attach_type == "image"
@@ -762,24 +1156,62 @@ def reply_to_customer(
                 or attach_url.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"))
             )
             msg_type = "image" if is_image else "document"
-            try:
-                from kb.services.whatsapp import resolve_public_media_url
-                resolved = resolve_public_media_url(attach_url) or attach_url
-            except Exception:
-                resolved = attach_url
-            media_ok = bool(
-                send_whatsapp_message(wa_id, resolved, msg_type=msg_type, tenant_id=tenant_id)
-            )
-            sent = sent and media_ok
-            if not media_ok and not message:
-                # Last resort: share the URL as text so the customer still gets something.
-                fallback = f"\U0001F4CE {attach_name}: {resolved}"
-                sent = bool(send_whatsapp_message(wa_id, fallback, tenant_id=tenant_id))
+            candidates = _inbox_media_url_candidates(attach_url)
+            for candidate in candidates:
+                media_ok = bool(
+                    send_whatsapp_message(
+                        wa_id,
+                        candidate,
+                        msg_type=msg_type,
+                        tenant_id=tenant_id,
+                        caption=message or None,
+                        filename=None if is_image else attach_name,
+                        timeout=30,
+                        retries=1,
+                    )
+                )
+                if media_ok:
+                    resolved = candidate
+                    logger.info(
+                        "INBOX_MEDIA_SENT | wa=%s | tenant=%s | type=%s | url=%s",
+                        wa_id, tenant_id, msg_type, candidate[:160],
+                    )
+                    break
+            if not media_ok:
+                logger.error(
+                    "INBOX_MEDIA_NATIVE_FAILED | wa=%s | tenant=%s | tried=%s",
+                    wa_id, tenant_id, [c[:120] for c in candidates[:4]],
+                )
+        if send_as_media and media_ok and message:
+            # Caption also rides on the media payload when supported; still send a
+            # follow-up text so providers without caption still show the words.
+            text_ok = bool(send_whatsapp_message(wa_id, message, tenant_id=tenant_id))
+            if not text_ok:
+                logger.warning(
+                    "INBOX_CAPTION_FAILED_MEDIA_OK | wa=%s | tenant=%s",
+                    wa_id, tenant_id,
+                )
+        elif send_as_media and not media_ok:
+            # Last resort before 502: one text with caption + tappable link.
+            link_line = "📎 %s: %s" % (attach_name, resolved or attach_url)
+            fallback = ((message + "\n" + link_line).strip() if message else link_line)
+            text_ok = bool(send_whatsapp_message(wa_id, fallback, tenant_id=tenant_id))
+        elif message:
+            text_ok = bool(send_whatsapp_message(wa_id, message, tenant_id=tenant_id))
+        sent = bool(media_ok or text_ok)
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error(f"inbox reply send failed: {exc}")
         sent = False
     if not sent:
         raise HTTPException(status_code=502, detail="WhatsApp message could not be sent")
+    if send_as_media and not media_ok:
+        logger.error(
+            "INBOX_MEDIA_PARTIAL | wa=%s | tenant=%s | text_ok=%s | "
+            "native media failed; customer may only have a text link",
+            wa_id, tenant_id, text_ok,
+        )
 
     try:
         from services.send_log import log_whatsapp_send, REASON_INBOX
@@ -793,8 +1225,19 @@ def reply_to_customer(
         logger.exception("SEND_LOG_RECORD_FAILED | wa=%s tenant=%s reason=inbox_reply", wa_id, tenant_id)
 
     history_text = message
+    resolved_url = ""
     if send_as_media:
-        history_text = f"{message}\n[attachment:{attach_name}]".strip() if message else f"[attachment:{attach_name}]"
+        resolved_url = resolved or attach_url
+        try:
+            from kb.services.whatsapp import resolve_public_media_url
+            resolved_url = resolve_public_media_url(resolved_url) or resolved_url
+        except Exception:
+            pass
+        # Keep a readable label in text; structured media_* fields drive the UI.
+        label = f"[attachment:{attach_name}]"
+        if resolved_url:
+            label = f"{label}\n{resolved_url}"
+        history_text = f"{message}\n{label}".strip() if message else label
     try:
         from database import save_chat
         save_chat(
@@ -804,6 +1247,18 @@ def reply_to_customer(
             response=history_text,
             route="agent",
             tenant_id=tenant_id,
+            media_url=resolved_url or None,
+            media_type=attach_media_type or None,
+            attachment_name=attach_name if send_as_media else None,
+            attachment_type=(
+                "image" if send_as_media and (
+                    attach_type == "image"
+                    or (attach_media_type or "").startswith("image/")
+                    or (attach_url or "").lower().endswith(
+                        (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+                    )
+                ) else ("document" if send_as_media else None)
+            ),
         )
     except Exception as exc:
         logger.warning(f"inbox reply: could not save chat history: {exc}")
@@ -811,9 +1266,18 @@ def reply_to_customer(
     set_human_handover(wa_id, active=True)
     from services.inbox_events import publish_inbox_event
     publish_inbox_event(tenant_id, wa_id, "reply")
-    logger.info(f"INBOX_REPLIED | tenant={tenant_id} | wa={wa_id} | by={principal.get('username')}")
+    logger.info(
+        "INBOX_REPLIED | tenant=%s | wa=%s | by=%s | media_sent=%s",
+        tenant_id, wa_id, principal.get("username"), bool(media_ok),
+    )
     _audit_super_inbox(request, principal, target, tenant_id)
-    return {"status": "ok", "wa_id": wa_id, "sent": sent}
+    return {
+        "status": "ok",
+        "wa_id": wa_id,
+        "sent": sent,
+        "media_sent": bool(media_ok) if send_as_media else False,
+        "media_url": resolved_url or "",
+    }
 
 @flat_router.post("/inbox/menu")
 def send_menu_to_customer(
@@ -859,6 +1323,12 @@ def send_menu_to_customer(
     _audit_super_inbox(request, principal, target, tenant_id)
     return {"status": "ok", "wa_id": body.wa_id, "sent": True}
 
+def _clean_inbox_wa_id(raw) -> str | None:
+    """Strip quotes/spaces frontends sometimes put in multipart fields."""
+    text = str(raw or "").strip().strip('"').strip("'").strip()
+    return text or None
+
+
 @flat_router.post("/inbox/attach")
 async def attach_inbox_file(
     request: Request,
@@ -869,49 +1339,71 @@ async def attach_inbox_file(
     Accepts multipart ``file`` (preferred) or JSON ``{filename, content}`` base64.
     Optional ``wa_id`` (also ``wab_id``) + ``message``: after upload, send to that
     WhatsApp number in the same request (same rules as ``/inbox/reply``).
+
+    Without ``wa_id`` this only stores the file and returns ``sent: false`` —
+    the UI must then call ``/inbox/reply`` with the returned ``url`` or the
+    customer never receives the PDF/image on WhatsApp.
     """
     from routes.admin import read_attachment_upload, store_chat_attachment
 
     filename, content, media_type, extras = await read_attachment_upload(request)
     user_id = getattr(request.state, "attach_user_id", None)
-    wa_id = getattr(request.state, "attach_wa_id", None) or (extras or {}).get("wa_id")
-    message = str((extras or {}).get("message") or "").strip()
+    wa_id = _clean_inbox_wa_id(
+        getattr(request.state, "attach_wa_id", None) or (extras or {}).get("wa_id")
+    )
+    message = str((extras or {}).get("message") or "").strip().strip('"').strip("'")
     principal, tenant_id, target = _inbox_action_scope(
         request, credentials, "view_inbox", user_id,
     )
     if target is not None:
-        if not str(wa_id or "").strip():
+        if not wa_id:
             raise HTTPException(status_code=400, detail="wa_id is required")
-        _require_owned_chat(tenant_id, str(wa_id))
+        _require_owned_chat(tenant_id, wa_id)
     stored = await store_chat_attachment(filename, content, media_type)
-    if target is None:
-        if wa_id:
-            result = reply_to_customer(
-                InboxReplyRequest(
-                    wa_id=str(wa_id),
-                    user_id=user_id,
-                    message=message,
-                    attachment={
-                        "url": stored.get("url"),
-                        "type": stored.get("type"),
-                        "media_type": stored.get("media_type"),
-                        "name": stored.get("name") or filename,
-                    },
-                ),
-                request,
-                credentials,
-            )
-            return {**stored, "wa_id": wa_id, "sent": bool(result.get("sent")), "status": result.get("status") or "ok"}
-        return stored
-    from routing.whatsapp import send_whatsapp_message
-    msg_type = "image" if stored.get("type") == "image" else "document"
-    sent = bool(send_whatsapp_message(
-        str(wa_id), stored.get("url") or "", msg_type=msg_type, tenant_id=tenant_id,
-    ))
-    if not sent:
-        raise HTTPException(status_code=502, detail="WhatsApp message could not be sent")
-    _audit_super_inbox(request, principal, target, tenant_id)
-    return stored
+    if not wa_id:
+        # Upload-only (common UI step 1). Remember so a follow-up text-only
+        # /inbox/reply still sends the file and persists media_url for refresh.
+        _stash_pending_attachment(
+            tenant_id,
+            principal.get("username") or "",
+            stored,
+            wa_id=None,
+        )
+        return {
+            **stored,
+            "sent": False,
+            "status": "stored",
+            "hint": (
+                "File stored only. Pass wa_id on this request to send now, "
+                "or POST /api/admin/tenants/inbox/reply with attachment.url."
+            ),
+        }
+
+    # One path for tenant admin and super-admin: reply_to_customer sends
+    # document/image (+ optional caption), saves chat history, and returns sent.
+    result = reply_to_customer(
+        InboxReplyRequest(
+            wa_id=wa_id,
+            user_id=user_id,
+            message=message,
+            attachment={
+                "url": stored.get("url"),
+                "type": stored.get("type"),
+                "media_type": stored.get("media_type"),
+                "name": stored.get("name") or filename,
+            },
+        ),
+        request,
+        credentials,
+    )
+    if target is not None:
+        _audit_super_inbox(request, principal, target, tenant_id)
+    return {
+        **stored,
+        "wa_id": wa_id,
+        "sent": bool(result.get("sent")),
+        "status": result.get("status") or "ok",
+    }
 
 @flat_router.post("/agents")
 def list_agents(

@@ -1,17 +1,17 @@
 """Tenant CLI. Registering a client is a data operation, not a code change.
 
     python scripts/tenant.py list
-    python scripts/tenant.py add troogood --vertical ecommerce --display-name TrooGood
-    python scripts/tenant.py bind troogood --phone-id <waba_phone_digits>
-    python scripts/tenant.py show troogood
-    python scripts/tenant.py layers troogood
-    python scripts/tenant.py publish troogood --draft clients/troogood/draft.json --by admin
-    python scripts/tenant.py versions troogood
-    python scripts/tenant.py rollback troogood --version 1
-    python scripts/tenant.py token troogood --label ci
+    python scripts/tenant.py add acme-shop --vertical ecommerce --display-name "Ecommerce Brand"
+    python scripts/tenant.py bind acme-shop --phone-id <waba_phone_digits>
+    python scripts/tenant.py show acme-shop
+    python scripts/tenant.py layers acme-shop
+    python scripts/tenant.py publish acme-shop --draft clients/acme-shop/draft.json --by admin
+    python scripts/tenant.py versions acme-shop
+    python scripts/tenant.py rollback acme-shop --version 1
+    python scripts/tenant.py token acme-shop --label ci
     python scripts/tenant.py smoke leewaysoftech
-    python scripts/tenant.py lint troogood
-    python scripts/tenant.py reload troogood
+    python scripts/tenant.py lint acme-shop
+    python scripts/tenant.py reload acme-shop
 """
 
 import argparse
@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPO_ROOT / "backend"))
 from shared.tenancy import cache, loader, store  # noqa: E402
 from shared.tenancy.paths import ensure_client_dir  # noqa: E402
 
-BANNER = "troogood"
+BANNER = "acme-shop"
 
 
 def _default_tenant_id() -> str:

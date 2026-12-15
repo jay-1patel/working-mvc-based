@@ -371,23 +371,77 @@ _NUTRITION_STOP_WORDS = {
     "any", "then", "there", "here", "did", "was", "were", "been", "has",
 }
 
+# Generic flavour/size tokens used only to score name matches against DB rows.
 _VARIANT_KEYWORDS = [
-    "original", "classic", "peanut", "pistachio", "almond", "cashew",
-    "assorted", "dry fruit", "toffee", "coconut", "signature", "tri combo",
+    "original", "classic", "signature", "standard", "premium",
+    "mini", "regular", "large", "family", "pack",
 ]
 
 
-def _load_nutrition_products() -> List[Dict]:
-    """Parse the KB nutrition facts document into structured per-product data."""
-    from ..database import get_db_context
-    with get_db_context() as conn:
-        row = conn.execute(
-            "SELECT content FROM knowledge_base WHERE title LIKE '%Nutrition%' ORDER BY id LIMIT 1"
-        ).fetchone()
-    if not row or not row["content"]:
+def _tool_tenant_id() -> str:
+    """Resolve tenant for tool handlers (request context → default → empty)."""
+    try:
+        from db.core import get_request_tenant
+        tid = str(get_request_tenant() or "").strip()
+        if tid:
+            return tid
+    except Exception:
+        pass
+    try:
+        from db.products import _resolve_tenant
+        return str(_resolve_tenant() or "").strip()
+    except Exception:
+        return ""
+
+
+def _load_nutrition_products(tenant_id: str | None = None) -> List[Dict]:
+    """Parse this tenant's KB nutrition facts doc into structured product data."""
+    tid = str(tenant_id or "").strip() or _tool_tenant_id()
+    if not tid:
+        logger.warning("nutrition products skipped: no tenant scope")
         return []
 
-    text = row["content"]
+    text = ""
+    try:
+        from db.core import use_mongodb
+        if use_mongodb():
+            from db.mongo import Repository
+            from db.products import _resolve_tenant_ids
+            allowed = {str(v) for v in (_resolve_tenant_ids(tid) or []) if v is not None and str(v).strip()}
+            allowed.add(str(tid))
+            rows = Repository("knowledge_base").find(
+                {"title": {"$regex": "Nutrition", "$options": "i"}},
+                sort=[("id", 1)],
+                limit=20,
+            ) or []
+            for row in rows:
+                if str(row.get("tenant_id") or "").strip() not in allowed:
+                    continue
+                text = row.get("content") or ""
+                if text:
+                    break
+        else:
+            from ..database import get_db_context
+            from db.products import _resolve_tenant_ids
+            allowed = [str(v) for v in (_resolve_tenant_ids(tid) or []) if v is not None and str(v).strip()]
+            if str(tid) not in allowed:
+                allowed.append(str(tid))
+            placeholders = ",".join("?" for _ in allowed) or "?"
+            with get_db_context() as conn:
+                row = conn.execute(
+                    f"SELECT content FROM knowledge_base "
+                    f"WHERE title LIKE '%Nutrition%' AND tenant_id IN ({placeholders}) "
+                    f"ORDER BY id LIMIT 1",
+                    allowed,
+                ).fetchone()
+            if row and row["content"]:
+                text = row["content"]
+    except Exception as exc:
+        logger.error("load_nutrition_products failed: %s", exc)
+        return []
+
+    if not text:
+        return []
     lines = text.split("\n")
 
     block_starts = []
@@ -481,9 +535,8 @@ def _match_nutrition_product(query: str, products: List[Dict]):
 
 def _get_nutrition_info(product: str = "", quantity: float = None, unit: str = "pieces") -> str:
     from ..database import search_products
-    db_products = search_products(
-        product or "", limit=3, tenant_id=_request_tenant_id() or None,
-    )
+    tid = _tool_tenant_id() or _request_tenant_id()
+    db_products = search_products(product or "", limit=3, tenant_id=tid or None)
     for p in db_products:
         facts = (p.get("nutritional_facts") or "").strip()
         if facts:
@@ -494,7 +547,7 @@ def _get_nutrition_info(product: str = "", quantity: float = None, unit: str = "
                 "ingredients": p.get("ingredients", []),
             })
 
-    products = _load_nutrition_products()
+    products = _load_nutrition_products(tenant_id=tid or None)
     if not products:
         return json.dumps({"found": False, "message": "Nutrition data is not available right now."})
 
@@ -502,7 +555,10 @@ def _get_nutrition_info(product: str = "", quantity: float = None, unit: str = "
     if not matched or score <= 0:
         return json.dumps({
             "found": False,
-            "message": f"No nutrition data found for '{product}'. Try 'original millet chikki', 'peanut', 'pistachio', or 'assorted dry fruit'.",
+            "message": (
+                f"No nutrition data found for '{product}'. "
+                "Try a product name from the available list."
+            ),
             "available_products": [p["name"] for p in products[:6]],
         })
 
@@ -579,17 +635,24 @@ def register_default_tools():
     registry.register(Tool(
         name="get_nutrition_info",
         description=(
-            "Get official nutrition facts (calories per 100g and per piece) for a TrooGood product and compute "
+            "Get official nutrition facts (calories per 100g and per piece) for a catalogue product and compute "
             "the total for the quantity the user ate. Use when the user asks how many calories/energy, protein, "
-            "carbs, etc. are in a chikki, or how much nutrition a portion has (e.g. 'I ate a millet chikki', "
-            "'calories in 2 peanut chikkis', 'nutrition in 100g of chikki')."
+            "carbs, etc. are in a product, or how much nutrition a portion has "
+            "(e.g. 'calories in 2 pieces', 'nutrition in 100g')."
         ),
         parameters={
             "type": "object",
             "properties": {
-                "product": {"type": "string", "description": "Product name or keyword (e.g. 'original millet chikki', 'peanut', 'pistachio', 'assorted dry fruit', 'classic'). For a plain 'millet chikki' use 'original millet chikki'."},
+                "product": {
+                    "type": "string",
+                    "description": "Product name or keyword from the live catalogue (use search_products first if unsure).",
+                },
                 "quantity": {"type": "number", "description": "How much the user ate, in the given unit. Default 1 piece."},
-                "unit": {"type": "string", "enum": ["pieces", "g"], "description": "Unit for quantity: 'pieces' (count of chikkis) or 'g' (grams)."},
+                "unit": {
+                    "type": "string",
+                    "enum": ["pieces", "g"],
+                    "description": "Unit for quantity: 'pieces' (item count) or 'g' (grams).",
+                },
             },
             "required": ["product"],
         },

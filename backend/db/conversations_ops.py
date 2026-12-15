@@ -105,6 +105,7 @@ def list_tenant_conversations(
                 "last_message": last.get("message"),
                 "handover_mode": "human" if state and state.get("human_handover") else "bot",
                 "bot_state": state.get("state") if state else None,
+                "resolved": bool(state and state.get("handover_resolved_at")),
             })
         threads.sort(key=lambda t: str(t.get("last_message_at") or ""), reverse=True)
         return threads[:limit]
@@ -139,7 +140,8 @@ def list_tenant_conversations(
                 (wa_id,),
             ).fetchone()
             state = conn.execute(
-                "SELECT human_handover FROM user_states WHERE tenant_id=? AND wa_id=?",
+                "SELECT human_handover, state, handover_resolved_at FROM user_states "
+                "WHERE tenant_id=? AND wa_id=?",
                 (tenant_id, wa_id),
             ).fetchone()
             threads.append({
@@ -151,6 +153,7 @@ def list_tenant_conversations(
                 "last_message": last["message"] if last else None,
                 "handover_mode": "human" if state and state["human_handover"] else "bot",
                 "bot_state": state["state"] if state else None,
+                "resolved": bool(state and state["handover_resolved_at"]),
             })
         return threads
     finally:

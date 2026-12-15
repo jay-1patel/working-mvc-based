@@ -38,8 +38,8 @@ print("\ncontent tenant_id distribution:")
 for table in ("faq_dataset", "cached_embeddings", "knowledge_base", "products"):
     rows = [dict(r) for r in conn.execute(
         f"SELECT tenant_id, COUNT(*) c FROM {table} GROUP BY tenant_id")]
-    known = [r for r in rows if r["tenant_id"] in ("troogood",) or r["tenant_id"]]
-    print(f"  {table:<20} {rows}")
+    known = [r for r in rows if r["tenant_id"]]
+    print(f"  {table:<20} rows={len(known)} dist={rows}")
 orphans = conn.execute(
     "SELECT COUNT(*) FROM faq_dataset WHERE tenant_id NOT IN (SELECT id FROM tenants)"
 ).fetchone()[0]

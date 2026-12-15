@@ -75,24 +75,8 @@ def get_recipe_suggestions(ingredient_or_product: str) -> list:
     """
     from .config import B2C_DEFAULT_RECIPES
 
-    keyword = (ingredient_or_product or "").lower()
-    static_recipes = {
-        "chikki": [
-            {"title": "Chikki Crunch Parfait", "ingredients": ["Peanut Chikki", "Yogurt", "Berries"]},
-        ],
-        "millet": [
-            {"title": "Millet Breakfast Bowl", "ingredients": ["Millet Flakes", "Milk", "Honey"]},
-        ],
-        "peanut": [
-            {"title": "Peanut Butter Smoothie", "ingredients": ["Peanut Butter", "Banana", "Milk"]},
-        ],
-        "almond": [
-            {"title": "Almond Energy Bars", "ingredients": ["Almonds", "Oats", "Dates"]},
-        ],
-    }
-    for key, recipes in static_recipes.items():
-        if key in keyword:
-            return recipes
+    # No brand-specific static recipes — only config/tenant-backed defaults.
+    _ = (ingredient_or_product or "").lower()
     return list(B2C_DEFAULT_RECIPES)
 
 

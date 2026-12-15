@@ -1,7 +1,7 @@
 """Feature gates are the real enforcement, not just hidden menu buttons.
 
 Three properties checked here:
-  1. a commerce tenant is completely unaffected (TrooGood regression guard)
+  1. a commerce tenant is completely unaffected (ecommerce regression guard)
   2. a non-commerce tenant is refused at the service layer, not just in the menu
   3. WhatsApp user resolution never assigns an unregistered user to a default
 """
@@ -14,6 +14,7 @@ sys.path.insert(0, "backend")
 from shared.tenancy import gating, resolver, store  # noqa: E402
 
 FAILURES = []
+SHOP = "acme-shop"
 
 
 def check(label, got, want):
@@ -33,20 +34,20 @@ def main():
     # Pin the deployment default the way a real deployment would. With two
     # tenants registered and nothing configured, the fallback is ambiguous by
     # design (and warns) rather than guessing.
-    os.environ["DEFAULT_TENANT_ID"] = "troogood"
+    os.environ["DEFAULT_TENANT_ID"] = SHOP
 
-    store.ensure_tenant("troogood", vertical="ecommerce", display_name="TrooGood")
+    store.ensure_tenant(SHOP, vertical="ecommerce", display_name="Ecommerce Brand")
     store.ensure_tenant("leewaytest", vertical="it_software", display_name="Leeway Softech")
 
     shopper = "919999999901@wa_test"
     prospect = "919999999902@wa_test"
     stranger = "919999999903@wa_test"
 
-    set_user_tenant(shopper, "troogood")
+    set_user_tenant(shopper, SHOP)
     set_user_tenant(prospect, "leewaytest")
 
     print("\n--- resolver: tenant for user comes from user_states ---")
-    check("shopper", resolver.resolve_tenant_for_user(shopper), "troogood")
+    check("shopper", resolver.resolve_tenant_for_user(shopper), SHOP)
     check("prospect", resolver.resolve_tenant_for_user(prospect), "leewaytest")
     check("stranger remains unrouted", resolver.resolve_tenant_for_user(stranger), None)
     check("no wa_id remains unrouted", resolver.resolve_tenant_for_user(""), None)
@@ -59,16 +60,16 @@ def main():
     try:
         store.get_tenant = lambda t: None if t == "default" else real_get(t)
         store.list_tenants = lambda status=None: (
-            [{"id": "troogood", "status": "active"}] if status == "active" else real_list(status))
-        check("single shop auto-detected", resolver.resolve_default_tenant(), "troogood")
+            [{"id": SHOP, "status": "active"}] if status == "active" else real_list(status))
+        check("single shop auto-detected", resolver.resolve_default_tenant(), SHOP)
     finally:
         store.get_tenant, store.list_tenants = real_get, real_list
         if saved is not None:
             os.environ["DEFAULT_TENANT_ID"] = saved
 
     print("\n--- 1. commerce tenant unaffected ---")
-    check("troogood cart on", gating.is_enabled("troogood", "cart"), True)
-    check("troogood orders on", gating.is_enabled("troogood", "orders"), True)
+    check("shop cart on", gating.is_enabled(SHOP, "cart"), True)
+    check("shop orders on", gating.is_enabled(SHOP, "orders"), True)
     check("shopper cart allowed", gating.guard_result(shopper, "cart"), None)
     check("shopper orders allowed", gating.guard_result(shopper, "orders"), None)
     check("stranger cart allowed", gating.guard_result(stranger, "cart"), None)

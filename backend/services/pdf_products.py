@@ -25,11 +25,11 @@ _NOISE_WORDS = (
     "page", "catalogue", "catalog", "contents", "contact", "phone", "email",
     "address", "www", "http", "gst", "price list", "new arrivals", "our products",
     "order", "terms", "pack of", "mrp", "awards", "founder", "inside story",
-    "this pouch", "this box", "this chikki", "this packet", "this coconut",
+    "this pouch", "this box", "this packet", "this item",
     "these packs", "the below", "following", "that’s", "that's", "high in",
     "rich in", "source of", "instant", "made with", "made of", "man of",
-    "powering", "product of", "ceo of", "govt", "award", "poshak", "fortune",
-    "best", "startup", "india", "troogood", "www.", "do good",
+    "powering", "product of", "ceo of", "govt", "award", "fortune",
+    "best", "startup", "india", "www.",
 )
 
 # A product name line in these catalogues reliably ends with a pack weight,

@@ -282,8 +282,8 @@ async def _process_captured_message(wa_id: str, message: str, tenant_id: str = N
     except Exception as exc:
         logger.debug(f"Could not touch customer {wa_id}: {exc}")
 
-    # A new inbound message reopens a conversation that was previously resolved,
-    # so it reappears in the live inbox instead of staying hidden forever.
+    # New-day inbound reopens a previously resolved chat; same-day menu /
+    # bot messages keep resolved=true until a new human problem starts.
     try:
         from database import reopen_conversation_on_inbound
         reopen_conversation_on_inbound(wa_id, effective_tenant)

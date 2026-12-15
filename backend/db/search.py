@@ -51,8 +51,12 @@ def search_faq_db(query: str, limit: int = 5, tenant_id: str = None) -> list:
     if not words:
         return []
 
-    effective_tid = tenant_id or _resolve_tenant()
+    effective_tid = str(tenant_id or "").strip() or _resolve_tenant()
+    # Fail closed: never scan all tenants' FAQ when scope is missing.
+    if not effective_tid:
+        return []
     t_id_str, t_slug = _tenant_ids(effective_tid)
+    allowed_tids = {v for v in (t_id_str, t_slug, str(effective_tid)) if v}
 
     if use_mongodb():
         from .mongo import Repository
@@ -62,12 +66,11 @@ def search_faq_db(query: str, limit: int = 5, tenant_id: str = None) -> list:
         rows = repo.find(filters, sort=[("id", -1)], limit=limit)
         if rows:
             return [dict(r) for r in rows]
-        all_rows = repo.find_all()
+        all_rows = repo.find_all({"tenant_id": {"$in": list(allowed_tids)}}) if allowed_tids else []
         scored = []
-        allowed_tids = {t_id_str, t_slug, str(effective_tid)} if effective_tid else set()
         for d in all_rows:
             row_tid = str(d.get("tenant_id") or "")
-            if allowed_tids and row_tid not in allowed_tids:
+            if row_tid not in allowed_tids:
                 continue
             searchable = " ".join([
                 (d.get("source_file") or "").lower(),
@@ -82,12 +85,9 @@ def search_faq_db(query: str, limit: int = 5, tenant_id: str = None) -> list:
     if t_id_str and t_slug and t_id_str != t_slug:
         tenant_clause = " AND (tenant_id = ? OR tenant_id = ? OR tenant_id = ?)"
         tenant_params = [t_id_str, int(t_id_str) if t_id_str.isdigit() else t_id_str, t_slug]
-    elif t_id_str:
-        tenant_clause = " AND (tenant_id = ? OR tenant_id = ?)"
-        tenant_params = [t_id_str, int(t_id_str) if t_id_str.isdigit() else t_id_str]
     else:
-        tenant_clause = ""
-        tenant_params = []
+        tenant_clause = " AND (tenant_id = ? OR tenant_id = ?)"
+        tenant_params = [t_id_str or effective_tid, int(t_id_str) if (t_id_str or "").isdigit() else (t_id_str or effective_tid)]
 
     with get_db_context() as conn:
         rows = conn.execute(
@@ -98,13 +98,16 @@ def search_faq_db(query: str, limit: int = 5, tenant_id: str = None) -> list:
         ).fetchall()
         if rows:
             return [_row_to_dict(r) for r in rows]
-        all_rows = conn.execute("SELECT * FROM faq_dataset").fetchall()
+        placeholders = ",".join("?" for _ in allowed_tids) or "?"
+        all_rows = conn.execute(
+            f"SELECT * FROM faq_dataset WHERE tenant_id IN ({placeholders})",
+            list(allowed_tids),
+        ).fetchall()
         scored = []
-        allowed_tids = {t_id_str, t_slug, str(effective_tid)} if effective_tid else set()
         for r in all_rows:
             d = _row_to_dict(r)
             row_tid = str(d.get("tenant_id") or "")
-            if allowed_tids and row_tid not in allowed_tids:
+            if row_tid not in allowed_tids:
                 continue
             searchable = " ".join([
                 (d.get("source_file") or "").lower(),
@@ -127,8 +130,12 @@ def search_knowledge_base_db(query: str, limit: int = 5, tenant_id: str = None) 
     if not words:
         return []
 
-    effective_tid = tenant_id or _resolve_tenant()
+    effective_tid = str(tenant_id or "").strip() or _resolve_tenant()
+    # Fail closed: never scan all tenants' KB when scope is missing.
+    if not effective_tid:
+        return []
     t_id_str, t_slug = _tenant_ids(effective_tid)
+    allowed_tids = {v for v in (t_id_str, t_slug, str(effective_tid)) if v}
 
     if use_mongodb():
         from .mongo import Repository
@@ -143,12 +150,11 @@ def search_knowledge_base_db(query: str, limit: int = 5, tenant_id: str = None) 
         rows = repo.find(filters, sort=[("id", -1)], limit=limit)
         if rows:
             return [dict(r) for r in rows]
-        all_rows = repo.find_all()
+        all_rows = repo.find_all({"tenant_id": {"$in": list(allowed_tids)}}) if allowed_tids else []
         scored = []
-        allowed_tids = {t_id_str, t_slug, str(effective_tid)} if effective_tid else set()
         for d in all_rows:
             row_tid = str(d.get("tenant_id") or "")
-            if allowed_tids and row_tid not in allowed_tids:
+            if row_tid not in allowed_tids:
                 continue
             tags = d.get("tags") or ""
             if isinstance(tags, (list, dict)):
@@ -167,12 +173,9 @@ def search_knowledge_base_db(query: str, limit: int = 5, tenant_id: str = None) 
     if t_id_str and t_slug and t_id_str != t_slug:
         tenant_clause = " AND (tenant_id = ? OR tenant_id = ? OR tenant_id = ?)"
         tenant_params = [t_id_str, int(t_id_str) if t_id_str.isdigit() else t_id_str, t_slug]
-    elif t_id_str:
-        tenant_clause = " AND (tenant_id = ? OR tenant_id = ?)"
-        tenant_params = [t_id_str, int(t_id_str) if t_id_str.isdigit() else t_id_str]
     else:
-        tenant_clause = ""
-        tenant_params = []
+        tenant_clause = " AND (tenant_id = ? OR tenant_id = ?)"
+        tenant_params = [t_id_str or effective_tid, int(t_id_str) if (t_id_str or "").isdigit() else (t_id_str or effective_tid)]
 
     with get_db_context() as conn:
         rows = conn.execute(
@@ -183,13 +186,16 @@ def search_knowledge_base_db(query: str, limit: int = 5, tenant_id: str = None) 
         ).fetchall()
         if rows:
             return [_row_to_dict(r) for r in rows]
-        all_rows = conn.execute("SELECT * FROM knowledge_base").fetchall()
+        placeholders = ",".join("?" for _ in allowed_tids) or "?"
+        all_rows = conn.execute(
+            f"SELECT * FROM knowledge_base WHERE tenant_id IN ({placeholders})",
+            list(allowed_tids),
+        ).fetchall()
         scored = []
-        allowed_tids = {t_id_str, t_slug, str(effective_tid)} if effective_tid else set()
         for r in all_rows:
             d = _row_to_dict(r)
             row_tid = str(d.get("tenant_id") or "")
-            if allowed_tids and row_tid not in allowed_tids:
+            if row_tid not in allowed_tids:
                 continue
             searchable = " ".join([
                 (d.get("title") or "").lower(),

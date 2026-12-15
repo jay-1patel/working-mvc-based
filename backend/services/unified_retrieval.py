@@ -57,14 +57,11 @@ def _float_setting(name: str, default: float) -> float:
         return default
 
 
-# Score-scale note: when the cross-encoder reranker loads, chunks carry CE-style
-# 0-1 scores and 0.25/0.30 are sensible floors. When it does NOT load (weights
-# missing), search() returns RRF-fusion scores (~0.016) and those floors filter
-# out EVERY chunk -> build_grounded_context reports no evidence -> the bot
-# replies "I don't have enough information". Default to 0.0 so retrieval never
-# silently starves; operators with a working reranker can raise these via env.
-FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.0)
-KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.0)
+# FAQIndex.search always returns CrossEncoder scores (not raw RRF). A modest
+# floor rejects weakly related chunks; raise/lower via env after logging scores.
+# KB FAISS uses cosine Inner-Product (~0–1); 0.25 is a conservative floor.
+FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.15)
+KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.25)
 MAX_GROUNDED_CONTEXT_CHARS = _positive_int_setting("FAQ_CONTEXT_MAX_CHARS", 12000)
 _CONTEXT_SEPARATOR = "\n\n---\n\n"
 

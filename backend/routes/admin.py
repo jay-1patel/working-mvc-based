@@ -1863,7 +1863,22 @@ async def read_attachment_upload(
             request.state.attach_user_id = form.get("user_id")
         if form.get("wa_id") not in (None, ""):
             request.state.attach_wa_id = form.get("wa_id")
-        upload = form.get("file") or form.get("attachment")
+        upload = None
+        for key in ("file", "attachment", "document", "pdf", "files"):
+            candidate = form.get(key)
+            if candidate is not None and hasattr(candidate, "read"):
+                upload = candidate
+                break
+        if upload is None:
+            # Some UIs send files[] / file[] as a list.
+            for key in ("file", "files", "attachment"):
+                candidate = form.getlist(key) if hasattr(form, "getlist") else []
+                for item in candidate or []:
+                    if item is not None and hasattr(item, "read"):
+                        upload = item
+                        break
+                if upload is not None:
+                    break
         if upload is None or not hasattr(upload, "read"):
             raise HTTPException(
                 status_code=400,
@@ -1887,9 +1902,12 @@ async def read_attachment_upload(
                 status_code=413,
                 detail=f"Attachments must be under {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB",
             )
+        wa_raw = _form_text(form, "wa_id", "wab_id", "waId")
+        msg_raw = _form_text(form, "message", "caption", "text") or ""
         extras = {
-            "wa_id": _form_text(form, "wa_id", "wab_id", "waId"),
-            "message": _form_text(form, "message", "caption", "text") or "",
+            "wa_id": (wa_raw or "").strip().strip('"').strip("'") or None,
+            "message": msg_raw.strip().strip('"').strip("'"),
+            "user_id": _form_text(form, "user_id", "userId"),
         }
         return filename, content, media_type, extras
 
@@ -1945,16 +1963,21 @@ async def store_chat_attachment(filename: str, content: bytes, media_type: str |
     with open(local_path, "wb") as handle:
         handle.write(content)
 
-    local_url = f"/api/uploads/chat/{stored}"
+    # Both mounts serve the same folder; prefer /uploaded_files/... for WhatsApp
+    # because it matches the rest of media_host and is reliably proxied.
+    api_path = f"/api/uploads/chat/{stored}"
+    files_path = f"/uploaded_files/chat_attachments/{stored}"
     from routing.config import PUBLIC_BASE_URL
     base = (PUBLIC_BASE_URL or "").rstrip("/")
-    public_url = f"{base}{local_url}" if base else local_url
+    public_url = f"{base}{files_path}" if base else files_path
+    api_url = f"{base}{api_path}" if base else api_path
 
     logger.info("CHAT_ATTACH_LOCAL | %s -> %s", filename, public_url)
 
     return {
         "url": public_url,
-        "local_url": local_url,
+        "local_url": api_path,
+        "api_url": api_url,
         "name": filename,
         "type": "image" if is_image else "document",
         "size": len(content),

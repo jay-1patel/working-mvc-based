@@ -901,6 +901,19 @@ def is_offerings_request(tenant_id: str, text: str, pressed_id: str = "") -> boo
     if needle and (raw_text in profile_keys or needle in profile_keys):
         return True
 
+    # Explicit catalogue-browse phrases (view/show products, etc.) always
+    # match when the offerings feature is in play — even if the published
+    # menu uses different row titles (Melas/Packages/…). Vague phrases like
+    # "our services" stay gated behind an empty profile_keys set so they
+    # cannot steal unrelated taps.
+    _explicit_catalogue = {
+        "view products", "our products", "show products", "browse products",
+        "product list", "view offerings", "show offerings", "browse offerings",
+        "explore offerings", "our offerings",
+    }
+    if needle and needle in _explicit_catalogue:
+        return True
+
     # Fallback only when this tenant has no offerings browse row configured.
     if not profile_keys:
         if needle and needle in _OFFERING_TITLE_PHRASES:

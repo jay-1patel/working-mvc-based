@@ -3869,6 +3869,34 @@
           "integer": false,
           "required": false,
           "default": null
+        },
+        {
+          "name": "media_url",
+          "kind": "scalar",
+          "integer": false,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "media_type",
+          "kind": "scalar",
+          "integer": false,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "attachment_name",
+          "kind": "scalar",
+          "integer": false,
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "attachment_type",
+          "kind": "scalar",
+          "integer": false,
+          "required": false,
+          "default": null
         }
       ],
       "primary_key": [

@@ -1040,19 +1040,26 @@ def resolve_public_media_url(media_url: str) -> Optional[str]:
     from routing.config import UPLOAD_DIR
 
     local_path = None
+    path_only = media_url
+    if media_url.startswith(("http://", "https://")):
+        try:
+            from urllib.parse import urlparse
+            path_only = urlparse(media_url).path or ""
+        except Exception:
+            path_only = media_url
 
-    if media_url.startswith("/media/serve/"):
-        parts = media_url.split("/")
+    if path_only.startswith("/media/serve/"):
+        parts = path_only.split("/")
         if len(parts) >= 5:
             subdir, stored_name = parts[3], parts[4]
             local_path = os.path.join(UPLOAD_DIR, subdir, stored_name)
-    elif media_url.startswith("/uploaded_files/"):
-        rel_sub = media_url[len("/uploaded_files/"):].lstrip("/\\")
+    elif path_only.startswith("/uploaded_files/"):
+        rel_sub = path_only[len("/uploaded_files/"):].lstrip("/\\")
         potential = os.path.join(UPLOAD_DIR, rel_sub)
         if os.path.isfile(potential):
             local_path = potential
-    elif media_url.startswith("/api/uploads/chat/"):
-        stored_name = media_url.rstrip("/").split("/")[-1]
+    elif path_only.startswith("/api/uploads/chat/"):
+        stored_name = path_only.rstrip("/").split("/")[-1]
         potential = os.path.join(UPLOAD_DIR, "chat_attachments", stored_name)
         if os.path.isfile(potential):
             local_path = potential

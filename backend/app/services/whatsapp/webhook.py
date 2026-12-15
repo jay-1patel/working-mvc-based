@@ -415,9 +415,8 @@ async def _process_and_reply(
         sm.set_tenant(wa_id, tenant_id)
     except Exception as exc:
         logger.debug(f"Could not stamp tenant {tenant_id} on {wa_id}: {exc}")
-    # Live Chats inbox hides rows with handover_resolved_at. Reopen here so
-    # greeting / intent / flow paths (which never hit the B2B orchestrator)
-    # still put the conversation back in the queue after a resolve.
+    # Keep resolved sticky for same-day menu/bot traffic; only a new-day
+    # inbound (or a fresh human-handover) clears handover_resolved_at.
     try:
         from database import reopen_conversation_on_inbound
         reopen_conversation_on_inbound(wa_id, tenant_id)

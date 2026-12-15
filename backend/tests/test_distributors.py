@@ -39,7 +39,7 @@ VALID = {
     "address": "12, Ring Road",
     "service_area": "Navrangpura, Vastrapur",
     "tier": "Gold",
-    "product_interests": ["chikki"],
+    "product_interests": ["catalogue"],
 }
 
 

@@ -190,11 +190,25 @@ async def _handle_main_selection(wa_id: str, message: str, context: dict, cfg, t
         return {"new_state": cfg.B2B_MAIN_MENU_STATE}
 
     if sel == "menu_about" or sel in ("company policies", "about"):
-        await send_text_message(
-            wa_id,
-            "We are a premium chikkis, dry fruits & snacks manufacturer. "
-            "You can review our company policies with your sales representative.",
+        brand = ""
+        try:
+            from shared.tenancy.loader import get_tenant_profile
+            from shared.tenancy.resolver import resolve_tenant_for_user
+            tid = resolve_tenant_for_user(wa_id) or ""
+            profile = get_tenant_profile(tid) if tid else None
+            brand = (
+                (getattr(getattr(profile, "brand", None), "name", None) if profile else None)
+                or (getattr(profile, "display_name", None) if profile else None)
+                or ""
+            )
+        except Exception:
+            brand = ""
+        about = (
+            f"{brand} — company policies are available from your sales representative."
+            if brand else
+            "Company policies are available from your sales representative."
         )
+        await send_text_message(wa_id, about)
         return {"new_state": cfg.B2B_MAIN_MENU_STATE}
 
     if sel == "menu_gst" or sel == "gst info" or sel == "gst":

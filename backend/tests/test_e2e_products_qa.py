@@ -304,9 +304,6 @@ async def run_suite_5_faq_and_knowledge(tenants: List[str]) -> QATestResult:
             ("What services do you offer?", ["software", "development", "web", "mobile", "services"]),
             ("Do you build mobile apps?", ["mobile", "app", "ios", "android", "development"]),
         ],
-        "troogood": [
-            ("What products do you offer?", ["millet", "chikki", "snack", "bar", "product"]),
-        ],
         "ltfinance": [
             ("What loans do you offer?", ["loan", "finance", "two-wheeler", "farm", "housing"]),
         ],

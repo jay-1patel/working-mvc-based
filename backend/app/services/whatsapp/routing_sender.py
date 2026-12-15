@@ -56,8 +56,27 @@ def resolve_outbound_phone_number_id(tenant_id: str | None = None) -> str:
             return cur
     except Exception:
         logger.debug("OUTBOUND_PHONE_ID_CTX_SKIP", exc_info=True)
-    # Fall back to display digits when webhook used the same value for both.
-    return resolve_outbound_from_number(tenant_id)
+    # Admin inbox has no webhook context. Do not stamp display_phone_number as
+    # phone_number_id — that confuses Send2 (seen hanging media sends). Only use
+    # a tenant DB value when it looks like a Meta id (longer than a phone).
+    tid = str(tenant_id or "").strip()
+    if not tid:
+        try:
+            from database import get_request_tenant
+            tid = str(get_request_tenant() or "").strip()
+        except Exception:
+            tid = ""
+    if tid:
+        try:
+            from shared.tenancy import store as tenancy_store
+            row = tenancy_store.get_tenant(tid) or {}
+            candidate = _digits_phone(row.get("waba_phone_id") or "")
+            display = resolve_outbound_from_number(tenant_id)
+            if candidate and candidate != display and len(candidate) >= 14:
+                return candidate
+        except Exception:
+            logger.debug("OUTBOUND_PHONE_ID_DB_SKIP | tenant=%s", tid, exc_info=True)
+    return ""
 
 
 def _with_from_number(payload: dict, tenant_id: str | None = None) -> dict:
@@ -329,10 +348,32 @@ def _chunk_text(text: str, limit: int = 4000) -> list:
     return chunks
 
 
-def send_whatsapp_message(to, text, msg_type="text", timeout=15, retries=2, tenant_id=None):
+def send_whatsapp_message(
+    to,
+    text,
+    msg_type="text",
+    timeout=15,
+    retries=2,
+    tenant_id=None,
+    caption: str | None = None,
+    filename: str | None = None,
+):
+    """Send text or media via Send2 session-msg-send.
+
+    For media, ``text`` is the public media URL. Optional ``caption`` is stamped
+    on the payload (and kept out of the ``message`` URL field — Send2 expects
+    ``message`` / ``media_url`` to be the fetchable link). ``filename`` helps
+    document delivery on WhatsApp.
+
+    Media uses a longer read timeout by default (Send2 fetches the public URL
+    before answering). Pass an explicit ``timeout`` to override.
+    """
     norm_type = _normalize_msg_type(msg_type)
     username, password = get_tenant_send2_credentials(tenant_id)
     clean_to = re.sub(r"[^\d]", "", str(to or "")).strip() or str(to)
+    # Send2 media often needs >15s while it pulls the public file.
+    if norm_type != "text" and timeout == 15:
+        timeout = 60
 
     if norm_type == "text":
         formatted_text = normalize_whatsapp_formatting(text)
@@ -382,42 +423,146 @@ def send_whatsapp_message(to, text, msg_type="text", timeout=15, retries=2, tena
         return all_ok
     else:
         media_url = _resolve_media_url(str(text or "").strip())
-        logger.info(f"MEDIA_SEND | to={to} | type={norm_type} | url={media_url[:120]}")
-        payload = _with_from_number({
-            "user_name": username,
-            "password": password,
-            "contact_no": clean_to,
-            "message_type": norm_type,
-            "media_url": media_url,
-            "message": media_url,
-            "messaging_product": "whatsapp",
-        }, tenant_id)
+        cap = str(caption or "").strip()
+        fname = str(filename or "").strip()
+        # Send2 docs: image/audio/video URL goes in ``message``; document type is
+        # ``documents`` (plural). The previous media_url+caption payload hung
+        # until read-timeout while text sends succeeded in ~1s.
+        send2_type = "documents" if norm_type == "document" else norm_type
+        logger.info(
+            "MEDIA_SEND | to=%s | type=%s | send2_type=%s | url=%s | caption_len=%s | filename=%s",
+            to, norm_type, send2_type, media_url[:120], len(cap), fname or "(none)",
+        )
 
+        strategies: list[tuple[str, dict]] = []
+        # 1) Official session shape — URL only in message.
+        strategies.append((
+            "classic_message_url",
+            _with_from_number({
+                "user_name": username,
+                "password": password,
+                "contact_no": clean_to,
+                "message_type": send2_type,
+                "message": media_url,
+                "messaging_product": "whatsapp",
+            }, tenant_id),
+        ))
+        # 2) Cloud API nested object (session-msg-send already accepts interactive Cloud shapes).
+        if norm_type == "image":
+            image_obj = {"link": media_url}
+            if cap:
+                image_obj["caption"] = cap
+            strategies.append((
+                "cloud_image",
+                _with_from_number({
+                    "user_name": username,
+                    "password": password,
+                    "contact_no": clean_to,
+                    "to": clean_to,
+                    "messaging_product": "whatsapp",
+                    "type": "image",
+                    "message_type": "image",
+                    "image": image_obj,
+                }, tenant_id),
+            ))
+        else:
+            doc_obj = {"link": media_url}
+            if fname:
+                doc_obj["filename"] = fname
+            if cap:
+                doc_obj["caption"] = cap
+            strategies.append((
+                "cloud_document",
+                _with_from_number({
+                    "user_name": username,
+                    "password": password,
+                    "contact_no": clean_to,
+                    "to": clean_to,
+                    "messaging_product": "whatsapp",
+                    "type": "document",
+                    "message_type": send2_type,
+                    "document": doc_obj,
+                }, tenant_id),
+            ))
+
+        # Keep media attempts short so inbox reply can fall back (CTA / text link).
+        media_timeout = timeout if timeout and timeout != 15 else 30
+        media_retries = max(1, min(int(retries or 1), 2))
         last_err = None
-        for attempt in range(1, retries + 1):
-            try:
-                resp = requests.post(
-                    SEND2_SESSION_SEND_URL,
-                    json=payload,
-                    timeout=timeout,
-                )
-                logger.info(
-                    "MSG_OUT_RESULT | reply_from=%s | customer=%s | type=%s | status=%s | body=%s",
-                    payload.get("from_number") or "(none)",
+        last_payload = strategies[0][1]
+        for strategy_name, payload in strategies:
+            last_payload = payload
+            for attempt in range(1, media_retries + 1):
+                try:
+                    resp = requests.post(
+                        SEND2_SESSION_SEND_URL,
+                        json=payload,
+                        timeout=media_timeout,
+                    )
+                    logger.info(
+                        "MSG_OUT_RESULT | reply_from=%s | customer=%s | type=%s | strategy=%s | status=%s | body=%s",
+                        payload.get("from_number") or "(none)",
+                        clean_to,
+                        norm_type,
+                        strategy_name,
+                        resp.status_code,
+                        (resp.text or "")[:300],
+                    )
+                    from routing.hookdeck import tee_outbound
+                    tee_outbound(SEND2_SESSION_SEND_URL, payload, resp.status_code, resp.text, to=clean_to)
+                    if _send2_response_ok(resp.status_code, resp.text):
+                        return True
+                except Exception as e:
+                    last_err = e
+                    logger.warning(
+                        "send2.digital send failed for %s/%s (attempt %s/%s): %s",
+                        norm_type, strategy_name, attempt, media_retries, e,
+                    )
+
+        # 3) Image/doc as interactive CTA (known-working Send2 path for offerings).
+        try:
+            if norm_type == "image":
+                ok = send_whatsapp_cta_url(
                     clean_to,
-                    norm_type,
-                    resp.status_code,
-                    (resp.text or "")[:300],
+                    cap or "Attachment",
+                    media_url,
+                    display_text="Open",
+                    image_url=media_url,
+                    tenant_id=tenant_id,
+                    timeout=media_timeout,
                 )
-                from routing.hookdeck import tee_outbound
-                tee_outbound(SEND2_SESSION_SEND_URL, payload, resp.status_code, resp.text, to=clean_to)
-                return _send2_response_ok(resp.status_code, resp.text)
-            except Exception as e:
-                last_err = e
-                logger.warning(f"send2.digital send failed for {norm_type} (attempt {attempt}/{retries}): {e}")
+            else:
+                ok = send_whatsapp_cta_url(
+                    clean_to,
+                    cap or (fname or "Document"),
+                    media_url,
+                    display_text="Open file",
+                    image_url=None,
+                    tenant_id=tenant_id,
+                    timeout=media_timeout,
+                )
+            if ok:
+                logger.info(
+                    "MEDIA_SEND_CTA_FALLBACK_OK | to=%s | type=%s | url=%s",
+                    clean_to, norm_type, media_url[:120],
+                )
+                return True
+        except Exception as e:
+            last_err = e
+            logger.warning("MEDIA_SEND_CTA_FALLBACK_FAILED | to=%s | err=%s", clean_to, e)
+
         from routing.hookdeck import tee_outbound
-        tee_outbound(SEND2_SESSION_SEND_URL, payload, None, f"exception: {last_err}", to=clean_to)
-        logger.error(f"send2.digital send failed for {norm_type} after {retries} attempts: {last_err}")
+        tee_outbound(
+            SEND2_SESSION_SEND_URL,
+            last_payload,
+            None,
+            f"exception: {last_err}",
+            to=clean_to,
+        )
+        logger.error(
+            "send2.digital send failed for %s after strategies: %s",
+            norm_type, last_err,
+        )
         return False
 
 

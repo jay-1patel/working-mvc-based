@@ -36,7 +36,10 @@ async def lifespan(app: FastAPI):
     logger.info("[STARTUP] CREDENTIAL_MASTER_KEY ok")
     from shared.tenancy.paths import validate_backend_clients_dir
     _tenant_data_dir = validate_backend_clients_dir()
-    logger.info("[STARTUP] tenant data dir OK: %s", _tenant_data_dir)
+    logger.info(
+        "[STARTUP] legacy tenant disk root (optional): %s — knowledge is MongoDB-only",
+        _tenant_data_dir,
+    )
     init_db()
     logger.info("[STARTUP] init_db done")
     # Phone → tenant routing uses tenants.waba_phone_id from DB only (no hardcoded binds).

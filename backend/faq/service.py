@@ -62,10 +62,23 @@ if os.path.exists(_model_cfg_path):
 else:
     EMBEDDING_DIM = 1024
 
-SIMILARITY_THRESHOLD        = 0.30
-CE_SCORE_THRESHOLD          = 0.00
-HIGH_CONFIDENCE_THRESHOLD   = 0.60
-MEDIUM_CONFIDENCE_THRESHOLD = 0.25
+def _float_env(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        logger.warning("INVALID_FLOAT_ENV | name=%s | value=%r | default=%s", name, raw, default)
+        return default
+
+
+SIMILARITY_THRESHOLD        = _float_env("FAQ_SIMILARITY_THRESHOLD", 0.30)
+# CrossEncoder (bge-reranker-v2-m3) scores: weakly-related pairs often sit near 0.
+# A floor of 0.15 rejects junk while still admitting partial matches. Override via env.
+CE_SCORE_THRESHOLD          = _float_env("FAQ_CE_SCORE_THRESHOLD", 0.15)
+HIGH_CONFIDENCE_THRESHOLD   = _float_env("FAQ_HIGH_CONFIDENCE_THRESHOLD", 0.60)
+MEDIUM_CONFIDENCE_THRESHOLD = _float_env("FAQ_MEDIUM_CONFIDENCE_THRESHOLD", 0.25)
 UNKNOWN_ANSWER = "I don't have enough information in this tenant's provided menu, FAQ, or knowledge base to answer that accurately."
 
 
@@ -397,13 +410,15 @@ def _deterministic_contact_answer(message: str, tenant_id) -> str:
         if not faq_index.is_built:
             return ""
         results = faq_index.search(message, k=10, tenant_id=tenant_id) or []
-        place, _topic = _detect_spiritual_place_in_text(message)
+        place, _topic = ("", "")
         place_terms = []
-        if place:
-            place_terms = [
-                t for t in str(_SPIRITUAL_PLACE_QUERY.get(place) or place).lower().split()
-                if len(t) > 3
-            ]
+        if _spiritual_retrieval_enabled(tenant_id):
+            place, _topic = _detect_spiritual_place_in_text(message)
+            if place:
+                place_terms = [
+                    t for t in str(_SPIRITUAL_PLACE_QUERY.get(place) or place).lower().split()
+                    if len(t) > 3
+                ]
         hits: list[tuple[float, str, dict]] = []
         for chunk_text, metadata, score in results:
             text = (chunk_text or "").strip()
@@ -1336,7 +1351,8 @@ class FAQIndex:
                     "source_file":  row.get("source_file"),
                     "content_type": row.get("content_type"),
                     "page_number":  row.get("page_number"),
-                    "tenant_id":    row.get("tenant_id") or "default",
+                    # Keep empty when missing — never coerce to "default" (cross-tenant leak).
+                    "tenant_id":    row.get("tenant_id") or "",
                     "media_url":    row.get("media_url"),
                     "media_type":   row.get("media_type"),
                 })
@@ -1364,8 +1380,11 @@ class FAQIndex:
                 save_embeddings(save_data)
                 logger.info(f"Computed and saved {len(save_data)} new embeddings")
 
-            # Build FAISS index (dense)
+            # Build FAISS index (dense) — L2-normalize so Inner Product == cosine
             emb_matrix = np.array(all_embeddings, dtype=np.float32)
+            if emb_matrix.ndim == 1:
+                emb_matrix = emb_matrix.reshape(1, -1)
+            emb_matrix = self._normalize(emb_matrix).astype(np.float32)
             self.index = faiss.IndexFlatIP(EMBEDDING_DIM)
             self.index.add(emb_matrix)
 
@@ -1378,7 +1397,10 @@ class FAQIndex:
             self.metadata = metadatas
             self.embeddings = emb_matrix
             self.is_built = True
-            logger.info(f"FAQ index built: {len(chunks)} vectors (dense + sparse)")
+            logger.info(
+                "FAQ index built: %d vectors (dense + sparse) | CE_THRESHOLD=%.3f | SIM=%.3f",
+                len(chunks), CE_SCORE_THRESHOLD, SIMILARITY_THRESHOLD,
+            )
         finally:
             self._lock.release()
 
@@ -1397,12 +1419,46 @@ class FAQIndex:
             if idx != -1
         ]
 
+    def _dense_search_tenant(
+        self, query: str, k: int, tenant_idxs: list[int]
+    ) -> list[tuple[int, float]]:
+        """Cosine search restricted to one tenant's chunk rows (no cross-tenant starvation)."""
+        if not tenant_idxs or self.embeddings is None or len(self.embeddings) == 0:
+            return []
+        q_emb = np.frombuffer(_encode_query_cached(query), dtype=np.float32).reshape(-1)
+        subset = self.embeddings[np.asarray(tenant_idxs, dtype=np.int64)]
+        scores = subset @ q_emb
+        order = np.argsort(scores)[::-1][: max(1, k)]
+        out: list[tuple[int, float]] = []
+        for i in order:
+            sc = float(scores[i])
+            if sc <= 0:
+                continue
+            out.append((int(tenant_idxs[int(i)]), sc))
+        return out
+
     def _sparse_search(self, query: str, k: int) -> list[tuple[int, float]]:
         """Return (chunk_index, bm25_score) pairs with filtered tokenization."""
         tokens = simple_tokenize(query)
         scores = self.bm25.get_scores(tokens)
         top_k  = np.argsort(scores)[::-1][:k]
         return [(int(i), float(scores[i])) for i in top_k if scores[i] > 0]
+
+    def _sparse_search_tenant(
+        self, query: str, k: int, tenant_idxs: list[int]
+    ) -> list[tuple[int, float]]:
+        """BM25 restricted to one tenant's chunk rows."""
+        if not tenant_idxs or self.bm25 is None:
+            return []
+        tokens = simple_tokenize(query)
+        scores = self.bm25.get_scores(tokens)
+        scored = [
+            (int(i), float(scores[i]))
+            for i in tenant_idxs
+            if float(scores[i]) > 0
+        ]
+        scored.sort(key=lambda x: x[1], reverse=True)
+        return scored[: max(1, k)]
 
     @staticmethod
     def _reciprocal_rank_fusion(
@@ -1458,26 +1514,28 @@ class FAQIndex:
             return []
 
         tid = _resolve_tenant_id(tenant_id)
+        # Fail closed: never return fused hits across all tenants.
+        if not tid:
+            return []
 
-        # Step 1 — candidate retrieval. Over-fetch while filtering by tenant
-        # so other tenants' chunks don't starve this tenant of candidates.
-        cand_mult = 4 if tid else 1
-        dense_results  = self._dense_search(query, SEMANTIC_CANDIDATE_K * cand_mult)
-        sparse_results = self._sparse_search(query, BM25_CANDIDATE_K * cand_mult)
+        tenant_idxs = [
+            i for i, meta in enumerate(self.metadata)
+            if _tenant_matches((meta or {}).get("tenant_id"), tid)
+        ]
+        if not tenant_idxs:
+            logger.info("FAQ_SEARCH_NO_TENANT_CHUNKS | tenant=%s | q=%r", tid, (query or "")[:80])
+            return []
+
+        # Step 1 — retrieve ONLY within this tenant (no cross-tenant starvation).
+        fetch_k = min(len(tenant_idxs), max(SEMANTIC_CANDIDATE_K * 4, RERANK_TOP_K * 8))
+        dense_results = self._dense_search_tenant(query, fetch_k, tenant_idxs)
+        sparse_results = self._sparse_search_tenant(query, fetch_k, tenant_idxs)
 
         # Step 2 — weighted RRF fusion
         fused = self._reciprocal_rank_fusion(
             dense_results, sparse_results,
             weights=[RRF_WEIGHTS["dense"], RRF_WEIGHTS["sparse"]],
         )
-
-        # Step 2b — tenant isolation: keep only this tenant's chunks
-        if tid:
-            fused = [
-                (idx, rrf_score)
-                for idx, rrf_score in fused
-                if _tenant_matches(self.metadata[idx].get("tenant_id"), tid)
-            ]
 
         # Step 3 — hard threshold on dense score
         dense_scores = {idx: score for idx, score in dense_results}
@@ -1489,18 +1547,26 @@ class FAQIndex:
         ]
 
         logger.info(
-            f"Search query: '{query}' | "
-            f"Fused candidates: {pre_filter_count} → after threshold: {len(fused)} | "
-            f"Dense top scores: {[round(s, 4) for _, s in dense_results[:5]]}"
+            "FAQ_SEARCH | tenant=%s | q=%r | tenant_chunks=%d | fused=%d→%d | "
+            "dense_top=%s | CE_min=%.3f",
+            tid,
+            (query or "")[:80],
+            len(tenant_idxs),
+            pre_filter_count,
+            len(fused),
+            [round(s, 4) for _, s in dense_results[:5]],
+            CE_SCORE_THRESHOLD,
         )
 
         if not fused and dense_results:
             logger.warning(
-                f"All candidates rejected by threshold ({SIMILARITY_THRESHOLD}) for: '{query}' | "
-                f"Closest rejected: {[(self.chunks[idx][:100], round(score, 4)) for idx, score in dense_results[:5]]}"
+                "FAQ_SEARCH_THRESHOLD_REJECT | tenant=%s | sim=%.3f | closest=%s",
+                tid,
+                SIMILARITY_THRESHOLD,
+                [(self.chunks[idx][:80], round(score, 4)) for idx, score in dense_results[:5]],
             )
 
-        # Step 4 — cross-encoder re-rank with CE score threshold
+        # Step 4 — cross-encoder re-rank with CE score threshold (empty → unknown)
         return self._rerank(query, fused, top_k=k)
 
 
@@ -2019,31 +2085,33 @@ async def handle_faq_query(payload: dict) -> dict:
         logger.info(f"FAQ_QUERY_ANCHORED_DEST | wa_id={wa_id} | dest='{target_dest}' -> search_query='{search_query}'")
 
     # ── Cross-lingual entity anchoring for Indic scripts against English KB ──
+    # Spiritual-only: do not inject pilgrimage anchors into other tenants' RAG.
     indic_anchors = []
-    msg_str = search_query.lower()
-    if any(k in msg_str for k in ["महाकुंभ", "મહાકુંભ", "মহাকুম্ভ", "kumbh", "कुंभ", "કુંભ"]):
-        indic_anchors.append("Mahakumbh Kumbh Mela Prayagraj dates snan")
-    if any(k in msg_str for k in ["प्रयागराज", "પ્રયાગરાજ", "প্রয়াগরাজ", "sangam", "संगम", "સંગમ"]):
-        indic_anchors.append("Prayagraj Triveni Sangam")
-    if any(k in msg_str for k in ["जगन्नाथ", "જગન્નાથ", "জগন্নাথ", "रथयात्रा", "રથયાત્રા", "রথযাত্রা", "puri", "पुरी", "પુરી", "পুরী"]):
-        indic_anchors.append("Jagannath Puri Rath Yatra chariot festival")
-    if any(k in msg_str for k in [
-        "गंगासागर", "ગંગાસાગર", "গঙ্গাসাগর", "कपिल", "કપિલ",
-        "gangasagar", "ganga sagar", "ganga sugar", "sagar island", "kapil muni",
-    ]):
-        indic_anchors.append("Gangasagar Mela Sagar Island Makar Sankranti Kapil Muni")
-    else:
-        # Near-miss English spellings ("ganga sugar") still need the place lock.
-        _place_hit, _ = _detect_spiritual_place_in_text(search_query)
-        if _place_hit == "gangasagar":
+    if _spiritual_retrieval_enabled(tenant_id):
+        msg_str = search_query.lower()
+        if any(k in msg_str for k in ["महाकुंभ", "મહાકુંભ", "মহাকুম্ভ", "kumbh", "कुंभ", "કુંભ"]):
+            indic_anchors.append("Mahakumbh Kumbh Mela Prayagraj dates snan")
+        if any(k in msg_str for k in ["प्रयागराज", "પ્રયાગરાજ", "প্রয়াগরাজ", "sangam", "संगम", "સંગમ"]):
+            indic_anchors.append("Prayagraj Triveni Sangam")
+        if any(k in msg_str for k in ["जगन्नाथ", "જગન્નાથ", "জগন্নাথ", "रथयात्रा", "રથયાત્રા", "রথযাত্রা", "puri", "पुरी", "પુરી", "পুরী"]):
+            indic_anchors.append("Jagannath Puri Rath Yatra chariot festival")
+        if any(k in msg_str for k in [
+            "गंगासागर", "ગંગાસાગર", "গঙ্গাসাগর", "कपिल", "કપિલ",
+            "gangasagar", "ganga sagar", "ganga sugar", "sagar island", "kapil muni",
+        ]):
             indic_anchors.append("Gangasagar Mela Sagar Island Makar Sankranti Kapil Muni")
-    if any(k in msg_str for k in ["अयोध्या", "અયોધ્યા", "অযোধ্যা", "राम मंदिर", "રામ મંદિર", "রাম মন্দির"]):
-        indic_anchors.append("Ayodhya Ram Mandir darshan timing")
-    if any(k in msg_str for k in ["काशी", "वाराणसी", "કાશી", "বারাণসী", "विश्वनाथ"]):
-        indic_anchors.append("Kashi Vishwanath Varanasi Ganga Aarti")
-    if indic_anchors:
-        search_query = f"{' '.join(indic_anchors)} {search_query}"
-        logger.info(f"FAQ_QUERY_CROSS_LINGUAL_ANCHOR | wa_id={wa_id} -> search_query='{search_query}'")
+        else:
+            # Near-miss English spellings ("ganga sugar") still need the place lock.
+            _place_hit, _ = _detect_spiritual_place_in_text(search_query)
+            if _place_hit == "gangasagar":
+                indic_anchors.append("Gangasagar Mela Sagar Island Makar Sankranti Kapil Muni")
+        if any(k in msg_str for k in ["अयोध्या", "અયોધ્યા", "অযোধ্যা", "राम मंदिर", "રામ મંદિર", "রাম মন্দির"]):
+            indic_anchors.append("Ayodhya Ram Mandir darshan timing")
+        if any(k in msg_str for k in ["काशी", "वाराणसी", "કાશી", "বারাণসী", "विश्वनाथ"]):
+            indic_anchors.append("Kashi Vishwanath Varanasi Ganga Aarti")
+        if indic_anchors:
+            search_query = f"{' '.join(indic_anchors)} {search_query}"
+            logger.info(f"FAQ_QUERY_CROSS_LINGUAL_ANCHOR | wa_id={wa_id} -> search_query='{search_query}'")
 
     # ── Conversation entity anchor (any nested entity menu: temple/project/…) ──
     # Keep free-text follow-ups on the entity the user opened, same idea as
@@ -2062,10 +2130,11 @@ async def handle_faq_query(payload: dict) -> dict:
                 from backend.services.menu_hierarchy import conversation_entity_prefix
             stored_key = conversation_entity_prefix(wa_id, tenant_id) or ""
             if stored_key:
-                stored_label = (
-                    _SPIRITUAL_PLACE_QUERY.get(stored_key)
-                    or stored_key.replace("_", " ")
-                )
+                stored_label = stored_key.replace("_", " ")
+                if _spiritual_retrieval_enabled(tenant_id):
+                    stored_label = (
+                        _SPIRITUAL_PLACE_QUERY.get(stored_key) or stored_label
+                    )
         except Exception:
             logger.debug("conversation entity anchor skipped", exc_info=True)
     entity_hints, prepend_label, anchor_overridden = _resolve_entity_anchor(
@@ -2104,7 +2173,7 @@ async def handle_faq_query(payload: dict) -> dict:
         try:
             from database import record_unanswered_query
             record_unanswered_query(
-                tenant_id=tenant_id or "default",
+                tenant_id=tenant_id or "",
                 query=message,
                 wa_id=wa_id,
                 reason="no_match",
@@ -2416,6 +2485,30 @@ _PLACEHOLDER_ANSWER_MARKERS = (
     "coming soon",
     "ask your question about",
 )
+
+
+def _spiritual_retrieval_enabled(tenant_id: str | None = None) -> bool:
+    """Spiritual place/topic query bias is only for spiritual-vertical tenants.
+
+    Applying Kumbh/Jyotirlinga/Ayodhya hardcodes to every tenant polluted RAG
+    (e.g. \"puri\" / \"sangam\" anchors pulling pilgrimage FAQ into ecommerce).
+    """
+    tid = str(tenant_id or "").strip().lower()
+    if not tid:
+        return False
+    if tid in {"spiritual", "temple", "aastha"}:
+        return True
+    try:
+        from shared.tenancy import loader
+        profile = loader.get_tenant_profile(_resolve_tenant_id(tenant_id) or tid)
+        if str(getattr(profile, "vertical", "") or "").lower() == "spiritual":
+            return True
+    except Exception:
+        logger.debug(
+            "SPIRITUAL_RETRIEVAL_GATE_SKIPPED | tid=%s", tid, exc_info=True,
+        )
+    return False
+
 
 _SPIRITUAL_PLACE_QUERY = {
     # Melas (exact keys — longer / more-specific keys must win over bare "kumbh")
@@ -3009,6 +3102,19 @@ def _expand_topic_search_query(
         if token:
             parts.append(token)
 
+    # Non-spiritual tenants keep the raw intent/query — no pilgrimage bias.
+    if not _spiritual_retrieval_enabled(tenant_id):
+        seen: set[str] = set()
+        out: list[str] = []
+        for part in parts:
+            norm = " ".join(str(part).split())
+            low = norm.lower()
+            if not norm or low in seen:
+                continue
+            seen.add(low)
+            out.append(norm)
+        return " ".join(out).strip()
+
     topic = ""
     parsed = _parse_jyotirling_intent(intent_name, user_query, raw_content)
     if parsed:
@@ -3074,7 +3180,15 @@ async def synthesize_intent_answer(
     raw_content = (raw_content or "").strip()
 
     # Resolve the tenant once so profile, FAQ, KB, and brand data share scope.
+    # Prefer explicit tenant → phone binding → single-tenant default. Never invent
+    # a synthetic "default" brand when multiple tenants exist.
     resolved_tenant = str(tenant_id or "").strip()
+    if not resolved_tenant and wa_id:
+        try:
+            from shared.tenancy.resolver import resolve_effective_tenant_id
+            resolved_tenant = str(resolve_effective_tenant_id(str(wa_id)) or "").strip()
+        except Exception:
+            resolved_tenant = ""
     if not resolved_tenant:
         try:
             from shared.tenancy.resolver import resolve_default_tenant
@@ -3082,6 +3196,8 @@ async def synthesize_intent_answer(
             resolved_tenant = str(_default).strip() if _default else ""
         except Exception:
             resolved_tenant = ""
+    if not resolved_tenant:
+        return UNKNOWN_ANSWER
 
     bctx = _brand_context(resolved_tenant)
     brand = (bctx.get("brand_name") if bctx else None) or BRAND_NAME or "our company"
@@ -3115,7 +3231,12 @@ async def synthesize_intent_answer(
     # Jyotirlinga KB extracts are evidence for synthesis — never sent verbatim
     # (enriched intents previously dumped raw "--- Page N ---" chunks).
     is_stub = _is_placeholder_intent_answer(raw_content)
-    jy_parsed = _parse_jyotirling_intent(intent_name, user_query, raw_content)
+    spiritual_rag = _spiritual_retrieval_enabled(resolved_tenant)
+    jy_parsed = (
+        _parse_jyotirling_intent(intent_name, user_query, raw_content)
+        if spiritual_rag
+        else None
+    )
     jy_kb_boost = ""
     if jy_parsed:
         jy_slug, jy_topic = jy_parsed
@@ -3157,17 +3278,20 @@ async def synthesize_intent_answer(
         from backend.services.unified_retrieval import build_grounded_context
 
     entity_hints: list[str] = []
-    place_from_search, _ = _resolve_spiritual_place_topic(intent_name or search_query)
-    if not place_from_search:
-        place_from_search, _ = _detect_spiritual_place_in_text(
-            f"{intent_name or ''} {user_query or ''} {search_query or ''}"
-        )
-    if not place_from_search and wa_id:
-        place_from_search, _ = _place_topic_from_active_submenu(wa_id, resolved_tenant)
-    if place_from_search:
-        entity_hints.append(
-            _SPIRITUAL_PLACE_QUERY.get(place_from_search, place_from_search.replace("_", " "))
-        )
+    if spiritual_rag:
+        place_from_search, _ = _resolve_spiritual_place_topic(intent_name or search_query)
+        if not place_from_search:
+            place_from_search, _ = _detect_spiritual_place_in_text(
+                f"{intent_name or ''} {user_query or ''} {search_query or ''}"
+            )
+        if not place_from_search and wa_id:
+            place_from_search, _ = _place_topic_from_active_submenu(wa_id, resolved_tenant)
+        if place_from_search:
+            entity_hints.append(
+                _SPIRITUAL_PLACE_QUERY.get(
+                    place_from_search, place_from_search.replace("_", " ")
+                )
+            )
 
     combined_context, retrieval_meta = await build_grounded_context(
         search_query or user_query,
@@ -3226,13 +3350,15 @@ async def synthesize_intent_answer(
             f"Do not use English except for proper nouns, brand names, or prices that have no common {lang_name} form."
         )
 
-    place_key, _topic_key = _resolve_spiritual_place_topic(intent_name or search_query)
-    if not place_key:
-        place_key, _topic_key = _detect_spiritual_place_in_text(
-            f"{intent_name or ''} {user_query or ''} {search_query or ''}"
-        )
-    if not place_key and wa_id:
-        place_key, _topic_key = _place_topic_from_active_submenu(wa_id, resolved_tenant)
+    place_key = ""
+    if spiritual_rag:
+        place_key, _topic_key = _resolve_spiritual_place_topic(intent_name or search_query)
+        if not place_key:
+            place_key, _topic_key = _detect_spiritual_place_in_text(
+                f"{intent_name or ''} {user_query or ''} {search_query or ''}"
+            )
+        if not place_key and wa_id:
+            place_key, _topic_key = _place_topic_from_active_submenu(wa_id, resolved_tenant)
     place_lock = ""
     if place_key or entity_hints:
         place_label = (
@@ -3248,18 +3374,28 @@ async def synthesize_intent_answer(
             f"enough information for this one instead of substituting another entity's answer. "
             f"Never invent unrelated places, products, or general-knowledge facts."
         )
+    fact_guidance = (
+        "Preserve every concrete pilgrim fact present in the context: dates, calendar windows, "
+        "timings/schedules (including AM/PM and muhurat), places/locations/addresses, "
+        "contact numbers, helplines, URLs, fares, and booking notes. "
+        "Never drop, round away, or invent numbers, dates, phone numbers, or place names. "
+        "Prefer completeness of those facts over brevity; keep the reply under 3,500 characters. "
+        "Rewrite the facts into a clean pilgrim-facing answer. "
+        if spiritual_rag
+        else
+        "Preserve every concrete fact present in the context: names, prices, specs, dates, "
+        "timings, addresses, contact numbers, URLs, and booking notes. "
+        "Never drop, round away, or invent numbers, dates, phone numbers, or product details. "
+        "Prefer completeness of those facts over brevity; keep the reply under 3,500 characters. "
+        "Rewrite the facts into a clean customer-facing answer. "
+    )
     system_prompt = (
         f"You are a helpful WhatsApp assistant for {brand}. "
         f"A user asked about '{intent_name}'. "
         f"Using ONLY factual data explicitly provided in the context below (including tenant profile, FAQ, and KB data), "
         f"write a comprehensive, professional, WhatsApp-friendly reply. "
         f"Use bullet points (•) and bold (*text*) for headings. "
-        f"Preserve every concrete pilgrim fact present in the context: dates, calendar windows, "
-        f"timings/schedules (including AM/PM and muhurat), places/locations/addresses, "
-        f"contact numbers, helplines, URLs, fares, and booking notes. "
-        f"Never drop, round away, or invent numbers, dates, phone numbers, or place names. "
-        f"Prefer completeness of those facts over brevity; keep the reply under 3,500 characters. "
-        f"Rewrite the facts into a clean pilgrim-facing answer. "
+        f"{fact_guidance}"
         f"Do NOT paste document metadata, page markers (e.g. '--- Page N ---'), "
         f"'Reformatted for AI similarity search' headers, table-of-contents dot leaders, "
         f"or raw PDF/OCR dump text. "

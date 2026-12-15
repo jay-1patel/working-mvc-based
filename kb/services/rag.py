@@ -48,7 +48,9 @@ def _resolve_tenant_id(tenant_id=None) -> str:
             _default = resolve_default_tenant()
             tid = str(_default).strip() if _default else ""
         except Exception:
-            tid = "default"
+            tid = ""
+    if not tid:
+        return ""
     try:
         from shared.tenancy import store
         rec = store.get_tenant(tid)
@@ -387,7 +389,10 @@ def rebuild_faiss_index():
                 continue
             emb = np.frombuffer(_field(row, "embedding_blob"), dtype="float32").reshape(len(chunks), dim)
             all_embeddings.append(emb)
-            tid = _field(row, "tenant_id") or "default"
+            tid = str(_field(row, "tenant_id") or "").strip()
+            if not tid:
+                # Skip unscoped rows — never park them under a synthetic "default" bucket.
+                continue
             chunk_records = [(_field(row, "id"), i, tid) for i in range(len(chunks))]
             all_ids.extend(chunk_records)
 
@@ -502,6 +507,8 @@ def search_kb_faiss(query: str, limit: int = 5, tenant_id: str = None) -> List[D
     if limit != requested_limit:
         logger.info("KB_RETRIEVAL_K_RAISED | requested=%d | configured=%d", requested_limit, limit)
     tid = _resolve_tenant_id(tenant_id)
+    if not tid:
+        return []
     model = get_embedding_model()
     query_emb = model.encode([query], normalize_embeddings=True).astype("float32")
     faiss.normalize_L2(query_emb)
@@ -548,11 +555,14 @@ def search_kb_faiss(query: str, limit: int = 5, tenant_id: str = None) -> List[D
             })
         return results
 
-    # 2. Fall back to global index with tenant filter
+    # 2. Fall back to global index with tenant filter (cap fetch — never scan all)
     if _kb_faiss_index is None or not _kb_faiss_ids:
         return []
 
-    fetch_k = _kb_faiss_index.ntotal
+    fetch_k = min(
+        int(_kb_faiss_index.ntotal),
+        max(200, int(limit) * 40),
+    )
     scores, indices = _kb_faiss_index.search(query_emb, fetch_k)
     results = []
     allowed_tids = {str(tid), int(tid) if str(tid).isdigit() else tid}
@@ -712,7 +722,9 @@ def rebuild_product_faiss_index():
                 continue
             emb = arr.reshape(1, dim)
             all_embeddings.append(emb)
-            tid = row_tid or "default"
+            tid = str(row_tid or "").strip()
+            if not tid:
+                continue
             rec = (row_id, tid)
             all_ids.append(rec)
             if tid not in tenant_data:

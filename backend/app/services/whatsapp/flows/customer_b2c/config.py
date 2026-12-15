@@ -39,8 +39,5 @@ HUMAN_HANDOVER_PHRASES = [
 ]
 
 # Fallback recipe list used when the query is generic / not DB-backed.
-B2C_DEFAULT_RECIPES = [
-    {"title": "Peanut Chikki Energy Bites", "ingredients": ["Peanut Chikki", "Jaggery", "Ghee"]},
-    {"title": "Millet Breakfast Bowl", "ingredients": ["Millet Flakes", "Milk", "Honey"]},
-    {"title": "Almond Nut Mix", "ingredients": ["Almonds", "Pistachios", "Dates"]},
-]
+# Keep empty — recipes must come from tenant data, not a hardcoded brand catalogue.
+B2C_DEFAULT_RECIPES = []

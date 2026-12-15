@@ -106,12 +106,9 @@ def _format_basic_text(text: str) -> str:
 
 # ── DYNAMIC DISCOUNTS ────────────────────────────────────────────────────────
 # Builds the DISCOUNTS reply from the actual KB/FAQ database instead of a fixed
-# hardcoded string. Each discount fact lives in faq_dataset:
-#   general_qa.txt (TROOFIRST, free shipping), shipping_policy.txt (festival
-#   free-shipping codes), moq_creditperiod.txt (bulk/volume terms) and
-#   troogood_discount_flyer.pdf (current product offers table).
-# The reply is composed deterministically from DB rows - no LLM - so it can
-# never hallucinate offers, and any KB update automatically reflects live.
+# hardcoded string. Discount facts live in faq_dataset (shipping/MOQ/volume
+# terms and any *discount_flyer* source). The reply is composed
+# deterministically from DB rows — no LLM — so it cannot invent offers.
 
 
 def _qa_answer(text: str) -> str:
@@ -150,43 +147,63 @@ def _parse_flyer_offers(content: str) -> list:
     return offers
 
 
-def _build_dynamic_discounts() -> str | None:
-    """Compose the discounts reply from faq_dataset. None if DB unavailable."""
+def _build_dynamic_discounts(tenant_id: str | None = None) -> str | None:
+    """Compose the discounts reply from this tenant's faq_dataset only."""
     try:
         from db.mongo import Repository
+        from db.products import _resolve_tenant, _resolve_tenant_ids
+
+        tid = str(tenant_id or "").strip() or _resolve_tenant()
+        if not tid:
+            logger.warning("build_dynamic_discounts skipped: no tenant scope")
+            return None
+        allowed = {str(v) for v in (_resolve_tenant_ids(tid) or []) if v is not None and str(v).strip()}
+        allowed.add(str(tid))
+
         first_order = fs_answer = festival_answer = bulk_answer = None
         flyer_table = ""
         flyer_table_content = ""
         rows = Repository("faq_dataset").find(
-            {"module": "faq"},
+            {"module": "faq", "tenant_id": {"$in": list(allowed)}},
             sort=[("id", 1)],
             limit=None,
         )
+        # Equality-only Mongo layers may ignore $in — filter in Python too.
         for row in rows:
+            row_tid = str(row.get("tenant_id") or "").strip()
+            if row_tid not in allowed:
+                continue
             src = row.get("source_file")
             content_type = row.get("content_type")
             content = row.get("content") or ""
             needle = content.lower()
-            if src == "troogood_discount_flyer.pdf":
+            src_l = str(src or "").lower()
+            if "discount_flyer" in src_l or src_l.endswith("discount_flyer.pdf"):
                 if content_type == "table" or (not flyer_table and content_type != "table"):
                     flyer_table_content = content
                     flyer_table = content_type or "table"
                 continue
             if not any([
-                "troofirst" in needle,
-                ("free shipping" in needle and "499" in needle),
-                "utrayanfree" in needle,
-                ("10,000" in content and "volume-based pricing" in needle),
+                "first order" in needle or "welcome code" in needle or "promo code" in needle,
+                "free shipping" in needle,
+                "festival" in needle and "shipping" in needle,
+                "volume-based pricing" in needle
+                or ("bulk" in needle and "discount" in needle),
             ]):
                 continue
             content_lc = needle
-            if not first_order and "troofirst" in content_lc:
+            if not first_order and (
+                "first order" in content_lc or "welcome code" in content_lc or "promo code" in content_lc
+            ):
                 first_order = _qa_answer(content)
-            if not fs_answer and "free shipping" in content_lc and "499" in content_lc:
+            if not fs_answer and "free shipping" in content_lc:
                 fs_answer = _qa_answer(content)
-            if not festival_answer and "utrayanfree" in content_lc:
+            if not festival_answer and "festival" in content_lc and "shipping" in content_lc:
                 festival_answer = _qa_answer(content)
-            if not bulk_answer and "volume-based pricing" in content_lc and "10,000" in content_lc:
+            if not bulk_answer and (
+                "volume-based pricing" in content_lc
+                or ("bulk" in content_lc and "discount" in content_lc)
+            ):
                 bulk_answer = _qa_answer(content)
     except Exception as e:
         logger.error(f"build_dynamic_discounts failed: {e}")
@@ -285,7 +302,7 @@ def _match_support_intent(text: str) -> bool:
 
 def _is_image_request(text: str) -> bool:
     """Detect if the user is asking to SEE a product image/photo.
-    Matches 'give me a photo of chikki', 'chikki photo', 'show the image', etc.
+
     Generic — based only on image-related words, not on any product domain.
     """
     if not text:
@@ -303,7 +320,7 @@ def _is_image_request(text: str) -> bool:
 
 
 # Generic stopwords only — NO product/variant-specific words here, so the same
-# matching works for any catalogue (chikki today, something else tomorrow).
+# matching works for any catalogue.
 _IMAGE_QUERY_STOPWORDS = {
     "give", "gimme", "me", "the", "of", "send", "show", "please", "kindly",
     "photo", "image", "picture", "pic", "pics", "snapshot", "visual",
@@ -347,7 +364,7 @@ def _find_product_image(text: str) -> dict | None:
                         ("name", "short_description", "description", "ingredients", "category")).lower()
 
     def _word_in_blob(w: str, blob: str) -> bool:
-        # 1) Direct match, or prefix match for plurals/typos ("chikkis" -> "chikki")
+        # 1) Direct match, or prefix match for plurals/typos
         if w in blob:
             return True
         blob_words = blob.split()
@@ -355,7 +372,7 @@ def _find_product_image(text: str) -> dict | None:
             for pw in blob_words:
                 if len(pw) >= 4 and (pw.startswith(w) or w.startswith(pw)):
                     return True
-        # 2) Fuzzy match for misspellings ("chickis" -> "chikki")
+        # 2) Fuzzy match for misspellings
         if len(w) >= 5:
             from difflib import SequenceMatcher
             for pw in blob_words:
@@ -968,7 +985,7 @@ async def handle_kb_query(
     # hallucinated by the LLM.
     if action == "DISCOUNTS":
         set_state(wa_id, UserState.MAIN_MENU)
-        response_text = _build_dynamic_discounts()
+        response_text = _build_dynamic_discounts(tenant_id=tenant_id)
         if not response_text:
             response_text = "🎁 *Discounts & Offers*\n\nCurrently, there is no discount or offer available. Please check back later!"
 
@@ -1650,7 +1667,7 @@ async def handle_kb_query(
     if not products and response_text:
         # Look for product name patterns in the response
         import re
-        # Match patterns like "Peanut Chikki", "Groundnut Chikki", etc.
+        # Match Title-Case product name phrases mentioned in the reply.
         product_matches = re.findall(r'\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b', response_text)
         for product_name in product_matches[:2]:  # Try first 2 potential matches
             specific_products = search_products(product_name, limit=2)

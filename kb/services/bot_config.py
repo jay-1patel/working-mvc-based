@@ -232,7 +232,7 @@ def load_client_config(client_id: str, force_reload: bool = False) -> Dict:
     Load client-specific config with production-ready validation and hot-reload.
 
     Args:
-        client_id: The client identifier (e.g., 'troo_good', 'balaji')
+        client_id: The client identifier (e.g., 'acme-shop', 'spiritual')
         force_reload: Force reload from disk even if cached
 
     Returns:

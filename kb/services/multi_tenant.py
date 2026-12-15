@@ -117,12 +117,21 @@ def delete_client(client_id: str) -> bool:
 def get_client_stats(client_id: str) -> Dict:
     config = get_client_config(client_id)
     client_path = _client_dir(client_id)
-    knowledge_dir = client_path / "knowledge"
-    knowledge_files = list(knowledge_dir.glob("*")) if knowledge_dir.exists() else []
+    knowledge_count = 0
+    try:
+        try:
+            from db.mongo import Repository
+        except ImportError:
+            from backend.db.mongo import Repository
+        knowledge_count = int(
+            Repository("knowledge_base").count({"tenant_id": str(client_id or "").strip()})
+        )
+    except Exception:
+        logger.debug("KNOWLEDGE_COUNT_SKIPPED | client=%s", client_id, exc_info=True)
     return {
         "client_id": client_id,
         "name": config.get("name", ""),
         "tools_enabled": config.get("tools", []),
-        "knowledge_files": len(knowledge_files),
+        "knowledge_files": knowledge_count,
         "has_config": (client_path / "config.json").exists(),
     }

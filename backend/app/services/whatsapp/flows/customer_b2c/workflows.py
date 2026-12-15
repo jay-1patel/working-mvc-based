@@ -160,12 +160,20 @@ def _is_stale_foreign_menu_tap(message: str, tenant_id: str | None) -> bool:
             return True
     # Same phone, same tenant after vertical/menu republish: old browse titles
     # like \"Our Services\" still open if we only check other tenants.
+    # Explicit catalogue phrases (view/show products) are left for
+    # offerings_flow so the *active* tenant products list is shown instead
+    # of inventing a foreign snack catalogue via KB.
     try:
         try:
             from services.offerings_flow import _OFFERING_TITLE_PHRASES
         except ImportError:
             from backend.services.offerings_flow import _OFFERING_TITLE_PHRASES
-        if needle in _OFFERING_TITLE_PHRASES:
+        _explicit_catalogue = {
+            "view products", "our products", "show products", "browse products",
+            "product list", "view offerings", "show offerings", "browse offerings",
+            "explore offerings", "our offerings",
+        }
+        if needle in _OFFERING_TITLE_PHRASES and needle not in _explicit_catalogue:
             return True
     except Exception:
         # deliberate: the stale-tap check is a heuristic -- on failure the

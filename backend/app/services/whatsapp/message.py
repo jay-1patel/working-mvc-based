@@ -134,9 +134,8 @@ DIRECT_MEDIA_KEYWORDS = (
 )
 
 NO_FALLBACK_KB_QUERIES = {
-    "about company", "about troogood", "about us", "company info",
-    "who is the founder", "when was troogood founded", "troogood story",
-    "tell me about troogood", "what is troogood",
+    "about company", "about us", "company info",
+    "who is the founder", "brand story", "about the brand",
 }
 
 
@@ -830,12 +829,59 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
                 result["query_type"] = "flow"
                 return result
 
+        _tid, _profile = _tenant_profile(wa_id or "", tenant_id)
+
+        # Stale WhatsApp list/button rows from another brand / old publish
+        # must not fall through into KB (that invented foreign catalogues).
+        # Free-typed catalogue phrases are left for offerings_flow below.
+        if is_btn_reply:
+            try:
+                from backend.app.services.whatsapp.flows.customer_b2c.workflows import (
+                    _is_stale_foreign_menu_tap,
+                )
+                if _is_stale_foreign_menu_tap(user_text, _tid):
+                    from backend.app.services.whatsapp.flows.customer_b2c.workflows import (
+                        _send_main_menu,
+                    )
+                    await _send_main_menu(
+                        wa_id or "",
+                        tenant_id=_tid,
+                        body_prefix=(
+                            "That option was from a previous brand menu. "
+                            "Here is the *current* menu:\n\n"
+                        ),
+                    )
+                    result["answer"] = "Showing the current menu."
+                    result["query_type"] = "stale_menu"
+                    result["whatsapp_sent"] = True
+                    return result
+            except Exception as exc:
+                logger.debug("Stale foreign menu check failed: %s", exc)
+
+        # Offerings / View Products catalogue (tenant-scoped products table).
+        try:
+            from backend.services import offerings_flow
+            offerings_result = await offerings_flow.handle_offerings_action(
+                wa_id or "", user_text, tenant_id=_tid,
+                pressed_id=interactive_id or "",
+            )
+            if offerings_result and offerings_result.get("handled"):
+                result["answer"] = offerings_result.get("sent_text") or ""
+                result["query_type"] = "offerings"
+                result["whatsapp_sent"] = True
+                logger.info(
+                    "OFFERINGS_ACTION | wa_id=%s | action=%s",
+                    wa_id, offerings_result.get("action"),
+                )
+                return result
+        except Exception as exc:
+            logger.debug("Offerings browsing failed: %s", exc)
+
         # Tour package browsing: the package catalogue (list menu), a package
         # card with its booking button, and the booking enquiry. Runs before
         # the flow trigger so a package name never starts an unrelated flow.
         try:
             from backend.services import package_flow
-            _tid, _profile = _tenant_profile(wa_id or "", tenant_id)
             package_result = await package_flow.handle_package_action(
                 wa_id or "", user_text, tenant_id=_tid,
                 pressed_id=interactive_id or "",

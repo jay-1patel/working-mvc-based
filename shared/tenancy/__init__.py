@@ -4,7 +4,7 @@ The only behavioural source of truth for a brand. ``backend/`` imports this
 (decision D1); ``kb/`` and ``routing/`` adopt it in Phase 7.
 
     from shared.tenancy import get_tenant_profile, require_feature
-    profile = get_tenant_profile("troogood")
+    profile = get_tenant_profile("acme-shop")
     if profile.feature_on("cart"):
         ...
 """

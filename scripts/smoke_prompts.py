@@ -13,10 +13,10 @@ from routing.prompts import (  # noqa: E402
     get_system_prompt,
 )
 
-print("--- profile-backed config (tenant id as company_type) ---")
-for tenant in ("troogood",):
-    cfg = get_company_config(tenant)
-    print(f"  {tenant:<12} name={cfg['name']!r} listing={cfg['listing_type']!r}")
+print("--- profile-backed config (vertical key as company_type) ---")
+for company_type in ("ecommerce",):
+    cfg = get_company_config(company_type)
+    print(f"  {company_type:<12} name={cfg['name']!r} listing={cfg['listing_type']!r}")
     assert "cart" in cfg["keywords"], "ecommerce keywords must survive the migration"
 
 print("\n--- vertical profiles via the CLI-registered tenant ---")
@@ -43,14 +43,14 @@ cfg = get_company_config("does-not-exist")
 print("  ", cfg["name"])
 
 print("\n--- system prompt builds from profile config ---")
-prompt = get_system_prompt("troogood")
+prompt = get_system_prompt("ecommerce")
 assert "E-commerce" in prompt or "retail" in prompt, prompt[:400]
-print(f"  troogood prompt: {len(prompt)} chars, mentions retail: {'retail' in prompt}")
+print(f"  ecommerce prompt: {len(prompt)} chars, mentions retail: {'retail' in prompt}")
 
 print("\n--- get_profile_prompt_config returns None for a missing profile ---")
 print("  ", get_profile_prompt_config("no-such-tenant-xyz"))
 
 print("\n--- listing prompt ---")
-print("  ", get_listing_prompt("troogood").splitlines()[0][:100])
+print("  ", get_listing_prompt("ecommerce").splitlines()[0][:100])
 
 print("\nOK")

@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # Gating is additive: a feature is live only when BOTH the flag is on AND the
 # code path checks it. See shared/tenancy/gating.py.
 FEATURE_FLAGS = (
-    # commerce (TrooGood)
+    # commerce
     "cart",
     "buy_now",
     "orders",

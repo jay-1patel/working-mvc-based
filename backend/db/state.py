@@ -38,10 +38,11 @@ def _resolve_tenant_id(wa_id: str, tenant_id: Optional[str] = None) -> str:
         logger.debug("STATE_TENANT_RESOLVE_STEP_SKIPPED | source=user_states wa=%s", wa_id, exc_info=True)
     try:
         from shared.tenancy.resolver import resolve_default_tenant
-        return resolve_default_tenant()
+        val = resolve_default_tenant()
+        return str(val).strip() if val else ""
     except Exception:
         import os
-        return os.environ.get("DEFAULT_TENANT_ID", "default")
+        return os.environ.get("DEFAULT_TENANT_ID", "") or ""
 
 
 def get_user_state(wa_id: str, tenant_id: Optional[str] = None) -> dict:
@@ -262,9 +263,40 @@ def touch_handover_activity(wa_id: str, tenant_id: Optional[str] = None) -> None
         logger.warning("touch_handover_activity failed for %s: %s", wa_id, e)
 
 
+def _is_new_day_since_resolved(resolved_at, now: Optional[datetime] = None) -> bool:
+    """True when inbound lands on a later local calendar day than resolve.
+
+    Same-day menu taps / bot chat must keep ``resolved=true``. A new human
+    problem still clears via ``set_human_handover(active=True)``. Stamps are
+    local wall-clock (``DD-MM-YYYY HH:mm``), so day boundaries use host local
+    time rather than UTC.
+    """
+    from .timestamps import parse_stamp
+
+    resolved_dt = parse_stamp(resolved_at)
+    if resolved_dt is None:
+        return False
+    now_dt = now or datetime.now(timezone.utc)
+    if isinstance(now_dt, datetime):
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+    else:
+        now_dt = parse_stamp(now_dt)
+        if now_dt is None:
+            return False
+    local_tz = datetime.now().astimezone().tzinfo or timezone.utc
+    return (
+        resolved_dt.astimezone(local_tz).date()
+        < now_dt.astimezone(local_tz).date()
+    )
+
+
 def reopen_conversation_on_inbound(wa_id: str, tenant_id: Optional[str] = None) -> bool:
-    """Clear a stale ``handover_resolved_at`` so a new inbound message puts the
-    conversation back in the live inbox.
+    """Reopen a resolved chat only on a new-day inbound message.
+
+    ``resolved`` stays true across same-day menu changes, bot replies, and
+    admin page refresh. Clearing also happens when a new human-handover problem
+    starts (``set_human_handover(active=True)``).
     """
     tid = _resolve_tenant_id(wa_id, tenant_id)
     try:
@@ -283,6 +315,8 @@ def reopen_conversation_on_inbound(wa_id: str, tenant_id: Optional[str] = None) 
             for row in rows:
                 if not row or not row.get("handover_resolved_at"):
                     continue
+                if not _is_new_day_since_resolved(row.get("handover_resolved_at"), now):
+                    continue
                 key = (str(row.get("tenant_id") or ""), str(row.get("wa_id") or ""), str(row.get("id") or ""))
                 if key in seen:
                     continue
@@ -294,22 +328,33 @@ def reopen_conversation_on_inbound(wa_id: str, tenant_id: Optional[str] = None) 
                 cleared += _clear_handover_resolved_mongo(repo, filt, now)
             if cleared:
                 logger.info(
-                    "INBOX_REOPENED | wa=%s | tenant=%s | cleared=%s",
+                    "INBOX_REOPENED | wa=%s | tenant=%s | cleared=%s | reason=new_day",
                     wa_id, tid, cleared,
                 )
             return True
         with get_db_context() as conn:
-            conn.execute(
-                "UPDATE user_states SET handover_resolved_at = NULL, updated_at = CURRENT_TIMESTAMP "
-                "WHERE tenant_id = ? AND wa_id = ? AND handover_resolved_at IS NOT NULL",
-                (tid, wa_id),
-            )
-            # Also clear any legacy wa_id-only rows
-            conn.execute(
-                "UPDATE user_states SET handover_resolved_at = NULL, updated_at = CURRENT_TIMESTAMP "
+            now = datetime.now(timezone.utc)
+            rows = conn.execute(
+                "SELECT tenant_id, wa_id, handover_resolved_at FROM user_states "
                 "WHERE wa_id = ? AND handover_resolved_at IS NOT NULL",
                 (wa_id,),
-            )
+            ).fetchall()
+            for row in rows:
+                if not _is_new_day_since_resolved(row["handover_resolved_at"], now):
+                    continue
+                row_tid = row["tenant_id"]
+                if row_tid is None:
+                    conn.execute(
+                        "UPDATE user_states SET handover_resolved_at = NULL, updated_at = CURRENT_TIMESTAMP "
+                        "WHERE tenant_id IS NULL AND wa_id = ? AND handover_resolved_at IS NOT NULL",
+                        (wa_id,),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE user_states SET handover_resolved_at = NULL, updated_at = CURRENT_TIMESTAMP "
+                        "WHERE tenant_id = ? AND wa_id = ? AND handover_resolved_at IS NOT NULL",
+                        (row_tid, wa_id),
+                    )
         return True
     except Exception as e:
         logger.error(f"reopen_conversation_on_inbound failed for {wa_id}: {e}")

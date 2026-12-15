@@ -329,11 +329,11 @@ TOPIC_SUGGESTIONS: list[dict] = [
         "actions": ["shelf_life", "product_ingredients", "contact_support"],
     },
     {
-        # NOTE: removed bare "product"/"chikki" — they matched everything.
+        # NOTE: removed bare "product" — it matched everything.
         # Keep LAST as a fallback for product questions.
         "keywords": [
             "ingredient", "nutrition", "nutritional", "allergen", "allergy",
-            "gluten", "sugar", "jaggery", "vegan", "flavour", "flavor",
+            "gluten", "sugar", "vegan", "flavour", "flavor",
             "catalogue", "catalog", "composition", "recipe", "calorie",
         ],
         "source": [],
@@ -478,7 +478,7 @@ if __name__ == "__main__":
         "What is your credit period?": ["credit_period_policy", "order_policy", "contact_support"],
         "Do you offer net 30 payment terms?": ["credit_period_policy", "order_policy", "contact_support"],
         "What is the MOQ for bulk order?": ["moq_policy", "product_prices", "contact_support"],
-        "minimum order quantity for chikki?": ["moq_policy", "product_prices", "contact_support"],
+        "minimum order quantity for bulk?": ["moq_policy", "product_prices", "contact_support"],
         "How to become a distributor?": ["distributor_info", "product_prices", "contact_support"],
         "I want distributorship in Gujarat": ["distributor_info", "product_prices", "contact_support"],
         # regression tests — these broke with naive ordering/substring matching

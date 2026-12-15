@@ -132,14 +132,14 @@ _INFO_BENEFITS = {
 _COMPANY_INFO_PAGES = (_INFO_TECHNOLOGIES, _INFO_PROJECTS, _INFO_CAREERS, _INFO_BENEFITS)
 
 
-# ── ecommerce (TrooGood) ───────────────────────────────────────────────────
+# ── ecommerce ─────────────────────────────────────────────────────────────
 
 _ECOMMERCE = {
     "vertical": "ecommerce",
-    "display_name": "TrooGood",
+    "display_name": "Ecommerce Brand",
     "prompt": {
         # Faithful to the legacy COMPANY_TYPE_CONFIGS['ecommerce'] entry so
-        # TrooGood's classifier behaviour is unchanged by this migration.
+        # ecommerce classifier behaviour is unchanged by this migration.
         "name": "E-commerce Brand",
         "tone": "customer-friendly",
         "industry": "retail",
@@ -198,8 +198,6 @@ _ECOMMERCE = {
     },
     "menu": {
         "key": "kb_main",
-        # TrooGood keeps the exact greeting copy the live bot used before the
-        # profile system, so migrating the menu changes nothing a shopper sees.
         "body": "What would you like to explore today?",
         "footer": "Or type your question directly",
         "button_text": "Show Options",
@@ -240,10 +238,10 @@ _ECOMMERCE = {
         {"name": "policy_query", "examples": ["what is your return policy", "shipping charges?"],
          "keywords": ["policy", "policies", "return", "refund", "exchange", "cancellation", "terms", "privacy",
                       "shipping policy", "payment terms", "gst", "credit period"]},
-        {"name": "product_details", "examples": ["what is in the peanut chikki", "ingredients?"],
+        {"name": "product_details", "examples": ["what is in this product", "ingredients?"],
          "keywords": ["ingredients", "nutrition", "protein", "shelf life", "specification", "flavour",
                       "pack size", "tell me about", "recipe", "how to use"], "requires_feature": "offering_details"},
-        {"name": "pricing_enquiry", "examples": ["price of the jaggery chikki", "how much is it?",
+        {"name": "pricing_enquiry", "examples": ["price of this product", "how much is it?",
                                                   "what are your bulk rates"],
          "keywords": ["price", "cost", "rate", "mrp", "bulk rate", "pricing"], "requires_feature": "offering_details"},
         {"name": "place_order", "examples": ["I want to order", "place an order", "buy now"],
@@ -262,8 +260,8 @@ _ECOMMERCE = {
         _SUPPORT,
         {"name": "careers", "examples": ["are you hiring", "job openings"],
          "keywords": ["career", "job", "hiring", "vacancy", "internship"]},
-        {"name": "company_about", "examples": ["about troogood", "who are you"],
-         "keywords": ["about company", "about us", "about troogood", "brand story"]},
+        {"name": "company_about", "examples": ["about the brand", "who are you"],
+         "keywords": ["about company", "about us", "brand story", "about the brand"]},
     ),
 }
 

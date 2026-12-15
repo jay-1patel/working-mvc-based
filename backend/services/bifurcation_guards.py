@@ -40,7 +40,7 @@ _VERTICAL_OFFERING_HINTS: Dict[str, Tuple[str, ...]] = {
         "sip", "equity",
     ),
     "ecommerce": (
-        "sku", "mrp", "pack of", "warranty", "cod", "add to cart", "chikki",
+        "sku", "mrp", "pack of", "warranty", "cod", "add to cart", "checkout",
         "ghee", "snack", "in stock",
     ),
     "it_software": (

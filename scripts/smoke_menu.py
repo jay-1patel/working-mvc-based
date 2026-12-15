@@ -1,17 +1,20 @@
-"""Menu rendering is profile-driven, and TrooGood's menu is unchanged.
+"""Menu rendering is profile-driven, and the ecommerce shop menu is unchanged.
 
 The risk this guards against: a profile-driven menu that silently reorders,
 renames, or drops a button for the existing shop. Every item_id is load-bearing
-in the FSM workflows, so TrooGood must match the code defaults exactly.
+in the FSM workflows, so the ecommerce defaults must match the code defaults.
 """
+import os
 import sys
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "backend")
 
 from services import menu_catalog, menu_service  # noqa: E402
+from shared.tenancy import store  # noqa: E402
 
 FAILURES = []
+SHOP = "acme-shop"
 
 
 def check(label, got, want):
@@ -31,8 +34,10 @@ def legacy_signature(items):
 
 def main():
     shopper = "919999999901@wa_test"
+    store.ensure_tenant(SHOP, vertical="ecommerce", display_name="Ecommerce Brand")
+    os.environ["DEFAULT_TENANT_ID"] = SHOP
 
-    print("\n--- TrooGood menu must match the legacy code defaults exactly ---")
+    print("\n--- ecommerce menu must match the legacy code defaults exactly ---")
     legacy = legacy_signature(legacy_items())
     rendered = legacy_signature(menu_catalog.get_kb_main_menu(shopper))
     check("item count", len(rendered), len(legacy))
@@ -67,19 +72,12 @@ def main():
     check("services still shown", "menu_services" in ids_off, True)
 
     print("\n--- greeting uses the profile's brand and body ---")
-    from shared.tenancy import store
-
     store.ensure_tenant("menutest", vertical="it_software", display_name="Leeway Softech")
-    import os
 
-    os.environ["DEFAULT_TENANT_ID"] = "troogood"
-    check("troogood brand", menu_service._get_brand_name(shopper), "TrooGood")
-    check("leeway brand",
-          menu_service._get_brand_name(shopper) and "Leeway Softech",
-          True) if False else None
+    check("shop brand", menu_service._get_brand_name(shopper), "Ecommerce Brand")
     menu = menu_service.get_greeting_menu(shopper)
     check("greeting has buttons", len(menu.get("sections", [])) > 0, True)
-    check("TrooGood body unchanged", menu.get("body"),
+    check("ecommerce body unchanged", menu.get("body"),
           "What would you like to explore today?")
     print("    header:", menu.get("header", "")[:60])
     print("    body  :", menu.get("body", "")[:60])

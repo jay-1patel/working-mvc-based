@@ -143,7 +143,19 @@ def expand_language_history_response(
         return raw
 
 
-def save_chat(wa_id, sender_name, message, response, route="faq", tenant_id=None):
+def save_chat(
+    wa_id,
+    sender_name,
+    message,
+    response,
+    route="faq",
+    tenant_id=None,
+    *,
+    media_url: Optional[str] = None,
+    media_type: Optional[str] = None,
+    attachment_name: Optional[str] = None,
+    attachment_type: Optional[str] = None,
+):
     tid = tenant_id or _current_tenant.get() or _resolve_tenant()
     if use_mongodb():
         from .timestamps import now_stamp
@@ -175,9 +187,13 @@ def save_chat(wa_id, sender_name, message, response, route="faq", tenant_id=None
                 "CHAT_HISTORY_LANGUAGE_FILLED | wa=%s | tenant=%s | len=%s",
                 wa_id, tid, len(expanded),
             )
+    media_url = str(media_url or "").strip() or None
+    media_type = str(media_type or "").strip() or None
+    attachment_name = str(attachment_name or "").strip() or None
+    attachment_type = str(attachment_type or "").strip() or None
     if use_mongodb():
         from .mongo import Repository
-        Repository("chat_history").insert({
+        row = {
             "wa_id": wa_id,
             "sender_name": sender_name,
             "message": stored_message,
@@ -185,7 +201,16 @@ def save_chat(wa_id, sender_name, message, response, route="faq", tenant_id=None
             "route": route,
             "tenant_id": tid,
             "created_at": created_at,
-        })
+        }
+        if media_url:
+            row["media_url"] = media_url
+        if media_type:
+            row["media_type"] = media_type
+        if attachment_name:
+            row["attachment_name"] = attachment_name
+        if attachment_type:
+            row["attachment_type"] = attachment_type
+        Repository("chat_history").insert(row)
     else:
         with get_db_context() as conn:
             conn.execute(

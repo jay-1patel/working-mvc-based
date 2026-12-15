@@ -142,7 +142,7 @@ class FeatureGatingTests(unittest.TestCase):
 
         # Earlier tests can cache a generic fallback for these file-backed
         # clients at version 0. Drop that cache so the client packs load.
-        for tid in ("meridianbank", "northwindcapital", "wanderly", "troogood"):
+        for tid in ("meridianbank", "northwindcapital", "wanderly"):
             tenancy_cache.purge(tid)
             tenancy_store.invalidate(tid)
         for tid in ("meridianbank", "northwindcapital", "wanderly"):
@@ -150,10 +150,12 @@ class FeatureGatingTests(unittest.TestCase):
             self.assertFalse(is_enabled(tid, "orders"), f"{tid} must not have orders")
             self.assertFalse(is_enabled(tid, "distributors"), f"{tid} must not have distributors")
 
-        # Commerce vertical (troogood) has all three enabled
-        self.assertTrue(is_enabled("troogood", "campaigns"))
-        self.assertTrue(is_enabled("troogood", "orders"))
-        self.assertTrue(is_enabled("troogood", "distributors"))
+        # Ecommerce vertical defaults enable campaigns, orders, and distributors
+        from shared.tenancy.defaults import get_vertical_defaults
+        ecom = get_vertical_defaults("ecommerce").get("features") or {}
+        self.assertTrue(ecom.get("campaigns"))
+        self.assertTrue(ecom.get("orders"))
+        self.assertTrue(ecom.get("distributors"))
 
         # Healthcare defaults still block campaigns, orders, and distributors
         self.assertFalse(is_enabled(None, "campaigns"))

@@ -1,11 +1,11 @@
 """
 Dynamic product keyword provider.
 
-Replaces hardcoded product-name lists (e.g. ["chikki", "millet", "peanut", ...])
-in orchestrator.py and fuzzy_matcher.py. Keywords are derived from the live
-`products` table (name + category words), so intent classification and fuzzy
-"is this a product query" detection automatically adapt when products change
--- no code edit needed when the catalogue changes.
+Replaces hardcoded product-name lists in orchestrator.py and fuzzy_matcher.py.
+Keywords are derived from the live `products` table (name + category words),
+so intent classification and fuzzy "is this a product query" detection
+automatically adapt when products change — no code edit needed when the
+catalogue changes.
 
 A short TTL cache avoids a DB hit on every incoming message.
 """

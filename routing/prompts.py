@@ -299,7 +299,7 @@ def get_company_config(company_type: Optional[str] = None) -> Dict:
     Get configuration for a specific company type.
 
     Resolution order:
-      1. ``company_type`` that names a live tenant (e.g. 'troogood', 'leewaysoftech')
+      1. ``company_type`` that names a live tenant (e.g. 'acme-shop', 'leewaysoftech')
       2. ``COMPANY_TYPE`` env var, if it names a tenant
       3. ``COMPANY_TYPE`` env var as a legacy vertical key
       4. COMPANY_TYPE_CONFIGS['generic']

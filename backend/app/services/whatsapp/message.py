@@ -665,7 +665,8 @@ async def process_message(user_text: str, wa_id: str = None, raw_message: dict =
             }
 
     is_btn_reply = _is_button_reply(raw_message)
-    query_type = classify_query(user_text)
+    # Propagate tenant + wa_id so route gates honor per-tenant FAQ/KB feature flags.
+    query_type = classify_query(user_text, tenant_id=tenant_id, wa_id=wa_id or "")
 
     # Interactive button/list replies (that weren't handled by the button
     # registry in the webhook) carry structured IDs (prod_*, menu_*, action_*)

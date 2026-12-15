@@ -57,13 +57,24 @@ def _float_setting(name: str, default: float) -> float:
         return default
 
 
-# FAQIndex.search always returns CrossEncoder scores (not raw RRF). A modest
-# floor rejects weakly related chunks; raise/lower via env after logging scores.
-# KB FAISS uses cosine Inner-Product (~0–1); 0.25 is a conservative floor.
-FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.15)
-KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.25)
+# Score floors default to 0.0 so RRF fusion scores (~0.01–0.03) are not
+# starved when the cross-encoder is unavailable. Raise via env only after
+# confirming CE scores are present in production logs.
+FAQ_CONTEXT_MIN_SCORE = _float_setting("FAQ_CONTEXT_MIN_SCORE", 0.0)
+KB_CONTEXT_MIN_SCORE = _float_setting("KB_CONTEXT_MIN_SCORE", 0.0)
 MAX_GROUNDED_CONTEXT_CHARS = _positive_int_setting("FAQ_CONTEXT_MAX_CHARS", 12000)
 _CONTEXT_SEPARATOR = "\n\n---\n\n"
+
+# Rollback / gradual rollout: set RAG_USE_UNIFIED_RETRIEVAL=0 to keep the
+# legacy KB brain._retrieve_context path for informational KB replies.
+def rag_unified_retrieval_enabled() -> bool:
+    raw = (os.getenv("RAG_USE_UNIFIED_RETRIEVAL") or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def rag_debug_logging_enabled() -> bool:
+    raw = (os.getenv("RAG_DEBUG_LOGGING") or "0").strip().lower()
+    return raw in ("1", "true", "yes", "on")
 
 
 def _estimate_tokens(text: str) -> int:
@@ -83,8 +94,103 @@ def _is_broad_request(query: str) -> bool:
     ))
 
 KB_NEIGHBOR_OFFSETS = (-1, 0, 1, 2)  # same-doc neighbors often hold hours/contacts
-MAX_FAQ_CONTEXT_CHUNKS = _positive_int_setting("MAX_FAQ_CONTEXT_CHUNKS", 4)
-MAX_KB_CONTEXT_CHUNKS = _positive_int_setting("MAX_KB_CONTEXT_CHUNKS", 6)
+MAX_FAQ_CONTEXT_CHUNKS = _positive_int_setting("MAX_FAQ_CONTEXT_CHUNKS", 6)
+MAX_KB_CONTEXT_CHUNKS = _positive_int_setting("MAX_KB_CONTEXT_CHUNKS", 8)
+
+
+def pack_prompt_context(
+    context: str,
+    *,
+    max_chars: Optional[int] = None,
+    max_tokens: Optional[int] = None,
+    reserve_tokens: Optional[int] = None,
+) -> str:
+    """Drop whole chunks from the end until the context fits a token/char budget.
+
+    Prefer complete evidence chunks over mid-chunk character slices so prices,
+    dates, and specifications are not truncated mid-value.
+    """
+    text = (context or "").strip()
+    if not text:
+        return ""
+    char_limit = int(max_chars or MAX_GROUNDED_CONTEXT_CHARS)
+    token_budget = int(max_tokens or max(512, OLLAMA_NUM_CTX - (reserve_tokens or FAQ_PROMPT_TOKEN_RESERVE) - OLLAMA_NUM_PREDICT))
+    if len(text) <= char_limit and _estimate_tokens(text) <= token_budget:
+        return text
+
+    parts = [p.strip() for p in text.split(_CONTEXT_SEPARATOR) if p.strip()]
+    if not parts:
+        # Single blob without separators — keep a conservative head that fits.
+        approx_chars = min(char_limit, max(200, token_budget * 3))
+        return text[:approx_chars].rsplit("\n", 1)[0].strip() or text[:approx_chars]
+
+    selected: List[str] = []
+    for part in parts:
+        candidate = _CONTEXT_SEPARATOR.join(selected + [part])
+        if len(candidate) > char_limit or _estimate_tokens(candidate) > token_budget:
+            if not selected:
+                approx_chars = min(char_limit, max(200, token_budget * 3))
+                return part[:approx_chars].rsplit("\n", 1)[0].strip() or part[:approx_chars]
+            break
+        selected.append(part)
+    return _CONTEXT_SEPARATOR.join(selected)
+
+
+def assess_evidence_sufficiency(retrieval_meta: Optional[Dict], query: str = "") -> Dict:
+    """Classify retrieval evidence for grounded generation vs fallback.
+
+    Returns keys: status (sufficient|partial|none), best_score, reason.
+    Does not invent facts — only inspects retrieval metadata.
+    """
+    meta = retrieval_meta or {}
+    if not meta.get("evidence"):
+        return {"status": "none", "best_score": 0.0, "reason": "no_evidence"}
+
+    best = max(
+        float(meta.get("faq_best_score") or 0.0),
+        float(meta.get("kb_best_score") or 0.0),
+    )
+    hits = list(meta.get("source_hits") or [])
+    chunk_count = int(meta.get("faq_count") or 0) + int(meta.get("kb_count") or 0)
+    if not chunk_count and hits:
+        chunk_count = len(hits)
+
+    q = (query or "").lower()
+    wants_specific = bool(re.search(
+        r"\b(price|cost|mrp|rate|timing|timings|schedule|phone|email|address|"
+        r"refund|cancel|warranty|hours?|open|close)\b",
+        q,
+    ))
+
+    # Thresholds stay low so RRF-only deployments still answer; partial is for
+    # thin single-hit evidence on fact-seeking questions.
+    if best >= 0.25 or chunk_count >= 2:
+        return {"status": "sufficient", "best_score": best, "reason": "ranked_evidence"}
+    if chunk_count >= 1 and best > 0.0:
+        if wants_specific and best < 0.08:
+            return {"status": "partial", "best_score": best, "reason": "thin_specific_evidence"}
+        return {"status": "sufficient", "best_score": best, "reason": "single_hit"}
+    if chunk_count >= 1:
+        return {"status": "partial", "best_score": best, "reason": "unscored_hits"}
+    return {"status": "none", "best_score": best, "reason": "empty_hits"}
+
+
+def log_rag_observation(event: str, payload: Optional[Dict] = None) -> None:
+    """Structured RAG diagnostic log. Redacts raw query text unless debug is on."""
+    data = dict(payload or {})
+    if not rag_debug_logging_enabled():
+        for key in ("original_query", "resolved_query", "query", "prompt", "context"):
+            if key in data and data[key] is not None:
+                raw = str(data[key])
+                data[key] = f"<redacted len={len(raw)}>"
+    # Never log credentials even in debug.
+    for secret_key in ("api_key", "token", "password", "authorization"):
+        data.pop(secret_key, None)
+    try:
+        compact = " | ".join(f"{k}={data[k]!r}" for k in sorted(data.keys()))
+    except Exception:
+        compact = repr(data)[:500]
+    logger.info("RAG_OBS | event=%s | %s", event, compact)
 
 _TOPIC_FACT_RE = {
     "calendar": re.compile(
@@ -849,9 +955,25 @@ async def build_grounded_context(
 
 
 def build_grounded_context_sync(query: str, tenant_id: str, **kwargs) -> Tuple[str, Dict]:
-    """Synchronous adapter for the KB brain, which runs in a worker thread."""
+    """Synchronous adapter for the KB brain, which runs in a worker thread.
+
+    Safe to call from a thread with no event loop, and from code that already
+    has a running loop (e.g. WhatsApp kb_handler): in that case the coroutine
+    is executed in a dedicated worker thread so we never nest asyncio.run().
+    """
     import asyncio
-    return asyncio.run(build_grounded_context(query, tenant_id, **kwargs))
+    import concurrent.futures
+
+    async def _run():
+        return await build_grounded_context(query, tenant_id, **kwargs)
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(_run())
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(_run())).result(timeout=60)
 
 
 async def unified_retrieve(

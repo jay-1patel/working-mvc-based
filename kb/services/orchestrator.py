@@ -184,6 +184,62 @@ def update_conversation_context(wa_id: str, **context_updates) -> bool:
         return False
 
 
+def _query_has_word_boundary_match(query_lower: str, terms) -> bool:
+    """True when any term matches as a whole word/phrase (not a substring)."""
+    for term in terms:
+        phrase = (term or "").strip().lower()
+        if not phrase:
+            continue
+        if " " in phrase:
+            if phrase in query_lower:
+                return True
+            continue
+        if re.search(rf"\b{re.escape(phrase)}\b", query_lower):
+            return True
+    return False
+
+
+def _query_names_explicit_entity(query: str, active_product_name: Optional[str]) -> bool:
+    """True when the current query already names a concrete entity.
+
+    Explicit entities in the current message must win over historical product
+    context (e.g. prior Product A must not rewrite 'price of Product B').
+    """
+    q = (query or "").strip()
+    if not q:
+        return False
+    # Multi-word capitalized / quoted product-like spans.
+    if re.search(r"[\"'].+?[\"']", q):
+        return True
+    # "price of X" / "about X" with a multi-token object.
+    m = re.search(
+        r"\b(?:of|about|regarding|for|on)\s+([A-Za-z][\w&.'-]*(?:\s+[A-Za-z][\w&.'-]*){0,5})\b",
+        q,
+        re.IGNORECASE,
+    )
+    if m:
+        obj = m.group(1).strip().lower()
+        stop = {
+            "it", "its", "this", "that", "them", "these", "those", "one",
+            "price", "cost", "details", "info", "information", "product",
+            "products", "the", "a", "an",
+        }
+        tokens = [t for t in re.findall(r"[a-z0-9]+", obj) if t not in stop]
+        if tokens:
+            active = (active_product_name or "").strip().lower()
+            # Different named object than the active product → topic change.
+            if active and active not in obj and obj not in active:
+                return True
+            # Any concrete object phrase counts as explicit enough to skip rewrite.
+            if len(tokens) >= 1 and obj not in stop:
+                return True
+    # Active product already present in the query — no need to prepend again.
+    active = (active_product_name or "").strip()
+    if active and active.lower() in q.lower():
+        return True
+    return False
+
+
 def enhance_query_with_context(query: str, wa_id: str) -> str:
     """
     Enhance user query with conversation context for better LLM understanding.
@@ -216,18 +272,31 @@ def enhance_query_with_context(query: str, wa_id: str) -> str:
             logger.debug(f"Context too old ({context_age} minutes), not enhancing query")
             return query
 
-        # Detect if query needs context enhancement
         query_lower = query.lower().strip()
+        active_name = context.get("active_product_name")
 
-        # Pronouns and references that need context
-        context_needing_phrases = [
-            "it", "its", "this", "that", "this one", "that one",
+        # Explicit entity in the current message always wins — never inject
+        # an unrelated historical product (Product A must not rewrite Product B).
+        if _query_names_explicit_entity(query, active_name):
+            logger.debug("Skipping query enhancement — explicit entity in current message")
+            return query
+
+        # Pronouns / anaphora that genuinely need prior context (word-boundary).
+        anaphora = (
+            "it", "its", "this", "that", "them", "these", "those",
+            "this one", "that one",
+        )
+        # Short attribute asks that are ambiguous without an anchor.
+        ambiguous_attrs = (
             "how much", "price", "cost", "buy", "order",
             "nutrition", "ingredients", "calories", "protein",
-            "show me", "tell me", "details"
-        ]
-
-        needs_context = any(phrase in query_lower for phrase in context_needing_phrases)
+            "details", "tell me", "show me",
+        )
+        has_anaphora = _query_has_word_boundary_match(query_lower, anaphora)
+        has_ambiguous_attr = _query_has_word_boundary_match(query_lower, ambiguous_attrs)
+        # Very short follow-ups ("price?", "and nutrition") without entities.
+        is_short = len(re.findall(r"\w+", query_lower)) <= 4
+        needs_context = has_anaphora or (has_ambiguous_attr and is_short)
 
         if not needs_context:
             return query
@@ -235,8 +304,8 @@ def enhance_query_with_context(query: str, wa_id: str) -> str:
         # Build enhanced query
         enhanced_parts = []
 
-        if context.get("active_product_name"):
-            enhanced_parts.append(f"Regarding {context['active_product_name']}")
+        if active_name:
+            enhanced_parts.append(f"Regarding {active_name}")
         elif context.get("active_category"):
             enhanced_parts.append(f"Regarding products in {context['active_category']}")
 

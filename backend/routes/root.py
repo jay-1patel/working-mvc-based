@@ -53,7 +53,12 @@ def legacy_chat_history(current_admin: dict = Depends(get_current_admin)):
 async def classify(request: Request):
     body = await request.json()
     text = body.get("message", "")
-    return {"message": text, "type": classify_query(text)}
+    tenant_id = str(body.get("tenant_id") or "").strip() or None
+    wa_id = str(body.get("wa_id") or "")
+    return {
+        "message": text,
+        "type": classify_query(text, tenant_id=tenant_id, wa_id=wa_id),
+    }
 
 @router.post("/forward")
 async def forward(request: Request, current_admin: dict = Depends(get_current_admin)):
@@ -68,7 +73,8 @@ async def forward(request: Request, current_admin: dict = Depends(get_current_ad
     tenant_id = scope or requested
     if not tenant_id:
         raise HTTPException(status_code=400, detail="tenant_id is required")
-    qtype = body.get("type") or classify_query(text)
+    wa_id = str(body.get("wa_id") or "")
+    qtype = body.get("type") or classify_query(text, tenant_id=tenant_id, wa_id=wa_id)
     answer = await forward_to_bot(
         qtype, text, wa_id=body.get("wa_id"), tenant_id=tenant_id,
     )

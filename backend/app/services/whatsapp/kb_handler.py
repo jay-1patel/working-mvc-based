@@ -439,6 +439,9 @@ def _clean_response(text: str) -> str:
     Smart truncation finds natural sentence boundaries (., ?, !, \n) instead of
     cutting mid-word, ensuring responses end at complete sentences.
 
+    Markdown code fences/backticks are converted to plain text (contents kept)
+    so technical commands, URLs, and identifiers are not deleted.
+
     Args:
         text: Raw response text to clean and truncate
 
@@ -447,8 +450,10 @@ def _clean_response(text: str) -> str:
     """
     if not text:
         return ""
-    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
-    text = re.sub(r"`[^`]+`", "", text)
+    # Preserve fenced/inline code contents — strip only the markdown markers.
+    text = re.sub(r"```(?:[\w+-]*)\s*\n?(.*?)```", r"\1", text, flags=re.DOTALL)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    # Strip ATX header markers; keep the heading text intact.
     text = re.sub(r"^#{1,6}\s+", "", text, flags=re.MULTILINE)
     text = _strip_source_filename_references(text)
     text = re.sub(r"\n{3,}", "\n\n", text)
@@ -1451,6 +1456,9 @@ async def handle_kb_query(
 
         # Use the enhanced query with conversation context
         enhanced_dynamic_query = enhance_query_with_context(dynamic_query, wa_id)
+        history = get_recent_history(
+            wa_id, limit=5, ttl_minutes=get_response_settings().get("memory_ttl_minutes", 30)
+        )
 
         # Call Ollama with the dynamic action context
         system_prompt = _build_system_prompt(wa_id=wa_id)
@@ -1459,7 +1467,9 @@ async def handle_kb_query(
         ollama_result = await generate_ollama_dynamic_response(
             system_prompt=system_prompt,
             user_query=enhanced_dynamic_query,
-            context=retrieved_context
+            context=retrieved_context,
+            conversation_history=history,
+            original_query=dynamic_query,
         )
 
         response_text = _clean_response(ollama_result.get("answer", ""))
@@ -1586,6 +1596,8 @@ async def handle_kb_query(
     # Uses Ollama for intelligent next-action prediction
 
     # ENHANCE: Add conversation context to query for better LLM understanding
+    # Preserve the original user message alongside the resolved query.
+    original_query = text
     enhanced_query = enhance_query_with_context(text, wa_id)
     if enhanced_query != text:
         logger.info(f"QUERY_ENHANCED | original='{text[:40]}...' enhanced='{enhanced_query[:60]}...'")
@@ -1596,9 +1608,58 @@ async def handle_kb_query(
     # NEW: Use Ollama for dynamic button prediction
     # ============================================
 
-    # Build system prompt and retrieve context for Ollama
+    # Build system prompt and retrieve context for Ollama.
+    # Prefer shared build_grounded_context (via _retrieve_context when enabled)
+    # so FAQ and KB informational paths share ranking/packing logic.
     system_prompt = _build_system_prompt(wa_id=wa_id)
     retrieved_context, sources = _retrieve_context(enhanced_query, wa_id=wa_id)
+
+    try:
+        from backend.services.unified_retrieval import (
+            assess_evidence_sufficiency,
+            log_rag_observation,
+        )
+        _evidence = assess_evidence_sufficiency(
+            {
+                "evidence": bool((retrieved_context or "").strip()),
+                "faq_best_score": max(
+                    (float(s.get("score") or 0.0) for s in (sources or []) if s.get("source") in ("faq",)),
+                    default=0.0,
+                ),
+                "kb_best_score": max(
+                    (
+                        float(s.get("score") or 0.0)
+                        for s in (sources or [])
+                        if s.get("source") in ("knowledge_base", "kb", "source_chunks", "product")
+                    ),
+                    default=0.0,
+                ),
+                "faq_count": sum(1 for s in (sources or []) if s.get("source") == "faq"),
+                "kb_count": sum(
+                    1
+                    for s in (sources or [])
+                    if s.get("source") in ("knowledge_base", "kb", "source_chunks", "product")
+                ),
+                "source_hits": sources or [],
+            },
+            enhanced_query,
+        )
+        log_rag_observation("kb_default_evidence", {
+            "tenant_id": tenant_id,
+            "evidence_status": _evidence.get("status"),
+            "best_score": _evidence.get("best_score"),
+            "reason": _evidence.get("reason"),
+            "history_count": len(history or []),
+            "source_count": len(sources or []),
+        })
+        if _evidence.get("status") == "none":
+            refuse = (
+                "I don't have enough information in this tenant's knowledge base "
+                "to answer that accurately."
+            )
+            return _result(refuse, route="kb_no_evidence", whatsapp_sent=False)
+    except Exception as e:
+        logger.debug("KB evidence assessment skipped: %s", e)
 
     # ============================================
     # AUTO-ESCALATION: suppress RAG answer when confidence is too low or the
@@ -1621,12 +1682,14 @@ async def handle_kb_query(
     except Exception as e:
         logger.error(f"Auto-escalation check failed for {wa_id}: {e}")
 
-    # Call Ollama with dynamic response generation
+    # Call Ollama with dynamic response generation — pass history for follow-ups.
     logger.info(f"OLLAMA_DYNAMIC_REQUEST | wa_id={wa_id} | query='{enhanced_query[:100]}...'")
     ollama_result = await generate_ollama_dynamic_response(
         system_prompt=system_prompt,
         user_query=enhanced_query,
-        context=retrieved_context
+        context=retrieved_context,
+        conversation_history=history,
+        original_query=original_query,
     )
 
     # Extract answer and dynamic next actions from Ollama

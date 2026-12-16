@@ -70,9 +70,12 @@ def ingest(source_file: str, name: str, tenant_id: str, text: str = None) -> dic
 
     source_file = str(source_file)
     name = str(name or source_file)
-    sections = split_sections(text)
+    from kb.services.pdf_evidence import pdf_sections
+
+    pages = pdf_sections(text)
+    sections = pages or [(None, heading, body) for heading, body in split_sections(text)]
     rows = []
-    for heading, body in sections:
+    for page, heading, body in sections:
         chunks = chunk_text(body) if len(body) > CHUNK_SIZE else [body]
         if not chunks:
             chunks = [body] if body.strip() else []
@@ -85,6 +88,7 @@ def ingest(source_file: str, name: str, tenant_id: str, text: str = None) -> dic
                 "source_file": source_file,
                 "name": name,
                 "content_heading": content_heading,
+                **({"page": page} if page is not None else {}),
                 "chunks": [c],
                 "tenant_id": tenant_id,
             })

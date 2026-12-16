@@ -149,6 +149,28 @@ def conversation_entity_prefix(wa_id: str, tenant_id: str | None = None) -> str:
     return key
 
 
+def resolve_document_topic(wa_id: str, tenant_id: str | None, query: str) -> str:
+    """Use profile labels and current session state as a request-local topic."""
+    from kb.services.document_grounding import names_topic, topic_followup
+
+    profile = _profile(tenant_id, wa_id)
+    if profile is None:
+        return ""
+    active = get_active_submenu(wa_id, tenant_id)
+    buttons = [b for b in _iter_all_buttons(profile) if getattr(b, "opens_submenu", None)]
+    labels = {str(b.opens_submenu): str(getattr(b, "title", "") or "").strip() for b in buttons}
+    # Root groups are navigation categories rather than document subjects.
+    root_buttons = getattr(getattr(profile, "menu", None), "buttons", None) or []
+    roots = {str(getattr(b, "opens_submenu", "") or "") for b in root_buttons}
+    choices = {key: label for key, label in labels.items() if key not in roots and label}
+    explicit = [label for label in set(choices.values()) if names_topic(query, label)]
+    if len(explicit) == 1:
+        return explicit[0]
+    if explicit or not topic_followup(query):
+        return ""
+    return choices.get(active, "")
+
+
 def get_submenu_stack(wa_id: str, tenant_id: str | None = None) -> list[str]:
     if not wa_id:
         return []

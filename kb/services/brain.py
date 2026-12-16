@@ -19,6 +19,7 @@ from routing.config import (
     API_PROVIDER,
 )
 from .rate_limiter import groq_rate_limiter
+from .reply_text import limit_reply, recover_provider_reply
 
 # Enhanced response cache to reduce repeated API calls (helps with rate limiting).
 # Keep TTL short so freshly uploaded PDF knowledge is not masked by old answers.
@@ -605,6 +606,8 @@ def _append_structured_candidates(
     k: int,
     query_tokens: List[str],
     existing_texts: set,
+    *,
+    skip_sections: bool = False,
 ) -> Tuple[List[str], List[Dict]]:
     """Supplement unified FAQ/KB context with products + source_chunks."""
     extra_parts: List[str] = []
@@ -629,9 +632,13 @@ def _append_structured_candidates(
         existing_texts.add(text)
 
     try:
-        sc_results = search_source_chunks(query, limit=k, tenant_id=tenant_id)
+        sc_results = [] if skip_sections else search_source_chunks(query, limit=k, tenant_id=tenant_id)
         for sc in sc_results or []:
+            from .document_grounding import heading_text
             sc_text = str(sc.get("text") or "").strip()
+            smeta = sc.get("metadata") or {}
+            if sc_text and smeta.get("content_heading"):
+                sc_text = heading_text(sc_text, smeta["content_heading"], smeta.get("page"))
             if not sc_text or sc_text in existing_texts:
                 continue
             extra_parts.append(sc_text)
@@ -649,7 +656,7 @@ def _append_structured_candidates(
     return extra_parts, extra_sources
 
 
-def _retrieve_context_via_unified(query: str, k: int, wa_id: str) -> Tuple[str, List[Dict]]:
+def _retrieve_context_via_unified(query: str, k: int, wa_id: str, required_topic: str = "") -> Tuple[str, List[Dict]]:
     """Shared FAQ+KB retrieval via build_grounded_context (sync adapter)."""
     tenant_id = _resolve_tenant_id(wa_id)
     try:
@@ -673,12 +680,20 @@ def _retrieve_context_via_unified(query: str, k: int, wa_id: str) -> Tuple[str, 
         tenant_id or "",
         k=retrieval_k,
         wa_id=wa_id or None,
+        **({"required_topic": required_topic} if required_topic else {}),
     )
     sources = _sources_from_grounded_meta(meta)
     existing = {p.strip() for p in (context or "").split("\n\n---\n\n") if p.strip()}
     extra_parts, extra_sources = _append_structured_candidates(
         query, tenant_id or "", retrieval_k, _tokenize(query), existing,
+        **({"skip_sections": True} if required_topic else {}),
     )
+    if required_topic:
+        from .document_grounding import matches_topic
+        scoped = [(text, src) for text, src in zip(extra_parts, extra_sources)
+                  if matches_topic(required_topic, text, src.get("metadata"))]
+        extra_parts = [text for text, _ in scoped]
+        extra_sources = [src for _, src in scoped]
     if extra_parts:
         merged = [context] if (context or "").strip() else []
         merged.extend(extra_parts)
@@ -703,7 +718,7 @@ def _retrieve_context_via_unified(query: str, k: int, wa_id: str) -> Tuple[str, 
     return context, sources
 
 
-def _retrieve_context(query: str, k: int = None, wa_id: str = "") -> Tuple[str, List[Dict]]:
+def _retrieve_context(query: str, k: int = None, wa_id: str = "", *, required_topic: str = "") -> Tuple[str, List[Dict]]:
     settings = get_response_settings()
     if k is None:
         # Prefer a larger candidate pool; final packing is token-budgeted.
@@ -717,11 +732,13 @@ def _retrieve_context(query: str, k: int = None, wa_id: str = "") -> Tuple[str, 
         except ImportError:
             rag_unified_retrieval_enabled = lambda: True  # noqa: E731
 
-    if rag_unified_retrieval_enabled():
+    if required_topic or rag_unified_retrieval_enabled():
         try:
-            return _retrieve_context_via_unified(query, k=k, wa_id=wa_id)
+            return _retrieve_context_via_unified(query, k=k, wa_id=wa_id, **({"required_topic": required_topic} if required_topic else {}))
         except Exception as exc:
             logger.warning("UNIFIED_RETRIEVAL_FALLBACK | error=%s", exc)
+            if required_topic:
+                return "", []
 
     tenant_id = _resolve_tenant_id(wa_id)
     query_tokens = _tokenize(query)
@@ -1426,6 +1443,7 @@ async def generate_ollama_dynamic_response(
     *,
     conversation_history: Any = "",
     original_query: str = "",
+    required_topic: str = "",
 ) -> Dict:
     """
     Generate response with dynamic next-action buttons.
@@ -1450,6 +1468,10 @@ async def generate_ollama_dynamic_response(
 
     history_str = ""
     history_count = 0
+    if required_topic:
+        # Scoped retrieval already resolved the reference. Earlier assistant
+        # replies could reintroduce unsupported facts into the prompt.
+        conversation_history = None
     if isinstance(conversation_history, list):
         formatted = []
         for turn in conversation_history[-5:]:
@@ -1496,6 +1518,32 @@ async def generate_ollama_dynamic_response(
             "context_tokens_est": _estimate_tokens([{"content": packed_context or ""}]),
             "has_resolved_query": bool(original and resolved and original != resolved),
         })
+
+    if required_topic:
+        from .document_grounding import (
+            UNKNOWN, documented_booking_link, explicit_absence, labelled_measurements,
+            labelled_opening_window, validate_scoped_answer,
+        )
+        if not packed_context:
+            return {"answer": UNKNOWN, "next_actions": []}
+        absence = explicit_absence(original_query or user_query, required_topic, packed_context)
+        if absence:
+            return {"answer": absence, "next_actions": []}
+        source_answer = (
+            documented_booking_link(original_query or user_query, packed_context)
+            or labelled_measurements(original_query or user_query, required_topic, packed_context)
+            or labelled_opening_window(original_query or user_query, required_topic, packed_context)
+        )
+        if source_answer:
+            return {"answer": source_answer, "next_actions": []}
+        system_prompt += (
+            f"\nThe active subject is {required_topic}. Use only evidence tied to this subject and the requested detail. "
+            "Lead with the answer and use at most four short bullets. Do not add unrelated dates, background, or services. "
+            "Do not call a dated event upcoming or an application open unless the source confirms that status. "
+            "Use a focused clarification when a distance lacks endpoints. If a menu label requests an unsupported action, "
+            "give only a documented way to complete it, or say it can't be confirmed. "
+            "If the evidence explicitly says there is no schedule, state that. Never invent one."
+        )
 
     json_prompt = f"""{system_prompt}
 
@@ -1562,6 +1610,10 @@ Remember: You must output ONLY valid JSON. No markdown, no code blocks, no expla
             parsed = _parse_dynamic_json(raw_response, user_query)
             if parsed:
                 logger.info(f"DYNAMIC_SUCCESS | provider={name} | answer_length={len(parsed.get('answer', ''))} | actions={len(parsed.get('next_actions', []))}")
+                if required_topic:
+                    parsed["answer"] = validate_scoped_answer(parsed["answer"], packed_context, allow_partial=True)
+                    if parsed["answer"] == UNKNOWN:
+                        parsed["next_actions"] = []
                 return parsed
             logger.warning(
                 f"DYNAMIC_PARSE_FAILED | provider={name} | "
@@ -1572,6 +1624,8 @@ Remember: You must output ONLY valid JSON. No markdown, no code blocks, no expla
             continue
 
     logger.warning("DYNAMIC_ALL_FAILED | all providers failed, using keyword fallback")
+    if required_topic:
+        return {"answer": UNKNOWN, "next_actions": []}
     return _fallback_ollama_response("", user_query)
 
 
@@ -1624,7 +1678,7 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
                 "options": {
                     "num_ctx": 4096,
                     "num_predict": 1024,
-                    "num_gpu": 99,
+                    "num_gpu": int(os.getenv("OLLAMA_NUM_GPU", "99")),
                     "num_thread": 8,
                     "num_batch": 1024,
                     "flash_attention": True,
@@ -1639,7 +1693,10 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
             )
             response = await client.post(url, json=payload, headers={"ngrok-skip-browser-warning": "true"}, timeout=30)
             response.raise_for_status()
-            return response.json().get("message", {}).get("content", "").strip()
+            result = response.json()
+            return recover_provider_reply(
+                result.get("message", {}).get("content", ""), result.get("done_reason"),
+            )
         else:
             headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
             payload = {
@@ -1653,7 +1710,8 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
             }
             response = await client.post(url, json=payload, headers=headers, timeout=30)
             response.raise_for_status()
-            return response.json()["choices"][0]["message"]["content"].strip()
+            choice = response.json()["choices"][0]
+            return recover_provider_reply(choice["message"]["content"], choice.get("finish_reason"))
 
 
 def _parse_dynamic_json(raw_response: str, user_query: str) -> Dict | None:
@@ -1714,7 +1772,7 @@ def _validate_dynamic_result(parsed: dict, user_query: str) -> Dict:
             if aid and title:
                 validated.append({"id": aid[:50], "title": title[:20]})
 
-    return {"answer": answer[:4000], "next_actions": validated[:3]}
+    return {"answer": limit_reply(answer, 4000), "next_actions": validated[:3]}
 
 
 def _extract_json_with_regex(raw_response: str, user_query: str) -> Dict:
@@ -1762,7 +1820,7 @@ def _extract_json_with_regex(raw_response: str, user_query: str) -> Dict:
 
             logger.info(f"OLLAMA_REGEX_SUCCESS | extracted from response with {len(validated_actions)} actions")
             return {
-                "answer": answer[:4000] if answer else raw_response[:4000],
+                "answer": limit_reply(answer, 4000) if answer else limit_reply(raw_response, 4000),
                 "next_actions": validated_actions[:3]
             }
         except (json.JSONDecodeError, KeyError, TypeError) as e:
@@ -1794,7 +1852,7 @@ def _fallback_ollama_response(raw_text: str, user_query: str) -> Dict:
     logger.info(f"OLLAMA_FALLBACK | actions_generated={len(next_actions)}")
 
     return {
-        "answer": raw_text[:4000],
+        "answer": limit_reply(raw_text, 4000),
         "next_actions": next_actions[:3]  # Max 3 actions
     }
 

@@ -839,7 +839,17 @@ class PdfIntakeService:
         if ocr_pages:
             warnings.append(f"OCR was used on page(s) {', '.join(str(p) for p in ocr_pages[:8])} — verify the text is accurate.")
 
+        evidence_text = ""
+        try:
+            from kb.services.pdf_evidence import structured_pdf_text
+            # Keep the existing OCR text on image-only pages.
+            if not ocr_pages:
+                evidence_text = structured_pdf_text(filepath)
+        except Exception:
+            logger.debug("PDF heading extraction unavailable", exc_info=True)
+
         return {
+            "evidence_text": evidence_text,
             "filename": results.get("file") or Path(filepath).name,
             "type": "pdf",
             "pages": pages,
@@ -932,7 +942,24 @@ class PdfIntakeService:
         offerings = _extract_offerings(sections["catalog"], tables)
         faqs = _extract_faqs(sections["faqs"], tables)
         guardrails = _extract_guardrails(sections["guardrails"])
-        articles = _extract_articles(full_text)
+        articles = []
+        for doc in docs:
+            evidence = (doc.get("evidence_text") or "").strip()
+            if not evidence:
+                continue
+            # Keep detected table rows available as before. A table whose page
+            # is unavailable must not inherit an unrelated subject heading.
+            for table in doc.get("tables") or []:
+                data = table.get("data") if isinstance(table, dict) else table
+                lines = [" | ".join(str(cell or "").strip() for cell in row) for row in data or []]
+                if lines:
+                    evidence += "\n\n[Page 0]\n" + "\n".join(lines)
+            filename = doc.get("filename")
+            articles.extend({**article, "title": filename or article["title"], "source_file": filename}
+                            for article in _extract_articles(evidence))
+        # Non-PDF inputs and OCR-only PDFs retain the original extraction.
+        if len(articles) != len(docs):
+            articles = _extract_articles(full_text)
 
         products = [o for o in offerings if (o.get("category") or "").lower() != "services"]
         services = [o for o in offerings if (o.get("category") or "").lower() == "services"]
@@ -1273,25 +1300,32 @@ class PdfIntakeService:
                 summary["warnings"].append("Knowledge base module unavailable; articles were not indexed.")
                 return
 
-        source = (draft.get("source_files") or ["pdf_intake"])[0]
-        text = "\n\n".join(a.get("markdown_content") or "" for a in articles if a.get("markdown_content"))
-        if not text.strip():
-            return
-        try:
-            result = add_document_to_kb(
-                filename=source, text=text, category="company",
-                media_type="pdf", tenant_id=self.tenant_id,
-            )
-            if result.get("success"):
-                summary["kb_chunks_indexed"] = int(result.get("chunks") or 0)
-            else:
-                summary["warnings"].append(f"Knowledge base indexing failed: {result.get('error')}")
-        except Exception as exc:
-            logger.error("Knowledge placement failed for %s: %s", self.tenant_id, exc)
-            summary["warnings"].append(f"Knowledge base was not indexed: {exc}")
-            return
+        default_source = (draft.get("source_files") or ["pdf_intake"])[0]
+        documents = []
+        if all(a.get("source_file") for a in articles):
+            documents = [(a["source_file"], a.get("markdown_content") or "") for a in articles]
+        else:
+            documents = [(default_source, "\n\n".join(a.get("markdown_content") or "" for a in articles))]
 
-        self._schedule_reindex(background_tasks)
+        indexed = 0
+        for source, text in documents:
+            if not text.strip():
+                continue
+            try:
+                result = add_document_to_kb(
+                    filename=source, text=text, category="company",
+                    media_type="pdf", tenant_id=self.tenant_id,
+                )
+                if result.get("success"):
+                    indexed += int(result.get("chunks") or 0)
+                else:
+                    summary["warnings"].append(f"Knowledge base indexing failed: {result.get('error')}")
+            except Exception as exc:
+                logger.error("Knowledge placement failed for %s: %s", self.tenant_id, exc)
+                summary["warnings"].append(f"Knowledge base was not indexed: {exc}")
+        if indexed:
+            summary["kb_chunks_indexed"] = indexed
+            self._schedule_reindex(background_tasks)
 
     def _schedule_reindex(self, background_tasks: Any) -> None:
         """Rebuild the vector index off the request thread.

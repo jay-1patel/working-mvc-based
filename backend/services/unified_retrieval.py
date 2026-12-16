@@ -737,6 +737,7 @@ async def build_grounded_context(
     k: int = 5,
     wa_id: str | None = None,
     entity_hints: Optional[List[str]] = None,
+    required_topic: str = "",
 ) -> Tuple[str, Dict]:
     """Retrieve relevant tenant profile, FAQ, and KB evidence for one answer.
 
@@ -768,6 +769,15 @@ async def build_grounded_context(
             return "", {"sources": [], "tenant_id": ""}
 
     from kb.services.kb_entities import chunk_conflicts, entity_display_names
+    from kb.services.document_grounding import is_booking_request, matches_topic, names_topic, normalized
+
+    if required_topic:
+        label = normalized(required_topic)
+        request = normalized(query).removeprefix(label).strip()
+        if not names_topic(query, required_topic):
+            query = f"{required_topic} {query}"
+        if is_booking_request(request):
+            query += " official portal booking registration application URL"
 
     hint_text = " ".join(str(h).strip() for h in (entity_hints or []) if str(h or "").strip())
     entity_text = f"{query} {re.sub(r'[_-]+', ' ', intent_name or '')} {hint_text}".strip()
@@ -777,7 +787,7 @@ async def build_grounded_context(
     # Over-fetch for broad requests; entity/topic rerank + neighbor expansion
     # trim the regular result set later.
     broad_request = _is_broad_request(query)
-    retrieval_k = max(int(k or 5), FAQ_CONTEXT_K, FAQ_RETRIEVAL_TOP_K, 8)
+    retrieval_k = max(int(k or 5), FAQ_CONTEXT_K, FAQ_RETRIEVAL_TOP_K, 24 if required_topic else 8)
     filtered_empty = 0
     filtered_score = 0
     filtered_entity = 0
@@ -796,6 +806,9 @@ async def build_grounded_context(
         ),
     )
 
+    def in_scope(chunk):
+        return not required_topic or matches_topic(required_topic, chunk.get("text"), chunk.get("metadata"))
+
     topic = _detect_query_topic(entity_text)
 
     filtered_entity = 0
@@ -808,7 +821,7 @@ async def build_grounded_context(
         if chunk.get("score", 0) < FAQ_CONTEXT_MIN_SCORE:
             filtered_score += 1
             continue
-        if chunk_conflicts(text, None, named, catalog):
+        if not in_scope(chunk) or chunk_conflicts(text, None, named, catalog):
             filtered_entity += 1
             continue
         faq_chunks.append({**chunk, "retrieval_source": "tenant_faq"})
@@ -824,13 +837,31 @@ async def build_grounded_context(
             if chunk.get("score", 0) < KB_CONTEXT_MIN_SCORE:
                 filtered_score += 1
                 continue
-            if chunk_conflicts(text, _chunk_doc_id(chunk), named, catalog):
+            if not in_scope(chunk) or chunk_conflicts(text, _chunk_doc_id(chunk), named, catalog):
                 filtered_entity += 1
                 continue
             accepted.append({**chunk, "retrieval_source": "tenant_kb"})
         return accepted
 
     kb_chunks = _accept_kb(kb_result.chunks)
+    if required_topic:
+        # Menu answers use the same section store as free-text queries.
+        from kb.database import search_source_chunks
+        from kb.services.document_grounding import heading_text
+
+        try:
+            sections = await asyncio.to_thread(search_source_chunks, query, retrieval_k * 3, tid)
+        except Exception:
+            sections = []
+            logger.warning("Structured document search unavailable", exc_info=True)
+        structured = []
+        for section in sections:
+            metadata = section.get("metadata") or {}
+            if not in_scope(section):
+                continue
+            text = heading_text(section["text"], metadata.get("content_heading"), metadata.get("page"))
+            structured.append({**section, "text": text})
+        kb_chunks += _accept_kb(structured)
     if named and not any(_chunk_doc_id(c) in catalog["doc_entities"] for c in kb_chunks):
         kb_chunks += _accept_kb(_expand_kb_neighbors(_entity_rows_fallback(query, named, catalog, tid), tid))
 
@@ -857,6 +888,9 @@ async def build_grounded_context(
         )
     elif not profile_context and intent_name:
         profile_context = _profile_context(intent_name, tid)
+
+    if required_topic and not matches_topic(required_topic, profile_context):
+        profile_context = ""
 
     ranked_chunks = sorted(chunks, key=lambda c: c.get("score", 0), reverse=True)
     context_candidates = []

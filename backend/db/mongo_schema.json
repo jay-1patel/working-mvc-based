@@ -5663,6 +5663,24 @@
         }
       ]
     },
+    "source_chunks": {
+      "columns": [
+        { "name": "id", "kind": "scalar", "integer": true, "required": false, "default": null },
+        { "name": "source_file", "kind": "scalar", "required": true },
+        { "name": "name", "kind": "scalar", "required": false, "default": null },
+        { "name": "content_heading", "kind": "scalar", "required": false, "default": null },
+        { "name": "chunks", "kind": "json", "required": false, "default": [] },
+        { "name": "embedding", "kind": "binary", "required": false, "default": null },
+        { "name": "tenant_id", "kind": "scalar", "required": true },
+        { "name": "page", "kind": "scalar", "integer": true, "required": false, "default": null },
+        { "name": "created_at", "kind": "datetime", "required": false, "default": "utcnow" }
+      ],
+      "primary_key": ["id"],
+      "indexes": [
+        { "fields": ["tenant_id"] },
+        { "fields": ["source_file"] }
+      ]
+    },
     "leads": {
       "columns": [
         {

@@ -203,6 +203,13 @@ def extract_text_from_file(file_path: str) -> str:
 
     if ext == ".pdf":
         try:
+            from .pdf_evidence import structured_pdf_text
+            structured = structured_pdf_text(file_path)
+            if structured.strip():
+                return structured
+        except Exception:
+            logger.debug("Structured PDF extraction unavailable", exc_info=True)
+        try:
             import pdfplumber
             texts = []
             with pdfplumber.open(file_path) as pdf:
@@ -290,6 +297,15 @@ def _normalize_chunks(chunks) -> List[str]:
 
 
 def _chunk_document(text: str) -> List[str]:
+    from .pdf_evidence import pdf_sections
+
+    pages = pdf_sections(text)
+    if pages:
+        return [
+            (f"## {heading}\n" if heading else "") + f"[Page {page}]\n" + chunk
+            for page, heading, body in pages
+            for chunk in chunk_text(body)
+        ]
     return chunk_by_sections(text) or chunk_text(text)
 
 
@@ -306,11 +322,26 @@ def add_document_to_kb(filename: str, text: str, category: str = "", media_url: 
         return {"success": False, "error": "No text extracted"}
     resolved_tid = _resolve_tenant_id(tenant_id)
 
-    split = split_entity_sections(text)
+    from .pdf_evidence import pdf_sections
+
+    pages = pdf_sections(text)
+    split = split_entity_sections(text) if not pages else None
     parts = [(filename, text, [])] if not split else (
         ([(filename, split["preamble"], [])] if split["preamble"] else [])
         + [(s["title"], s["content"], [s["title"]]) for s in split["sections"]]
     )
+
+    if pages:
+        # Keep each contiguous subject together and keep its original filename.
+        parts = []
+        for page, heading, body in pages:
+            title = heading or filename
+            content = f"[Page {page}]\n" + (f"## {heading}\n" if heading else "") + body
+            if parts and parts[-1][0] == title:
+                prev_title, prev_content, tags = parts[-1]
+                parts[-1] = (prev_title, prev_content + "\n\n" + content, tags)
+            else:
+                parts.append((title, content, [heading] if heading else []))
 
     doc_ids = []
     total_chunks = 0

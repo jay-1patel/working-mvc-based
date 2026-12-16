@@ -121,8 +121,49 @@ def search_faq_db(query: str, limit: int = 5, tenant_id: str = None) -> list:
 
 
 def search_source_chunks(query: str, limit: int = 5, tenant_id: str = None) -> list:
-    """Return optional structured source chunks when supported by the store."""
-    return []
+    """Find tenant-owned document sections stored by the structured ingester."""
+    from collections import Counter
+    from math import log
+
+    tenant = str(tenant_id or "").strip() or _resolve_tenant()
+    if not tenant or not use_mongodb():
+        return []
+    from .mongo import Repository
+
+    words = set(_re.findall(r"[^\W\d_]{3,}", query.casefold()))
+    if not words:
+        return []
+    scope = _mongo_tenant_filter(*_tenant_ids(tenant), tenant)
+    if not scope:
+        return []
+    rows = Repository("source_chunks").find_all(scope)
+    candidates = []
+    frequencies = Counter()
+    for row in rows:
+        heading = str(row.get("content_heading") or "")
+        for text in row.get("chunks") or []:
+            if not isinstance(text, str):
+                continue
+            body = set(_re.findall(r"[^\W\d_]{3,}", text.casefold()))
+            title = set(_re.findall(r"[^\W\d_]{3,}", heading.casefold()))
+            hits = words & (title | body)
+            if hits:
+                frequencies.update(hits)
+                candidates.append((row, text, hits, words & title))
+    if not candidates:
+        return []
+    count = len(candidates)
+    def rank(candidate):
+        _, _, hits, title_hits = candidate
+        return sum(log(1 + count / frequencies[w]) * (2 if w in title_hits else 1) for w in hits)
+    ranked = sorted(candidates, key=rank, reverse=True)[:max(1, limit)]
+    best = rank(ranked[0])
+    return [
+        {"text": text, "score": min(1.0, rank(candidate) / best),
+         "metadata": {key: row.get(key) for key in ("source_file", "content_heading", "name", "page")}}
+        for candidate in ranked
+        for row, text, _, _ in [candidate]
+    ]
 
 
 def search_knowledge_base_db(query: str, limit: int = 5, tenant_id: str = None) -> list:

@@ -1,3 +1,4 @@
+import asyncio
 import re
 import uuid
 
@@ -1451,18 +1452,25 @@ async def handle_kb_query(
         # Pass the button ID as a natural language query to the brain pipeline
         # This allows contextual conversation flow
         button_title = parsed_msg.get("title", msg_id.replace("_", " ").title())
-        dynamic_query = f"User clicked: {button_title}"
+        from backend.services.menu_hierarchy import resolve_document_topic
+
+        topic = resolve_document_topic(wa_id, tenant_id, button_title)
+        dynamic_query = button_title if topic else f"User clicked: {button_title}"
         logger.info(f"OLLAMA_DYNAMIC_ACTION | to={wa_id} | button_id={msg_id} | title={button_title} | query='{dynamic_query}'")
 
         # Use the enhanced query with conversation context
-        enhanced_dynamic_query = enhance_query_with_context(dynamic_query, wa_id)
+        enhanced_dynamic_query = f"{topic} — {dynamic_query}" if topic else enhance_query_with_context(dynamic_query, wa_id)
         history = get_recent_history(
-            wa_id, limit=5, ttl_minutes=get_response_settings().get("memory_ttl_minutes", 30)
+            wa_id, tenant_id=tenant_id, limit=5,
+            ttl_minutes=get_response_settings().get("memory_ttl_minutes", 30),
         )
 
         # Call Ollama with the dynamic action context
         system_prompt = _build_system_prompt(wa_id=wa_id)
-        retrieved_context, sources = _retrieve_context(enhanced_dynamic_query, wa_id=wa_id)
+        retrieved_context, sources = await asyncio.to_thread(
+            _retrieve_context, enhanced_dynamic_query, wa_id=wa_id,
+            **({"required_topic": topic} if topic else {}),
+        )
 
         ollama_result = await generate_ollama_dynamic_response(
             system_prompt=system_prompt,
@@ -1470,6 +1478,7 @@ async def handle_kb_query(
             context=retrieved_context,
             conversation_history=history,
             original_query=dynamic_query,
+            **({"required_topic": topic} if topic else {}),
         )
 
         response_text = _clean_response(ollama_result.get("answer", ""))
@@ -1494,7 +1503,7 @@ async def handle_kb_query(
 
                     sent = bool(send_interactive_buttons(
                         to=wa_id,
-                        body_text=response_text[:1024],
+                        body_text=response_text,
                         buttons=whatsapp_buttons
                     ))
                 else:
@@ -1598,11 +1607,18 @@ async def handle_kb_query(
     # ENHANCE: Add conversation context to query for better LLM understanding
     # Preserve the original user message alongside the resolved query.
     original_query = text
-    enhanced_query = enhance_query_with_context(text, wa_id)
+    from backend.services.menu_hierarchy import resolve_document_topic
+    from kb.services.document_grounding import names_topic
+
+    topic = resolve_document_topic(wa_id, tenant_id, text)
+    if topic:
+        enhanced_query = text if names_topic(text, topic) else f"{topic} — {text}"
+    else:
+        enhanced_query = enhance_query_with_context(text, wa_id)
     if enhanced_query != text:
         logger.info(f"QUERY_ENHANCED | original='{text[:40]}...' enhanced='{enhanced_query[:60]}...'")
 
-    history = get_recent_history(wa_id, limit=5, ttl_minutes=get_response_settings().get("memory_ttl_minutes", 30))
+    history = get_recent_history(wa_id, tenant_id=tenant_id, limit=5, ttl_minutes=get_response_settings().get("memory_ttl_minutes", 30))
 
     # ============================================
     # NEW: Use Ollama for dynamic button prediction
@@ -1612,7 +1628,10 @@ async def handle_kb_query(
     # Prefer shared build_grounded_context (via _retrieve_context when enabled)
     # so FAQ and KB informational paths share ranking/packing logic.
     system_prompt = _build_system_prompt(wa_id=wa_id)
-    retrieved_context, sources = _retrieve_context(enhanced_query, wa_id=wa_id)
+    retrieved_context, sources = await asyncio.to_thread(
+        _retrieve_context, enhanced_query, wa_id=wa_id,
+        **({"required_topic": topic} if topic else {}),
+    )
 
     try:
         from backend.services.unified_retrieval import (
@@ -1690,6 +1709,7 @@ async def handle_kb_query(
         context=retrieved_context,
         conversation_history=history,
         original_query=original_query,
+        **({"required_topic": topic} if topic else {}),
     )
 
     # Extract answer and dynamic next actions from Ollama
@@ -1811,7 +1831,7 @@ async def handle_kb_query(
                     # Send main response with dynamic buttons
                     sent = bool(send_interactive_buttons(
                         to=wa_id,
-                        body_text=response_text[:1024],  # WhatsApp text limit
+                        body_text=response_text,  # Sender sends full text before the buttons.
                         buttons=whatsapp_buttons
                     ))
 

@@ -7,6 +7,7 @@ import subprocess
 from functools import lru_cache
 
 import httpx
+from kb.services.reply_text import limit_reply, recover_provider_reply
 import numpy as np
 import requests
 from sentence_transformers import SentenceTransformer, CrossEncoder
@@ -1169,12 +1170,12 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
                         continue
                     if not isinstance(chunk, dict):
                         continue
-                    if chunk.get("done"):
-                        break
                     delta = ((chunk.get("message") or {}).get("content")) or ""
                     if delta:
                         content += delta
-            return content.strip()
+                    if chunk.get("done"):
+                        return recover_provider_reply(content, chunk.get("done_reason"))
+            return recover_provider_reply(content, "length")
         else:
             headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
             payload = {
@@ -1192,7 +1193,7 @@ async def _call_llm_provider(name, url, model, api_key, api_type, system_prompt,
             choice = response.json().get("choices", [{}])[0]
             msg = choice.get("message", {})
             content = msg.get("content") or ""
-            return content.strip()
+            return recover_provider_reply(content, choice.get("finish_reason"))
 
 
 def _parse_faq_dynamic_json(raw_response: str, user_query: str = "", tenant_id: str | None = None) -> dict | None:
@@ -1273,7 +1274,7 @@ def _validate_faq_dynamic_result(parsed: dict, user_query: str = "", tenant_id: 
     # answer at all); keyword-based contextual suggestions are not evidence
     # that a follow-up is relevant to that answer.
 
-    return {"answer": answer[:10000], "next_actions": validated[:3]}
+    return {"answer": limit_reply(answer, 10000), "next_actions": validated[:3]}
 
 
 def _fallback_dynamic_buttons(raw_text: str, user_query: str, source_file: str = "", tenant_id: str | None = None) -> dict:
@@ -1283,7 +1284,7 @@ def _fallback_dynamic_buttons(raw_text: str, user_query: str, source_file: str =
     # Fallback answers are not reliable enough to receive keyword-based
     # follow-ups.  Returning no actions prevents unrelated buttons from
     # appearing when retrieval or structured generation failed.
-    return {"answer": raw_text[:4000], "next_actions": []}
+    return {"answer": limit_reply(raw_text, 4000), "next_actions": []}
 
 
 def _build_interactive(next_actions: list[dict]) -> dict | None:
@@ -2191,12 +2192,26 @@ async def handle_faq_query(payload: dict) -> dict:
     except ImportError:
         from backend.services.unified_retrieval import build_grounded_context
 
+    from backend.services.menu_hierarchy import resolve_document_topic
+    from kb.services.document_grounding import (
+        UNKNOWN, documented_booking_link, explicit_absence, labelled_measurements,
+        labelled_opening_window, validate_scoped_answer,
+    )
+
+    request_topic = resolve_document_topic(wa_id or "", tenant_id, message)
+    if request_topic:
+        # An active menu topic must use the current question rather than an older
+        # free-text answer or unrelated product anchor.
+        search_query = message
+        entity_hints = [request_topic]
+        history_turns = []
     context, retrieval_meta = await build_grounded_context(
         search_query,
         tenant_id or "",
         k=8,
         wa_id=wa_id,
         entity_hints=entity_hints,
+        **({"required_topic": request_topic} if request_topic else {}),
     )
     try:
         from services.unified_retrieval import assess_evidence_sufficiency, log_rag_observation
@@ -2296,6 +2311,16 @@ async def handle_faq_query(payload: dict) -> dict:
         except Exception:
             pass
 
+    if request_topic:
+        source_answer = (
+            explicit_absence(message, request_topic, context)
+            or documented_booking_link(message, context)
+            or labelled_measurements(message, request_topic, context)
+            or labelled_opening_window(message, request_topic, context)
+        )
+        if source_answer:
+            return {"answer": _append_signature(source_answer, tenant_id)}
+
     # ── Call LLM (with dynamic buttons & multi-turn memory) ──
     try:
         response = await _generate_ollama_dynamic_response(
@@ -2320,6 +2345,8 @@ async def handle_faq_query(payload: dict) -> dict:
                 raw_chunk = (chunks[0] if chunks else context)[:1500]
                 answer = clean_kb_chunk_noise(raw_chunk)
 
+        if request_topic and validate_scoped_answer(answer, context) == UNKNOWN:
+            return _unknown_result(tenant_id)
         # D10 post-check: a stated price that is not in the supplied
         # context (incl. the catalogue block) is a fabrication — discard
         # the answer and use the safe refusal instead.
@@ -2362,6 +2389,8 @@ async def handle_faq_query(payload: dict) -> dict:
         try:
             direct_ans = await _generate_direct_llm_answer(system_prompt, message, context)
             if direct_ans and direct_ans.strip():
+                if request_topic and validate_scoped_answer(direct_ans, context) == UNKNOWN:
+                    return _unknown_result(tenant_id)
                 grounded, offending = _prices_grounded(direct_ans, context)
                 if not grounded:
                     logger.warning(
@@ -3298,10 +3327,18 @@ async def synthesize_intent_answer(
         tenant_id=resolved_tenant,
     )
 
+    from backend.services.menu_hierarchy import resolve_document_topic
+    from kb.services.document_grounding import (
+        UNKNOWN, documented_booking_link, explicit_absence, labelled_measurements,
+        labelled_opening_window, validate_scoped_answer,
+    )
+
+    request_topic = resolve_document_topic(wa_id or "", resolved_tenant, user_query or intent_name)
+
     # Contact / helpline taps must search with the place-expanded query.
     # Bare titles like "Emergency Helpline" previously hit Mahakumbh FAQ and
     # returned kumbh.gov.in for every menu.
-    if _is_contact_query(user_query) or "emergency" in str(intent_name or "").lower():
+    if not request_topic and (_is_contact_query(user_query) or "emergency" in str(intent_name or "").lower()):
         contact_answer = _deterministic_contact_answer(
             search_query or user_query, resolved_tenant,
         )
@@ -3339,6 +3376,7 @@ async def synthesize_intent_answer(
                 )
             )
 
+    required_topic = request_topic or next(iter(entity_hints), "")
     combined_context, retrieval_meta = await build_grounded_context(
         search_query or user_query,
         resolved_tenant,
@@ -3347,10 +3385,11 @@ async def synthesize_intent_answer(
         k=12 if is_stub else 8,
         wa_id=wa_id,
         entity_hints=entity_hints,
+        **({"required_topic": required_topic} if required_topic else {}),
     )
     sources = retrieval_meta.get("sources") or []
     has_corpus = any(src in ("tenant_faq", "tenant_kb") for src in sources)
-    if is_stub and not has_corpus:
+    if is_stub and not has_corpus and not required_topic:
         # Last chance: Jyotirlinga PDF lookup again (title may differ slightly).
         if jy_parsed:
             jy_slug, jy_topic = jy_parsed
@@ -3457,10 +3496,29 @@ async def synthesize_intent_answer(
         + lang_instruction
     )
 
+    if required_topic:
+        source_answer = (
+            explicit_absence(user_query, required_topic, combined_context)
+            or documented_booking_link(user_query, combined_context)
+            or labelled_measurements(user_query, required_topic, combined_context)
+            or labelled_opening_window(user_query, required_topic, combined_context)
+        )
+        if source_answer:
+            return await _finish(source_answer)
+
     # Prefer the expanded factual query so the model focuses on dates/contacts.
     llm_user_query = search_query or user_query
     # Re—use the existing direct—LLM generator — it already handles provider fallback.
+    if required_topic:
+        system_prompt += (
+            f" Focus on {required_topic} and only the facts needed to answer the question. "
+            "Preserve explicit exceptions, uncertainty, and statements that no fixed schedule exists."
+        )
     answer = await _generate_direct_llm_answer(system_prompt, llm_user_query, combined_context)
+    if required_topic and answer:
+        answer = validate_scoped_answer(answer, combined_context)
+        if answer == UNKNOWN:
+            return await _finish(UNKNOWN_ANSWER)
     if answer and len(answer.strip()) > 10:
         # E2E D-E2E-6b / D10 post-check: a price stated in the answer that
         # is not present in the supplied context (incl. the catalogue

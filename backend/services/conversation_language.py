@@ -841,6 +841,7 @@ async def handle_language_action(
         "handled": True,
         "action": "language_set",
         "lang": choice,
+        "history_label": name,
         "trigger": trigger,
         "sent_text": sent_text,
         "sent_messages": sent_messages,

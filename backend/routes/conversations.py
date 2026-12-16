@@ -504,6 +504,9 @@ def _format_thread_messages(rows: list) -> list:
         user_text = _strip_route_prefix(item.get("message") or "")
         bot_text = (item.get("response") or "").strip()
         route = str(item.get("route") or "").strip().lower()
+        # A menu following a language confirmation is a bot-only history row.
+        if route == "language" and user_text.casefold() == "[language]":
+            user_text = ""
         sender = (item.get("sender_name") or "").strip() or str(item.get("wa_id") or "user")
 
         # Inbox / complaint agent sends store the outbound text in both columns.

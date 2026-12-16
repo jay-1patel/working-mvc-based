@@ -480,9 +480,7 @@ def _thread_entry(
         "tenant_id": row.get("tenant_id"),
         "created_at": row.get("created_at"),
     }
-    # Row media is always outbound (bot/agent send); the user bubble of the
-    # same turn must not show the attachment as if the customer sent it.
-    attach = _attachment_from_row(row) if role in ("bot", "agent") else None
+    attach = _attachment_from_row(row)
     # Always expose media_url on every bubble (URL when attached, else "").
     entry["media_url"] = (attach or {}).get("url") or ""
     if attach:
@@ -539,15 +537,13 @@ def _format_thread_messages(rows: list) -> list:
                     suffix="0_user",
                 )
             )
-        if bot_text or _attachment_from_row(item):
+        if bot_text:
             messages.append(
                 _thread_entry(
                     row=item,
                     role="bot",
                     name="bot",
-                    text=bot_text or (
-                        f"[attachment:{item.get('attachment_name') or 'file'}]"
-                    ),
+                    text=bot_text,
                     suffix="1_bot",
                 )
             )

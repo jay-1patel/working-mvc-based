@@ -156,6 +156,29 @@ def update_user_context(wa_id: str, context: dict, tenant_id: Optional[str] = No
     )
 
 
+ENTITY_CONTEXT_KEYS = ("last_entity", "last_place", "last_topic")
+
+
+def get_entity_context(wa_id: str, tenant_id: Optional[str] = None) -> dict:
+    """Return explicit place/entity memory stored in user context."""
+    row = get_user_state(wa_id, tenant_id=tenant_id) or {}
+    ctx = row.get("context_json") if isinstance(row.get("context_json"), dict) else {}
+    return {key: (str(ctx.get(key)).strip() or None) if ctx.get(key) else None for key in ENTITY_CONTEXT_KEYS}
+
+
+def set_entity_context(wa_id: str, patch: dict, tenant_id: Optional[str] = None) -> bool:
+    """Write last_entity / last_place / last_topic without replacing other context."""
+    clean = {}
+    for key in ENTITY_CONTEXT_KEYS:
+        if key not in (patch or {}):
+            continue
+        value = patch.get(key)
+        clean[key] = str(value).strip() if value else None
+    if not clean:
+        return True
+    return update_user_context(wa_id, clean, tenant_id=tenant_id)
+
+
 def clear_user_context(wa_id: str, tenant_id: Optional[str] = None) -> bool:
     return set_user_state(wa_id, "MAIN_MENU", {}, tenant_id=tenant_id)
 

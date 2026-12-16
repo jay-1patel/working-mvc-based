@@ -350,6 +350,25 @@ def _query_entities(text: str, tenant_id: str) -> Tuple[set, dict]:
     return named_entities(text, catalog), catalog
 
 
+def _intent_for_entity_detection(intent_name: str) -> str:
+    """Menu ids without the topic leaf, so ``menu_pushkar_guide`` does not add ``guide``."""
+    key = str(intent_name or "").strip().lower()
+    if key.startswith("menu_"):
+        key = key[5:]
+    if not key:
+        return ""
+    try:
+        from services.menu_hierarchy import _TOPIC_LEAF_SUFFIXES
+    except ImportError:
+        from backend.services.menu_hierarchy import _TOPIC_LEAF_SUFFIXES
+    for suffix in sorted(_TOPIC_LEAF_SUFFIXES, key=len, reverse=True):
+        token = f"_{suffix}"
+        if key.endswith(token):
+            key = key[: -len(token)]
+            break
+    return re.sub(r"[_-]+", " ", key).strip()
+
+
 def _chunk_doc_id(chunk: dict):
     return (chunk.get("metadata") or {}).get("doc_id")
 
@@ -780,7 +799,7 @@ async def build_grounded_context(
             query += " official portal booking registration application URL"
 
     hint_text = " ".join(str(h).strip() for h in (entity_hints or []) if str(h or "").strip())
-    entity_text = f"{query} {re.sub(r'[_-]+', ' ', intent_name or '')} {hint_text}".strip()
+    entity_text = f"{query} {_intent_for_entity_detection(intent_name)} {hint_text}".strip()
     named, catalog = _query_entities(entity_text, tid)
     entity_names = entity_display_names(named, catalog)
 

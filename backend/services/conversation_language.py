@@ -534,6 +534,37 @@ def apply_localized_titles(items: list, lang: str) -> list:
     return out
 
 
+async def _translate_with_llm(system: str, text: str) -> str:
+    """Call the chat model with the translator prompt only.
+
+    Answer generation adds a reply-language rule from the user text. A Hindi
+    search query would then be forced back into Hindi, and the model answers
+    the question instead of translating it.
+    """
+    try:
+        try:
+            from faq.service import _call_llm_provider, _get_ordered_providers
+        except ImportError:
+            from backend.faq.service import _call_llm_provider, _get_ordered_providers
+    except Exception:
+        logger.exception("translator LLM import failed")
+        return ""
+    for name, url, model, api_key, api_type in _get_ordered_providers():
+        if not api_key:
+            continue
+        try:
+            translated = await _call_llm_provider(
+                name, url, model, api_key, api_type, system, text,
+            )
+            out = str(translated or "").strip()
+            if out:
+                return out
+        except Exception:
+            logger.warning("translator provider failed | provider=%s", name, exc_info=True)
+            continue
+    return ""
+
+
 async def translate_text(text: str, lang: str) -> str:
     """Translate WhatsApp text into ``lang``. English / empty → unchanged."""
     raw = str(text or "").strip()
@@ -548,12 +579,7 @@ async def translate_text(text: str, lang: str) -> str:
         "Do not add new facts. Output ONLY the translation."
     )
     try:
-        try:
-            from faq.service import _generate_direct_llm_answer
-        except ImportError:
-            from backend.faq.service import _generate_direct_llm_answer
-        translated = await _generate_direct_llm_answer(system, raw, "")
-        out = str(translated or "").strip()
+        out = await _translate_with_llm(system, raw)
         return out if out else text
     except Exception:
         logger.exception("translate_text failed | lang=%s", code)
@@ -588,13 +614,16 @@ async def translate_to_english(text: str) -> str:
         "Do not add facts. Output ONLY the English translation."
     )
     try:
-        try:
-            from faq.service import _generate_direct_llm_answer
-        except ImportError:
-            from backend.faq.service import _generate_direct_llm_answer
-        translated = await _generate_direct_llm_answer(system, raw, "")
-        out = str(translated or "").strip()
-        return out if out else text
+        out = await _translate_with_llm(system, raw)
+        if not out:
+            return text
+        if _DEVANAGARI_RE.search(out) or _BENGALI_RE.search(out):
+            logger.warning(
+                "SEARCH_QUERY_TRANSLATION_REJECTED | reason=source_script_remains | from=%r -> to=%r",
+                raw[:80], out[:80],
+            )
+            return text
+        return out
     except Exception:
         logger.exception("translate_to_english failed")
         return text

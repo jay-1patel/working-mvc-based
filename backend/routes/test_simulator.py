@@ -153,12 +153,36 @@ async def simulate_message(
 
     resolved_type = _ensure_user_type(wa_id, request.user_type)
 
+    session_before = None
+    try:
+        from services.canonical_runtime import load_session_context, shadow_compare_enabled
+        if shadow_compare_enabled("tester"):
+            session_before = load_session_context(wa_id, request.tenant_id or "")
+    except Exception:
+        logger.debug("SIMULATOR_SHADOW_SESSION_SKIP | wa_id=%s", wa_id, exc_info=True)
+
     # Capture-only: same pipeline as production, but do NOT hit send2.digital.
+    # Canonical runtime stays disabled; the tester still returns this legacy reply.
     result = await process_incoming_message(
         wa_id, message, capture_only=True, tenant_id=request.tenant_id
     )
 
     result["user_type"] = resolved_type
+    try:
+        from services.canonical_runtime import build_tester_shadow, canonical_runtime_enabled
+        shadow = build_tester_shadow(
+            source="tester",
+            wa_id=wa_id,
+            tenant_id=request.tenant_id,
+            message=message,
+            legacy_result=result,
+            session_before=session_before,
+        )
+        if shadow is not None:
+            shadow["canonical_runtime_enabled"] = canonical_runtime_enabled()
+            result["shadow"] = shadow
+    except Exception:
+        logger.exception("SIMULATOR_SHADOW_FAILED | wa_id=%s", wa_id)
     # The rendered WhatsApp view: the captured payloads after the production
     # delivery layer's shaping (formatting, limits, splits) — i.e. the exact
     # sequence of messages the customer's phone would show. The panel's

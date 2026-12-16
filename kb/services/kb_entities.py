@@ -52,6 +52,12 @@ _STOPWORDS = frozenset({
     "was", "we", "what", "when", "where", "which", "who", "why", "will", "with",
     "you", "your",
 })
+# Menu topic leaves are retrieval words, not entity names. "guide" in
+# "Sapta Puri Pilgrimage Guide" must not make every Guide tap name that document.
+_TOPIC_KEY_STOPWORDS = frozenset({
+    "guide", "darshan", "arti", "stay", "travel", "reach", "bathing",
+    "calendar", "emergency", "history", "nearby", "prasad", "senior", "overview",
+})
 
 
 def _norm(text) -> str:
@@ -427,7 +433,7 @@ def tenant_entity_catalog(tenant_id: str) -> dict:
         # fills its own section still counts as naming it in a small KB.
         n_outside = n_chunks - sum(row_chunks.get(d, 0) for d in ent["doc_ids"])
         for token in head.split():
-            if len(token) < 3 or token.isdigit() or token in _STOPWORDS:
+            if len(token) < 3 or token.isdigit() or token in _STOPWORDS or token in _TOPIC_KEY_STOPWORDS:
                 continue
             outside = df.get(token, 0) - sum(row_df.get(d, {}).get(token, 0) for d in ent["doc_ids"])
             if n_outside > 0 and outside / n_outside > KEY_TOKEN_MAX_DF:

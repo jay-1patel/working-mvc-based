@@ -474,6 +474,9 @@ RRF_K                = 60
 RRF_WEIGHTS          = {"dense": 0.6, "sparse": 0.4}
 
 
+_CANONICAL_TENANT_CACHE: dict[str, str] = {}
+
+
 def _canonical_tenant_id(tenant_id=None) -> str:
     """Map a slug / name / id to the registry tenant id — never apply Active Test.
 
@@ -484,13 +487,19 @@ def _canonical_tenant_id(tenant_id=None) -> str:
     tid = str(tenant_id or "").strip()
     if not tid:
         return ""
+    cached = _CANONICAL_TENANT_CACHE.get(tid)
+    if cached is not None:
+        return cached
     if tid.isdigit():
+        _CANONICAL_TENANT_CACHE[tid] = tid
         return tid
     try:
         from shared.tenancy import store
         rec = store.get_tenant(tid)
         if rec and rec.get("id"):
-            return str(rec["id"])
+            resolved = str(rec["id"])
+            _CANONICAL_TENANT_CACHE[tid] = resolved
+            return resolved
     except Exception:
         # deliberate: resolver chain — fall through to the DB lookup.
         logger.debug("CANONICAL_TENANT_RESOLVE_STEP_SKIPPED | source=store tid=%s", tid, exc_info=True)
@@ -500,7 +509,9 @@ def _canonical_tenant_id(tenant_id=None) -> str:
         for candidate in (tid, clean_tid):
             rec = tenancy_store.get_tenant(candidate)
             if rec and rec.get("id"):
-                return str(rec["id"])
+                resolved = str(rec["id"])
+                _CANONICAL_TENANT_CACHE[tid] = resolved
+                return resolved
     except Exception:
         logger.debug(
             "CANONICAL_TENANT_RESOLVE_STEP_SKIPPED | source=tenancy_store tid=%s",
@@ -525,13 +536,16 @@ def _canonical_tenant_id(tenant_id=None) -> str:
                     row = r
                     break
         if row and row.get("id"):
-            return str(row["id"])
+            resolved = str(row["id"])
+            _CANONICAL_TENANT_CACHE[tid] = resolved
+            return resolved
     except Exception:
         logger.debug(
             "CANONICAL_TENANT_RESOLVE_STEP_SKIPPED | source=tenants_repo tid=%s",
             tid,
             exc_info=True,
         )
+    _CANONICAL_TENANT_CACHE[tid] = tid
     return tid
 
 
@@ -3376,7 +3390,11 @@ async def synthesize_intent_answer(
                 )
             )
 
-    required_topic = request_topic or next(iter(entity_hints), "")
+    # required_topic is a document/menu subject label. Entity hints are search
+    # expansions (for example "Pushkar Mela Pushkar Rajasthan camel fair Brahma").
+    # Those expansions do not appear as one phrase in FAQ/KB chunks, so using
+    # them as required_topic filters out every retrieved chunk.
+    required_topic = str(request_topic or "").strip()
     combined_context, retrieval_meta = await build_grounded_context(
         search_query or user_query,
         resolved_tenant,

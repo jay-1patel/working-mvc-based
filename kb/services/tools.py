@@ -64,28 +64,9 @@ class ToolRegistry:
 registry = ToolRegistry()
 
 
-def _request_tenant_id() -> str:
-    """Tenant stamped on the inbound WhatsApp request (never another brand)."""
-    try:
-        from routing.database import get_request_tenant
-        tid = get_request_tenant()
-        if tid:
-            return str(tid).strip()
-    except Exception:
-        logger.debug("TOOL_REQUEST_TENANT_LOOKUP_SKIPPED", exc_info=True)
-    try:
-        from database import get_request_tenant
-        tid = get_request_tenant()
-        if tid:
-            return str(tid).strip()
-    except Exception:
-        logger.debug("TOOL_REQUEST_TENANT_LOOKUP_SKIPPED | database", exc_info=True)
-    return ""
-
-
 def _search_products(query: str, limit: int = 5) -> str:
     from ..database import search_products
-    products = search_products(query, limit=limit, tenant_id=_request_tenant_id() or None)
+    products = search_products(query, limit=limit)
     if not products:
         return json.dumps({"found": 0, "message": "No products found matching your query."})
     results = []
@@ -106,9 +87,7 @@ def _search_products(query: str, limit: int = 5) -> str:
 
 def _get_product_details(product_name: str) -> str:
     from ..database import search_products
-    products = search_products(
-        product_name, limit=1, tenant_id=_request_tenant_id() or None,
-    )
+    products = search_products(product_name, limit=1)
     if not products:
         return json.dumps({"found": False, "message": f"Product '{product_name}' not found."})
     p = products[0]
@@ -189,27 +168,18 @@ def _human_handover(reason: str = "", user_message: str = "") -> str:
 
 
 def _list_categories() -> str:
-    from ..database import list_product_categories
-    tid = _request_tenant_id() or None
-    try:
-        categories = list_product_categories(tenant_id=tid) or []
-    except TypeError:
-        # Older signatures without tenant_id — fall back to empty rather than
-        # leaking a global catalogue across tenants.
-        logger.warning("list_product_categories missing tenant_id; refusing unscoped list")
-        categories = []
-    except Exception:
-        logger.debug("LIST_CATEGORIES_FAILED | tenant=%s", tid, exc_info=True)
-        categories = []
-    categories = [c for c in categories if c]
+    from ..database import get_db_context
+    with get_db_context() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT category FROM products WHERE is_active = 1 ORDER BY category"
+        ).fetchall()
+    categories = [r["category"] for r in rows if r["category"]]
     return json.dumps({"categories": categories, "count": len(categories)})
 
 
 def _get_products_by_category(category: str, limit: int = 10) -> str:
     from ..database import get_products_by_category
-    products = get_products_by_category(
-        category, limit=limit, tenant_id=_request_tenant_id() or None,
-    )
+    products = get_products_by_category(category, limit=limit)
     if not products:
         return json.dumps({"found": 0, "message": f"No products in category '{category}'."})
     results = []
@@ -261,9 +231,7 @@ def _calculate_margin(quantity: int = 1, product_id: int = None, product_name: s
         if product_id:
             product = get_product(product_id)
         elif product_name:
-            products = search_products(
-                product_name, limit=1, tenant_id=_request_tenant_id() or None,
-            )
+            products = search_products(product_name, limit=1)
             if products:
                 product = products[0]
 
@@ -535,7 +503,7 @@ def _match_nutrition_product(query: str, products: List[Dict]):
 
 def _get_nutrition_info(product: str = "", quantity: float = None, unit: str = "pieces") -> str:
     from ..database import search_products
-    tid = _tool_tenant_id() or _request_tenant_id()
+    tid = _tool_tenant_id()
     db_products = search_products(product or "", limit=3, tenant_id=tid or None)
     for p in db_products:
         facts = (p.get("nutritional_facts") or "").strip()

@@ -219,6 +219,16 @@ PUBLIC_BASE_URL = (
 IMAGE_BASE_URL = PUBLIC_BASE_URL
 HKDEK_WEBHOOK_URL = os.getenv("HKDEK_WEBHOOK_URL")
 
+# When API hosts do not share UPLOAD_DIR disks (e.g. 172.16.16.114 vs
+# 10.100.100.43 behind leewaybook.in), push chat attachments to peer bases
+# so PUBLIC_BASE_URL can fetch them for Send2/WhatsApp.
+CHAT_ATTACH_MIRROR_BASES = [
+    b.strip().rstrip("/")
+    for b in (os.getenv("CHAT_ATTACH_MIRROR_BASES") or "http://10.100.100.43:9000").split(",")
+    if b.strip()
+]
+CHAT_ATTACH_MIRROR_TOKEN = os.getenv("CHAT_ATTACH_MIRROR_TOKEN") or ""
+
 # ── Logging ───────────────────────────────────────────────────────────────
 logger = logging.getLogger(f"{BOT_NAME}_bot")
 

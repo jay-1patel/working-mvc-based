@@ -14,6 +14,18 @@ logger = logging.getLogger("chiki_webhook")
 
 VALID_MSG_TYPES = ("text", "image", "video", "audio", "document")
 
+# Last Send2 failure detail for inbox 502 messages (best-effort, single-process).
+_LAST_SEND2_ERROR = ""
+
+
+def get_last_send2_error() -> str:
+    return str(_LAST_SEND2_ERROR or "").strip()
+
+
+def _set_last_send2_error(detail: str) -> None:
+    global _LAST_SEND2_ERROR
+    _LAST_SEND2_ERROR = str(detail or "").strip()[:400]
+
 
 def _digits_phone(value: str | None) -> str:
     return re.sub(r"\D", "", str(value or ""))
@@ -131,11 +143,14 @@ def _send2_response_ok(status_code: int, body_text: str | None) -> bool:
 
     Some endpoints return JSON with ``success`` / ``Message Sent Successfully``;
     list + quick-button APIs often return the bare string ``OK``.
+    Cloud-style session replies may include a ``wamid.`` / ``messages`` id only.
     """
     if status_code != 200:
         return False
     body = (body_text or "").strip().lower()
     if not body:
+        return False
+    if "invalid parameter" in body or '"success":0' in body or '"success": 0' in body:
         return False
     if body in ("ok", '"ok"', "'ok'"):
         return True
@@ -145,7 +160,15 @@ def _send2_response_ok(status_code: int, body_text: str | None) -> bool:
         or '"success": true' in body
         or '"success":1' in body
         or '"success": 1' in body
+        or "wamid." in body
+        or '"messages"' in body
     )
+
+
+def _send2_hard_reject(body_text: str | None) -> bool:
+    """True when Send2 rejected the payload shape (retrying the same body is useless)."""
+    low = (body_text or "").strip().lower()
+    return "invalid parameter" in low
 
 
 def _resolve_media_url(media_url: str) -> str:
@@ -382,42 +405,68 @@ def send_whatsapp_message(
             chunks = [" "]
         all_ok = True
         for chunk in chunks:
-            payload = _with_from_number({
-                "user_name": username,
-                "password": password,
-                "contact_no": clean_to,
-                "message_type": "text",
-                "message": chunk,
-                "messaging_product": "whatsapp",
-            }, tenant_id)
+            # Docs-minimal first: from_* / messaging_product have caused Send2
+            # INVALID PARAMETER on some multi-number accounts (inbox admin path).
+            payloads = [
+                {
+                    "user_name": username,
+                    "password": password,
+                    "contact_no": clean_to,
+                    "message_type": "text",
+                    "message": chunk,
+                },
+                _with_from_number({
+                    "user_name": username,
+                    "password": password,
+                    "contact_no": clean_to,
+                    "message_type": "text",
+                    "message": chunk,
+                    "messaging_product": "whatsapp",
+                }, tenant_id),
+            ]
             last_err = None
             sent_chunk = False
-            for attempt in range(1, retries + 1):
-                try:
-                    resp = requests.post(
-                        SEND2_SESSION_SEND_URL,
-                        json=payload,
-                        timeout=timeout,
-                    )
-                    logger.info(
-                        "MSG_OUT_RESULT | reply_from=%s | customer=%s | type=%s | status=%s | body=%s",
-                        payload.get("from_number") or "(none)",
-                        clean_to,
-                        norm_type,
-                        resp.status_code,
-                        (resp.text or "")[:300],
-                    )
-                    from routing.hookdeck import tee_outbound
-                    tee_outbound(SEND2_SESSION_SEND_URL, payload, resp.status_code, resp.text, to=clean_to)
-                    if _send2_response_ok(resp.status_code, resp.text):
-                        sent_chunk = True
-                        break
-                except Exception as e:
-                    last_err = e
-                    logger.warning(f"send2.digital send failed for {norm_type} (attempt {attempt}/{retries}): {e}")
+            last_payload = payloads[0]
+            for payload in payloads:
+                last_payload = payload
+                for attempt in range(1, max(1, int(retries or 1)) + 1):
+                    try:
+                        resp = requests.post(
+                            SEND2_SESSION_SEND_URL,
+                            json=payload,
+                            timeout=timeout,
+                        )
+                        logger.info(
+                            "MSG_OUT_RESULT | reply_from=%s | customer=%s | type=%s | status=%s | body=%s",
+                            payload.get("from_number") or "(none)",
+                            clean_to,
+                            norm_type,
+                            resp.status_code,
+                            (resp.text or "")[:300],
+                        )
+                        from routing.hookdeck import tee_outbound
+                        tee_outbound(SEND2_SESSION_SEND_URL, payload, resp.status_code, resp.text, to=clean_to)
+                        if _send2_response_ok(resp.status_code, resp.text):
+                            sent_chunk = True
+                            _set_last_send2_error("")
+                            break
+                        _set_last_send2_error(
+                            f"text status={resp.status_code} body={(resp.text or '')[:180]}"
+                        )
+                        if _send2_hard_reject(resp.text):
+                            break
+                    except Exception as e:
+                        last_err = e
+                        _set_last_send2_error(f"text exception: {e}")
+                        logger.warning(
+                            "send2.digital send failed for %s (attempt %s/%s): %s",
+                            norm_type, attempt, retries, e,
+                        )
+                if sent_chunk:
+                    break
             if not sent_chunk:
                 from routing.hookdeck import tee_outbound
-                tee_outbound(SEND2_SESSION_SEND_URL, payload, None, f"exception: {last_err}", to=clean_to)
+                tee_outbound(SEND2_SESSION_SEND_URL, last_payload, None, f"exception: {last_err}", to=clean_to)
                 logger.error(f"send2.digital send failed for {norm_type} after {retries} attempts: {last_err}")
                 all_ok = False
         return all_ok
@@ -434,122 +483,153 @@ def send_whatsapp_message(
             to, norm_type, send2_type, media_url[:120], len(cap), fname or "(none)",
         )
 
-        strategies: list[tuple[str, dict]] = []
-        # 1) Official session shape — URL only in message.
-        strategies.append((
-            "classic_message_url",
-            _with_from_number({
-                "user_name": username,
-                "password": password,
-                "contact_no": clean_to,
-                "message_type": send2_type,
-                "message": media_url,
-                "messaging_product": "whatsapp",
-            }, tenant_id),
-        ))
-        # 2) Cloud API nested object (session-msg-send already accepts interactive Cloud shapes).
-        if norm_type == "image":
-            image_obj = {"link": media_url}
-            if cap:
-                image_obj["caption"] = cap
-            strategies.append((
-                "cloud_image",
-                _with_from_number({
-                    "user_name": username,
-                    "password": password,
-                    "contact_no": clean_to,
-                    "to": clean_to,
-                    "messaging_product": "whatsapp",
-                    "type": "image",
-                    "message_type": "image",
-                    "image": image_obj,
-                }, tenant_id),
-            ))
-        else:
-            doc_obj = {"link": media_url}
-            if fname:
-                doc_obj["filename"] = fname
-            if cap:
-                doc_obj["caption"] = cap
-            strategies.append((
-                "cloud_document",
-                _with_from_number({
-                    "user_name": username,
-                    "password": password,
-                    "contact_no": clean_to,
-                    "to": clean_to,
-                    "messaging_product": "whatsapp",
-                    "type": "document",
-                    "message_type": send2_type,
-                    "document": doc_obj,
-                }, tenant_id),
-            ))
+        # Send2 docs (session_message): only user_name/password/contact_no/message_type/message.
+        # Extra Cloud nested fields return INVALID PARAMETER; from_* stamps + slow public
+        # media URLs have hung classic fetches for 60–90s (seen 2026-12-15 spiritual inbox).
+        # Fail classic fast, then CTA — first with image header, then link-only (no fetch).
+        classic_payload = {
+            "user_name": username,
+            "password": password,
+            "contact_no": clean_to,
+            "message_type": send2_type,
+            "message": media_url,
+        }
+        classic_stamped = _with_from_number({
+            **classic_payload,
+            "messaging_product": "whatsapp",
+        }, tenant_id)
 
-        # Keep media attempts short so inbox reply can fall back (CTA / text link).
-        media_timeout = timeout if timeout and timeout != 15 else 30
-        media_retries = max(1, min(int(retries or 1), 2))
+        strategies: list[tuple[str, dict, int]] = [
+            # (name, payload, timeout_seconds) — short timeouts so CTA can run.
+            ("classic_minimal", classic_payload, 25),
+            ("classic_message_url", classic_stamped, 25),
+        ]
+
         last_err = None
-        last_payload = strategies[0][1]
-        for strategy_name, payload in strategies:
+        last_payload = classic_payload
+        for strategy_name, payload, strat_timeout in strategies:
             last_payload = payload
-            for attempt in range(1, media_retries + 1):
-                try:
-                    resp = requests.post(
-                        SEND2_SESSION_SEND_URL,
-                        json=payload,
-                        timeout=media_timeout,
-                    )
-                    logger.info(
-                        "MSG_OUT_RESULT | reply_from=%s | customer=%s | type=%s | strategy=%s | status=%s | body=%s",
-                        payload.get("from_number") or "(none)",
-                        clean_to,
-                        norm_type,
-                        strategy_name,
-                        resp.status_code,
-                        (resp.text or "")[:300],
-                    )
-                    from routing.hookdeck import tee_outbound
-                    tee_outbound(SEND2_SESSION_SEND_URL, payload, resp.status_code, resp.text, to=clean_to)
-                    if _send2_response_ok(resp.status_code, resp.text):
-                        return True
-                except Exception as e:
-                    last_err = e
-                    logger.warning(
-                        "send2.digital send failed for %s/%s (attempt %s/%s): %s",
-                        norm_type, strategy_name, attempt, media_retries, e,
-                    )
-
-        # 3) Image/doc as interactive CTA (known-working Send2 path for offerings).
-        try:
-            if norm_type == "image":
-                ok = send_whatsapp_cta_url(
-                    clean_to,
-                    cap or "Attachment",
-                    media_url,
-                    display_text="Open",
-                    image_url=media_url,
-                    tenant_id=tenant_id,
-                    timeout=media_timeout,
+            try:
+                resp = requests.post(
+                    SEND2_SESSION_SEND_URL,
+                    json=payload,
+                    timeout=strat_timeout,
                 )
-            else:
-                ok = send_whatsapp_cta_url(
-                    clean_to,
-                    cap or (fname or "Document"),
-                    media_url,
-                    display_text="Open file",
-                    image_url=None,
-                    tenant_id=tenant_id,
-                    timeout=media_timeout,
-                )
-            if ok:
                 logger.info(
-                    "MEDIA_SEND_CTA_FALLBACK_OK | to=%s | type=%s | url=%s",
+                    "MSG_OUT_RESULT | reply_from=%s | customer=%s | type=%s | strategy=%s | status=%s | body=%s",
+                    payload.get("from_number") or "(none)",
+                    clean_to,
+                    norm_type,
+                    strategy_name,
+                    resp.status_code,
+                    (resp.text or "")[:300],
+                )
+                from routing.hookdeck import tee_outbound
+                tee_outbound(SEND2_SESSION_SEND_URL, payload, resp.status_code, resp.text, to=clean_to)
+                if _send2_response_ok(resp.status_code, resp.text):
+                    _set_last_send2_error("")
+                    return True
+                _set_last_send2_error(
+                    f"{strategy_name} status={resp.status_code} body={(resp.text or '')[:180]}"
+                )
+                if _send2_hard_reject(resp.text):
+                    logger.warning(
+                        "MEDIA_STRATEGY_REJECTED | strategy=%s | type=%s | body=%s",
+                        strategy_name, norm_type, (resp.text or "")[:120],
+                    )
+            except Exception as e:
+                last_err = e
+                _set_last_send2_error(f"{strategy_name} exception: {e}")
+                logger.warning(
+                    "send2.digital send failed for %s/%s: %s",
+                    norm_type, strategy_name, e,
+                )
+
+        # CTA with image header (native-looking). May also hang if Send2 fetches the URL.
+        cta_body = cap or (fname if norm_type == "document" else "Attachment") or "Attachment"
+        cta_label = "Open file" if norm_type == "document" else "Open"
+        try:
+            ok = send_whatsapp_cta_url(
+                clean_to,
+                cta_body,
+                media_url,
+                display_text=cta_label,
+                image_url=media_url if norm_type == "image" else None,
+                tenant_id=tenant_id,
+                timeout=25,
+            )
+            if ok:
+                _set_last_send2_error("")
+                logger.info(
+                    "MEDIA_SEND_CTA_FALLBACK_OK | to=%s | type=%s | with_image=%s | url=%s",
+                    clean_to, norm_type, norm_type == "image", media_url[:120],
+                )
+                return True
+            _set_last_send2_error(get_last_send2_error() or "cta_with_image failed")
+        except Exception as e:
+            last_err = e
+            _set_last_send2_error(f"cta_with_image exception: {e}")
+            logger.warning("MEDIA_SEND_CTA_FALLBACK_FAILED | to=%s | err=%s", clean_to, e)
+
+        # Link-only CTA — no media fetch by Send2; same reliable path as text/offerings.
+        try:
+            ok = send_whatsapp_cta_url(
+                clean_to,
+                cta_body if cta_body != "Attachment" else f"Attachment: {fname or 'file'}",
+                media_url,
+                display_text=cta_label,
+                image_url=None,
+                tenant_id=tenant_id,
+                timeout=30,
+            )
+            if ok:
+                _set_last_send2_error("")
+                logger.info(
+                    "MEDIA_SEND_CTA_LINK_OK | to=%s | type=%s | url=%s",
                     clean_to, norm_type, media_url[:120],
                 )
                 return True
+            _set_last_send2_error(get_last_send2_error() or "cta_link failed")
         except Exception as e:
             last_err = e
-            logger.warning("MEDIA_SEND_CTA_FALLBACK_FAILED | to=%s | err=%s", clean_to, e)
+            _set_last_send2_error(f"cta_link exception: {e}")
+            logger.warning("MEDIA_SEND_CTA_LINK_FAILED | to=%s | err=%s", clean_to, e)
+
+        # Absolute last resort: session text with the public URL (docs-minimal payload).
+        try:
+            link_text = f"{cta_body}\n{media_url}".strip() if cta_body else media_url
+            text_payload = {
+                "user_name": username,
+                "password": password,
+                "contact_no": clean_to,
+                "message_type": "text",
+                "message": link_text,
+            }
+            last_payload = text_payload
+            resp = requests.post(SEND2_SESSION_SEND_URL, json=text_payload, timeout=20)
+            logger.info(
+                "MSG_OUT_RESULT | reply_from=%s | customer=%s | type=text | strategy=media_text_link | status=%s | body=%s",
+                text_payload.get("from_number") or "(none)",
+                clean_to,
+                resp.status_code,
+                (resp.text or "")[:300],
+            )
+            from routing.hookdeck import tee_outbound
+            tee_outbound(SEND2_SESSION_SEND_URL, text_payload, resp.status_code, resp.text, to=clean_to)
+            if _send2_response_ok(resp.status_code, resp.text):
+                _set_last_send2_error("")
+                logger.info(
+                    "MEDIA_SEND_TEXT_LINK_OK | to=%s | type=%s | url=%s",
+                    clean_to, norm_type, media_url[:120],
+                )
+                return True
+            _set_last_send2_error(
+                f"media_text_link status={resp.status_code} body={(resp.text or '')[:180]}"
+            )
+        except Exception as e:
+            last_err = e
+            _set_last_send2_error(f"media_text_link exception: {e}")
+            logger.warning("MEDIA_SEND_TEXT_LINK_FAILED | to=%s | err=%s", clean_to, e)
 
         from routing.hookdeck import tee_outbound
         tee_outbound(
@@ -904,8 +984,16 @@ def send_whatsapp_cta_url(
             # deliberate: the outbound tee is an observability side-channel;
             # its failure must never affect the actual send.
             logger.debug("TEE_OUTBOUND_FAILED | to=%s", clean_to, exc_info=True)
-        return _send2_response_ok(resp.status_code, resp.text)
+        ok = _send2_response_ok(resp.status_code, resp.text)
+        if ok:
+            _set_last_send2_error("")
+        else:
+            _set_last_send2_error(
+                f"cta status={resp.status_code} body={(resp.text or '')[:180]}"
+            )
+        return ok
     except Exception as e:
+        _set_last_send2_error(f"cta exception: {e}")
         logger.error("CTA_URL_FAILED | to=%s | error=%s", to, e)
         return False
 

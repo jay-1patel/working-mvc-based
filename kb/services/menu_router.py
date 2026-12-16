@@ -230,34 +230,32 @@ def build_main_menu_list(wa_id: str = None) -> dict:
 
 
 def build_product_catalog_list() -> dict:
-    """Build product catalog as an interactive list (by category).
+    """Build product catalog as an interactive list (by category)."""
+    from ..database import get_db_context
 
-    Strictly scoped to the request / resolved tenant — never a global product
-    dump (that mixed TrooGood chikki into spiritual chats).
-    """
-    from ..database import list_product_categories, list_products
-
-    try:
-        from routing.database import get_request_tenant
-        tid = get_request_tenant()
-    except Exception:
-        tid = None
-    categories = list_product_categories(active_only=True, tenant_id=tid) or []
+    with get_db_context() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT category FROM products WHERE is_active = 1 ORDER BY category"
+        ).fetchall()
+    categories = [r[0] for r in rows if r[0]]
 
     sections = []
     for cat in categories[:5]:
-        products = list_products(
-            category=cat, active_only=True, limit=10, tenant_id=tid,
-        )
+        with get_db_context() as conn:
+            products = conn.execute(
+                "SELECT id, name, short_description FROM products "
+                "WHERE category = ? AND is_active = 1 ORDER BY sort_order ASC LIMIT 10",
+                (cat,),
+            ).fetchall()
         if not products:
             continue
         cat_rows = [
             {
-                "id": f"product_{p.get('id')}",
-                "title": (p.get("name") or "")[:24],
-                "description": (p.get("short_description") or "")[:72],
+                "id": f"product_{r[0]}",
+                "title": (r[1] or "")[:24],
+                "description": (r[2] or "")[:72],
             }
-            for p in products
+            for r in products
         ]
         sections.append({"title": str(cat).title()[:24], "rows": cat_rows})
 

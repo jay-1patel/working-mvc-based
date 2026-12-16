@@ -1637,15 +1637,11 @@ def _fetch_all_categories() -> list:
     return sorted(categories)
 
 
-def _fetch_items_from_category(
-    category: str, limit: int = 10, tenant_id: str | None = None,
-) -> list:
-    """Fetch items from any category across products and faq (tenant-scoped)."""
+def _fetch_items_from_category(category: str, limit: int = 10) -> list:
+    """Fetch items from any category across products and faq."""
     from database import list_products
     items = []
-    for p in list_products(
-        category=category, active_only=True, limit=limit, tenant_id=tenant_id,
-    ):
+    for p in list_products(category=category, active_only=True, limit=limit):
         items.append({
             "id": f"prod_{p.get('id')}",
             "title": p.get("name"),
@@ -1654,17 +1650,8 @@ def _fetch_items_from_category(
             "type": "product",
             "price": p.get("price"),
         })
-    faq_flt: dict = {"source_file": category}
-    if tenant_id:
-        try:
-            from db.products import _resolve_tenant_ids
-            ids = [str(x) for x in _resolve_tenant_ids(tenant_id) if x is not None and str(x).strip()]
-        except Exception:
-            ids = [str(tenant_id)]
-        if ids:
-            faq_flt["tenant_id"] = {"$in": ids}
     faq_rows = _mongo_repo("faq_dataset").find(
-        faq_flt, sort=[("id", 1)], limit=limit,
+        {"source_file": category}, sort=[("id", 1)], limit=limit,
     )
     for r in faq_rows:
         items.append({
@@ -1694,13 +1681,11 @@ def _fetch_faq_by_keyword(keyword: str, limit: int = 5) -> list:
     return results
 
 
-def _fetch_banner_images(tenant_id: str | None = None) -> list:
-    """Get banner images from products with category='banner' (tenant-scoped)."""
+def _fetch_banner_images() -> list:
+    """Get banner images from products with category='banner'."""
     from database import list_products
     banners = []
-    for p in list_products(
-        category="banner", active_only=True, limit=3, tenant_id=tenant_id,
-    ):
+    for p in list_products(category="banner", active_only=True, limit=3):
         if p.get("media_url"):
             banners.append({
                 "id": p.get("id"),
@@ -1924,31 +1909,24 @@ def send_category_menu(to: str, category: str) -> bool:
     )
 
 
-def send_products_by_category(to: str, tenant_id: str | None = None) -> bool:
+def send_products_by_category(to: str) -> bool:
     from kb.database import list_products as _list_products
 
-    tid = _tenant_for_send(tenant_id, to)
     categories = sorted({
-        p["category"] for p in _list_products(
-            active_only=True, limit=500, tenant_id=tid,
-        )
+        p["category"] for p in _list_products(active_only=True, limit=500)
         if p.get("category")
     })
 
     if not categories:
-        return send_whatsapp_message(
-            to,
-            "No products available yet for this brand. Check back soon!",
-            tenant_id=tid,
-        )
+        return send_whatsapp_message(to, "No products available yet. Check back soon!")
 
-    banner_imgs = _fetch_banner_images(tenant_id=tid)
+    banner_imgs = _fetch_banner_images()
     if banner_imgs and banner_imgs[0].get("url"):
         send_image(to, banner_imgs[0]["url"])
 
     sections = []
     for cat in categories[:5]:
-        items = _fetch_items_from_category(cat, limit=10, tenant_id=tid)
+        items = _fetch_items_from_category(cat, limit=10)
         product_items = [i for i in items if i.get("type") == "product"]
         if product_items:
             cat_rows = []
@@ -1961,11 +1939,7 @@ def send_products_by_category(to: str, tenant_id: str | None = None) -> bool:
             sections.append({"title": cat.title(), "rows": cat_rows})
 
     if not sections:
-        return send_whatsapp_message(
-            to,
-            "No products available yet for this brand. Check back soon!",
-            tenant_id=tid,
-        )
+        return send_whatsapp_message(to, "No products available yet. Check back soon!")
 
     return send_interactive_list(
         to=to,
@@ -1974,7 +1948,6 @@ def send_products_by_category(to: str, tenant_id: str | None = None) -> bool:
         button_text="View Products",
         sections=sections,
         footer_text=f"{len(categories)} categories available",
-        tenant_id=tid,
     )
 
 

@@ -22,32 +22,21 @@ def _resolve_tenant(tenant_id: str = None) -> str:
     """Resolve the effective tenant using the same chain as WhatsApp routing.
 
     Resolution order:
-      1. Explicit ``tenant_id`` argument (admin pages / callers that know the brand)
-      2. Frontend Active Test Tenant (when set — empty callers only)
-      3. Request-scoped tenant from the inbound WhatsApp webhook
-      4. Single active tenant or DEFAULT_TENANT_ID — never a synthetic "default"
-
-    Request tenant must beat the env default: otherwise spiritual WhatsApp
-    calls that omit ``tenant_id`` (product list / brain tools) silently list
-    TrooGood / ecommerce catalogue rows under the spiritual brand name.
+      1. Frontend Active Test Tenant (when set — overrides empty callers)
+      2. Explicit ``tenant_id`` argument (admin pages editing one brand)
+      3. Single active tenant or DEFAULT_TENANT_ID — never a synthetic "default"
 
     Returns an empty string when no tenant can be resolved.
     """
-    if str(tenant_id or "").strip():
-        return str(tenant_id).strip()
     try:
         from shared.tenancy.resolver import active_test_tenant_id
         active = active_test_tenant_id()
-        if active:
+        if active and not str(tenant_id or "").strip():
             return str(active).strip()
     except Exception:
         logger.debug("ACTIVE_TEST_TENANT_LOOKUP_SKIPPED | _resolve_tenant", exc_info=True)
-    try:
-        req = get_request_tenant()
-        if req and str(req).strip():
-            return str(req).strip()
-    except Exception:
-        logger.debug("REQUEST_TENANT_LOOKUP_SKIPPED | _resolve_tenant", exc_info=True)
+    if str(tenant_id or "").strip():
+        return str(tenant_id).strip()
     try:
         from shared.tenancy.resolver import resolve_default_tenant
         val = resolve_default_tenant()
@@ -60,11 +49,17 @@ def _resolve_tenant_ids(tenant_id: str = None) -> list:
     """Return matching tenant identifiers (numeric id, slug, raw string)."""
     raw = str(tenant_id or "").strip()
     if not raw:
-        raw = _resolve_tenant(None)
-    if not raw:
-        # Never query with an empty tenant key — that used to match wrong rows
-        # or fall through to a global default catalogue.
-        return []
+        try:
+            from shared.tenancy.resolver import active_test_tenant_id, resolve_default_tenant
+            active = active_test_tenant_id()
+            if active:
+                raw = str(active).strip()
+            else:
+                val = resolve_default_tenant()
+                if val:
+                    raw = str(val).strip()
+        except Exception:
+            raw = os.environ.get("DEFAULT_TENANT_ID", "") or ""
 
     candidates = {raw}
     if raw.isdigit():
@@ -145,9 +140,6 @@ def _products_repo():
 
 def _tenant_filter(tenant_id: str = None) -> dict:
     t_ids = _resolve_tenant_ids(tenant_id)
-    if not t_ids:
-        # Match nothing — empty $in would be invalid / over-broad depending on driver.
-        return {"tenant_id": {"$in": []}}
     return {"tenant_id": {"$in": list(t_ids)}}
 
 
@@ -302,9 +294,6 @@ def product_slug_taken(slug: str, tenant_id: str = None) -> bool:
 
 def list_products(category: str = None, active_only: bool = True, limit: int = 100,
                   tenant_id: str = None) -> list:
-    t_ids = _resolve_tenant_ids(tenant_id)
-    if not t_ids:
-        return []
     if use_mongodb():
         flt = dict(_tenant_filter(tenant_id))
         if active_only:
@@ -315,6 +304,7 @@ def list_products(category: str = None, active_only: bool = True, limit: int = 1
             flt, sort=[("sort_order", 1), ("created_at", -1)], limit=limit
         )
         return [_deserialize_product(dict(r)) for r in rows]
+    t_ids = _resolve_tenant_ids(tenant_id)
     placeholders = ", ".join(["?"] * len(t_ids))
     query = f"SELECT * FROM products WHERE tenant_id IN ({placeholders})"
     params = list(t_ids)
@@ -331,9 +321,6 @@ def list_products(category: str = None, active_only: bool = True, limit: int = 1
 
 
 def count_products(category: str = None, active_only: bool = True, tenant_id: str = None) -> int:
-    t_ids = _resolve_tenant_ids(tenant_id)
-    if not t_ids:
-        return 0
     if use_mongodb():
         flt = dict(_tenant_filter(tenant_id))
         if active_only:
@@ -341,6 +328,7 @@ def count_products(category: str = None, active_only: bool = True, tenant_id: st
         if category:
             flt["category"] = category
         return int(_products_repo().count(flt))
+    t_ids = _resolve_tenant_ids(tenant_id)
     placeholders = ", ".join(["?"] * len(t_ids))
     query = f"SELECT COUNT(*) FROM products WHERE tenant_id IN ({placeholders})"
     params = list(t_ids)
@@ -355,9 +343,6 @@ def count_products(category: str = None, active_only: bool = True, tenant_id: st
 
 
 def list_product_categories(active_only: bool = True, tenant_id: str = None) -> list[str]:
-    t_ids = _resolve_tenant_ids(tenant_id)
-    if not t_ids:
-        return []
     if use_mongodb():
         flt = dict(_tenant_filter(tenant_id))
         flt["category"] = {"$ne": None}
@@ -370,6 +355,7 @@ def list_product_categories(active_only: bool = True, tenant_id: str = None) -> 
             if cat and cat not in seen:
                 seen.append(cat)
         return seen
+    t_ids = _resolve_tenant_ids(tenant_id)
     placeholders = ", ".join(["?"] * len(t_ids))
     query = f"SELECT DISTINCT category FROM products WHERE tenant_id IN ({placeholders}) AND category IS NOT NULL"
     params = list(t_ids)
@@ -629,9 +615,11 @@ def search_products(query: str, limit: int = 20, tenant_id: str = None) -> list:
                 return True
         return False
 
-    tid = _resolve_tenant(tenant_id)
-    if not tid:
-        return []
+    try:
+        from shared.tenancy.resolver import resolve_default_tenant
+    except Exception:
+        resolve_default_tenant = lambda: "default"  # noqa: E731
+    tid = str(tenant_id or "").strip() or resolve_default_tenant()
 
     words = [w for w in _re.findall(r"[a-zA-Z]{2,}", query.lower())]
     if not words:
@@ -752,14 +740,11 @@ def search_products(query: str, limit: int = 20, tenant_id: str = None) -> list:
 
 
 def get_products_by_category(category: str, limit: int = 50, tenant_id: str = None) -> list:
-    tid = _resolve_tenant(tenant_id)
-    if not tid:
-        return []
     if use_mongodb():
         rows = _products_repo().find(
             {
                 "is_active": 1,
-                "tenant_id": tid,
+                "tenant_id": _resolve_tenant(tenant_id),
                 "category": category,
             },
             sort=[("sort_order", 1)],
@@ -771,7 +756,7 @@ def get_products_by_category(category: str, limit: int = 50, tenant_id: str = No
             """SELECT * FROM products
                WHERE is_active = 1 AND tenant_id = ? AND category = ?
                ORDER BY sort_order ASC LIMIT ?""",
-            (tid, category, limit),
+            (_resolve_tenant(tenant_id), category, limit),
         ).fetchall()
     return [_deserialize_product(dict(r)) for r in rows]
 

@@ -351,16 +351,6 @@ def _iter_profile_menu_buttons(profile):
     return out
 
 
-# Navigation pseudo-buttons are injected by the bot (not tenant menu rows).
-# Webhook must not treat them as "no longer available".
-NAVIGATION_MENU_BUTTON_IDS = frozenset({
-    "menu_back",
-    "menu_back_parent",
-    "main_menu",
-    "menu_change_language",
-})
-
-
 def profile_button_status(button_id: str, wa_id: str = "", tenant_id: Optional[str] = None):
     """Return (exists, enabled) for a profile menu button and its feature gate.
 
@@ -368,14 +358,12 @@ def profile_button_status(button_id: str, wa_id: str = "", tenant_id: Optional[s
     ``menu.submenus``, not only ``menu.buttons``. Looking at top-level only
     made every nested tap look "no longer available" in the webhook gate.
     """
-    raw_id = str(button_id or "").strip()
-    if raw_id in NAVIGATION_MENU_BUTTON_IDS or raw_id.startswith("lang_"):
-        return True, True
     profile = get_profile_for(wa_id, tenant_id)
     if profile is None:
         # No tenant profile to validate against — do not block the tap
         # (hard-coded / fallback menus would otherwise look "unavailable").
         return True, True
+    raw_id = str(button_id or "").strip()
     button = next(
         (b for b in _iter_profile_menu_buttons(profile) if _button_id(b) == raw_id),
         None,

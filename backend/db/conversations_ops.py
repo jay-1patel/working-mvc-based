@@ -252,6 +252,16 @@ def _enrich_language_history_row(row: dict) -> dict:
     return row
 
 
+def _with_media_fields(row: dict) -> dict:
+    """Every history row carries media_url ("" when nothing attached)."""
+    out = dict(row or {})
+    out["media_url"] = str(out.get("media_url") or "")
+    out["media_type"] = str(out.get("media_type") or "")
+    out["attachment_name"] = str(out.get("attachment_name") or "")
+    out["attachment_type"] = str(out.get("attachment_type") or "")
+    return out
+
+
 def tenant_chat_history(
     *,
     tenant_id: str,
@@ -286,7 +296,7 @@ def tenant_chat_history(
                     for field in ("wa_id", "sender_name", "message", "response")
                 ):
                     continue
-            out.append(_enrich_language_history_row(dict(row)))
+            out.append(_with_media_fields(_enrich_language_history_row(dict(row))))
             if len(out) >= limit:
                 break
         return {"history": out}
@@ -310,7 +320,7 @@ def tenant_chat_history(
         sql += " ORDER BY ch.created_at DESC LIMIT ?"
         params.append(limit)
         rows = conn.execute(sql, params).fetchall()
-        return {"history": [_enrich_language_history_row(dict(r)) for r in rows]}
+        return {"history": [_with_media_fields(_enrich_language_history_row(dict(r))) for r in rows]}
     finally:
         conn.close()
 

@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import base64
 import logging
@@ -1950,13 +1951,167 @@ async def read_attachment_upload(
         ),
     )
 
+def _compress_chat_image(content: bytes, filename: str) -> tuple[bytes, str, str | None]:
+    """Downscale large inbox images so Send2 can fetch them before its read timeout.
+
+    Returns ``(bytes, ext, media_type)``. Non-images / failures return the original.
+    """
+    ext = Path(filename).suffix.lower() or ".png"
+    # Keep small files as-is (Send2 hang is mostly large/slow public fetches).
+    if len(content) <= 350_000:
+        return content, ext, None
+    try:
+        from io import BytesIO
+        from PIL import Image
+    except Exception:
+        return content, ext, None
+    try:
+        img = Image.open(BytesIO(content))
+        img.load()
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        elif img.mode == "L":
+            img = img.convert("RGB")
+        max_side = 1280
+        w, h = img.size
+        if max(w, h) > max_side:
+            img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        out = BytesIO()
+        img.save(out, format="JPEG", quality=82, optimize=True)
+        compressed = out.getvalue()
+        if not compressed or len(compressed) >= len(content):
+            return content, ext, None
+        logger.info(
+            "CHAT_ATTACH_COMPRESS | %s | %s -> %s bytes",
+            filename, len(content), len(compressed),
+        )
+        return compressed, ".jpg", "image/jpeg"
+    except Exception:
+        logger.warning("CHAT_ATTACH_COMPRESS_SKIP | %s", filename, exc_info=True)
+        return content, ext, None
+
+
+def _public_media_reachable(url: str, *, expect_image: bool = False) -> bool:
+    """True when PUBLIC_BASE_URL actually serves the bytes (not a JSON 404 envelope)."""
+    if not url.startswith(("http://", "https://")):
+        return False
+    try:
+        import requests
+        resp = requests.head(url, timeout=8, allow_redirects=True)
+        ctype = (resp.headers.get("content-type") or "").lower()
+        # Some stacks only implement GET; fall back when HEAD is empty/odd.
+        if resp.status_code >= 400 or "json" in ctype or (expect_image and not ctype.startswith("image/")):
+            resp = requests.get(url, timeout=12, stream=True, allow_redirects=True)
+            ctype = (resp.headers.get("content-type") or "").lower()
+            # Read a tiny prefix so we do not pull multi-MB bodies on failure pages.
+            try:
+                next(resp.iter_content(256), b"")
+            finally:
+                resp.close()
+        if resp.status_code != 200:
+            return False
+        if "json" in ctype:
+            return False
+        if expect_image and not ctype.startswith("image/"):
+            return False
+        return True
+    except Exception:
+        logger.debug("CHAT_ATTACH_PUBLIC_CHECK_FAIL | url=%s", url[:160], exc_info=True)
+        return False
+
+
+def _mirror_chat_attachment_to_peers(stored_name: str, content: bytes, media_type: str | None) -> list[str]:
+    """Push the exact stored filename to peer API hosts that front PUBLIC_BASE_URL."""
+    try:
+        from routing.config import CHAT_ATTACH_MIRROR_BASES, CHAT_ATTACH_MIRROR_TOKEN
+    except Exception:
+        return []
+    bases = list(CHAT_ATTACH_MIRROR_BASES or [])
+    token = str(CHAT_ATTACH_MIRROR_TOKEN or "").strip()
+    if not bases or not stored_name or not content:
+        return []
+    import requests
+    ok_hosts: list[str] = []
+    for base in bases:
+        url = f"{base}/api/admin/internal/mirror/chat_attachment"
+        try:
+            resp = requests.post(
+                url,
+                headers={"X-Mirror-Token": token} if token else {},
+                files={
+                    "file": (
+                        stored_name,
+                        content,
+                        media_type or "application/octet-stream",
+                    )
+                },
+                data={"filename": stored_name},
+                timeout=30,
+            )
+            if resp.status_code < 300:
+                ok_hosts.append(base)
+                logger.info("CHAT_ATTACH_MIRROR_OK | host=%s | file=%s", base, stored_name)
+            else:
+                logger.warning(
+                    "CHAT_ATTACH_MIRROR_FAIL | host=%s | status=%s | body=%s",
+                    base, resp.status_code, (resp.text or "")[:160],
+                )
+        except Exception as exc:
+            logger.warning("CHAT_ATTACH_MIRROR_ERR | host=%s | err=%s", base, exc)
+    return ok_hosts
+
+
+@router.post("/internal/mirror/chat_attachment")
+async def mirror_chat_attachment_receive(request: Request):
+    """Receive a chat attachment mirrored from a peer API host.
+
+    Writes the exact ``filename`` into ``chat_attachments`` so PUBLIC_BASE_URL
+    paths match the uploader. Protected by ``X-Mirror-Token``.
+    """
+    try:
+        from routing.config import CHAT_ATTACH_MIRROR_TOKEN
+        expected = str(CHAT_ATTACH_MIRROR_TOKEN or "").strip()
+    except Exception:
+        expected = "chat-attach-mirror"
+    got = str(request.headers.get("X-Mirror-Token") or "").strip()
+    if expected and got != expected:
+        raise HTTPException(status_code=403, detail="Invalid mirror token")
+
+    form = await request.form()
+    upload = form.get("file")
+    stored_name = str(form.get("filename") or getattr(upload, "filename", "") or "").strip()
+    stored_name = os.path.basename(stored_name)
+    if not stored_name or not re.match(r"^[A-Za-z0-9._-]+$", stored_name):
+        raise HTTPException(status_code=400, detail="filename required")
+    if upload is None or not hasattr(upload, "read"):
+        raise HTTPException(status_code=400, detail="file required")
+    content = await upload.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="empty file")
+    if len(content) > MAX_ATTACHMENT_BYTES:
+        raise HTTPException(status_code=413, detail="file too large")
+
+    os.makedirs(CHAT_ATTACHMENTS_DIR, exist_ok=True)
+    dest = os.path.join(CHAT_ATTACHMENTS_DIR, stored_name)
+    with open(dest, "wb") as handle:
+        handle.write(content)
+    logger.info("CHAT_ATTACH_MIRROR_RECV | file=%s | bytes=%s", stored_name, len(content))
+    return {"status": "ok", "filename": stored_name, "size": len(content)}
+
+
 async def store_chat_attachment(filename: str, content: bytes, media_type: str | None = None) -> dict:
     """Save a chat/inbox attachment and return a public WhatsApp-ready URL.
 
     Images and documents are always served directly from this backend.
+    When this host is not the PUBLIC_BASE_URL origin, the file is mirrored to
+    peer hosts so Send2/WhatsApp can fetch it.
     """
     ext = Path(filename).suffix.lower()
     is_image = (media_type or "").startswith("image/") or ext in _IMAGE_EXTS
+    if is_image:
+        content, ext, compressed_type = _compress_chat_image(content, filename)
+        if compressed_type:
+            media_type = compressed_type
     safe_ext = ext if 0 < len(ext) <= 10 else (".png" if is_image else ".bin")
     stored = f"{uuid.uuid4().hex}{safe_ext}"
     local_path = os.path.join(CHAT_ATTACHMENTS_DIR, stored)
@@ -1973,6 +2128,22 @@ async def store_chat_attachment(filename: str, content: bytes, media_type: str |
     api_url = f"{base}{api_path}" if base else api_path
 
     logger.info("CHAT_ATTACH_LOCAL | %s -> %s", filename, public_url)
+
+    # Dual-host fix: .114 local disk is invisible to leewaybook.in (.43).
+    if base and not _public_media_reachable(public_url, expect_image=is_image):
+        mirrored = await run_in_threadpool(
+            _mirror_chat_attachment_to_peers,
+            stored,
+            content,
+            media_type or ("image/jpeg" if is_image else "application/octet-stream"),
+        )
+        if mirrored and not _public_media_reachable(public_url, expect_image=is_image):
+            logger.warning(
+                "CHAT_ATTACH_PUBLIC_STILL_MISSING | url=%s | mirrored=%s",
+                public_url, mirrored,
+            )
+        elif mirrored:
+            logger.info("CHAT_ATTACH_PUBLIC_OK | url=%s | via_mirror=%s", public_url, mirrored)
 
     return {
         "url": public_url,

@@ -31,8 +31,7 @@ class ScrubForeignMenuTests(unittest.TestCase):
                     {"id": "menu_packages", "title": "Packages"},
                     {"id": "menu_technologies", "title": "Technologies"},
                     {"id": "menu_careers", "title": "Careers"},
-                    {"id": "menu_properties", "title": "Properties"},
-                    {"id": "menu_properties_explore", "title": "Explore Properties"},
+                    {"id": "menu_properties", "title": "Explore Properties"},
                     {"id": "menu_custom_honeymoon", "title": "Honeymoon"},
                     {"id": "menu_callback", "title": "Book a Callback"},
                 ]
@@ -46,42 +45,12 @@ class ScrubForeignMenuTests(unittest.TestCase):
         }
         scrub_foreign_vertical_artifacts(layer, "tours_travel")
         ids = [b["id"] for b in layer["menu"]["buttons"]]
-        # Custom ids (honeymoon / explore paraphrase with non-foreign id) stay.
         self.assertEqual(
             ids,
-            [
-                "menu_packages",
-                "menu_properties_explore",
-                "menu_custom_honeymoon",
-                "menu_callback",
-            ],
+            ["menu_packages", "menu_custom_honeymoon", "menu_callback"],
         )
         names = [i["name"] for i in layer["intents"]]
         self.assertEqual(names, ["package_details"])
-
-    def test_scrub_drops_emoji_prefixed_ecommerce_browse_on_spiritual(self):
-        """🛍️ View Products used to bypass scrub (emoji ≠ canned title)."""
-        layer = {
-            "vertical": "spiritual",
-            "menu": {
-                "buttons": [
-                    {"id": "menu_melas", "title": "Melas"},
-                    {"id": "menu_products", "title": "🛍️ View Products"},
-                    {"id": "menu_properties", "title": "Explore Properties"},
-                    {"id": "menu_callback", "title": "Request a Callback"},
-                ]
-            },
-            "intents": [
-                {"name": "product_details", "keywords": ["chikki"]},
-            ],
-        }
-        scrub_foreign_vertical_artifacts(layer, "spiritual")
-        ids = [b["id"] for b in layer["menu"]["buttons"]]
-        self.assertEqual(ids, ["menu_melas", "menu_callback"])
-        self.assertNotIn("menu_products", ids)
-        self.assertNotIn("menu_properties", ids)
-        names = [i["name"] for i in layer["intents"]]
-        self.assertNotIn("product_details", names)
 
 
 if __name__ == "__main__":

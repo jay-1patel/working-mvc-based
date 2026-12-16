@@ -212,7 +212,6 @@ def _inbox_media_url_candidates(url: str) -> list[str]:
         seen.add(abs_url)
         ordered.append(abs_url)
 
-    _add(raw)
     try:
         from kb.services.whatsapp import resolve_public_media_url
         resolved = resolve_public_media_url(raw)
@@ -229,7 +228,8 @@ def _inbox_media_url_candidates(url: str) -> list[str]:
         _add(f"/uploaded_files/chat_attachments/{name}")
         _add(f"/api/uploads/chat/{name}")
     # One absolute URL — duplicate path retries only burn Send2 timeouts.
-    return ordered[:1]
+    _add(raw)
+    return ordered
 
 
 def _media_fields_from_text(*parts: str) -> dict:
@@ -480,7 +480,9 @@ def _thread_entry(
         "tenant_id": row.get("tenant_id"),
         "created_at": row.get("created_at"),
     }
-    attach = _attachment_from_row(row)
+    # Row media is always outbound (bot/agent send); the user bubble of the
+    # same turn must not show the attachment as if the customer sent it.
+    attach = _attachment_from_row(row) if role in ("bot", "agent") else None
     # Always expose media_url on every bubble (URL when attached, else "").
     entry["media_url"] = (attach or {}).get("url") or ""
     if attach:
@@ -534,13 +536,15 @@ def _format_thread_messages(rows: list) -> list:
                     suffix="0_user",
                 )
             )
-        if bot_text:
+        if bot_text or _attachment_from_row(item):
             messages.append(
                 _thread_entry(
                     row=item,
                     role="bot",
                     name="bot",
-                    text=bot_text,
+                    text=bot_text or (
+                        f"[attachment:{item.get('attachment_name') or 'file'}]"
+                    ),
                     suffix="1_bot",
                 )
             )
@@ -1145,10 +1149,11 @@ def reply_to_customer(
     resolved = attach_url
     try:
         from routing.whatsapp import send_whatsapp_message
-        # Media first (native image/document), then caption as follow-up text.
-        # When an attachment was requested, native media must succeed — do not
-        # silently report success after text-only delivery (mobile then shows
-        # only the message).
+        # Media first (native image/document). Caption rides on the media payload —
+        # do not send a second text bubble after media_ok (that looked like
+        # document + link/caption on WhatsApp).
+        # When an attachment was requested, native media must succeed — never
+        # fall back to text-only (mobile then shows only the message).
         if send_as_media:
             is_image = (
                 attach_type == "image"
@@ -1166,7 +1171,7 @@ def reply_to_customer(
                         tenant_id=tenant_id,
                         caption=message or None,
                         filename=None if is_image else attach_name,
-                        timeout=30,
+                        timeout=90,
                         retries=1,
                     )
                 )
@@ -1182,35 +1187,49 @@ def reply_to_customer(
                     "INBOX_MEDIA_NATIVE_FAILED | wa=%s | tenant=%s | tried=%s",
                     wa_id, tenant_id, [c[:120] for c in candidates[:4]],
                 )
-        if send_as_media and media_ok and message:
-            # Caption also rides on the media payload when supported; still send a
-            # follow-up text so providers without caption still show the words.
-            text_ok = bool(send_whatsapp_message(wa_id, message, tenant_id=tenant_id))
-            if not text_ok:
-                logger.warning(
-                    "INBOX_CAPTION_FAILED_MEDIA_OK | wa=%s | tenant=%s",
-                    wa_id, tenant_id,
-                )
-        elif send_as_media and not media_ok:
-            # Last resort before 502: one text with caption + tappable link.
-            link_line = "📎 %s: %s" % (attach_name, resolved or attach_url)
-            fallback = ((message + "\n" + link_line).strip() if message else link_line)
-            text_ok = bool(send_whatsapp_message(wa_id, fallback, tenant_id=tenant_id))
+        if send_as_media:
+            # Attachment path: success only when WhatsApp got the media bubble.
+            text_ok = False
+            sent = bool(media_ok)
         elif message:
             text_ok = bool(send_whatsapp_message(wa_id, message, tenant_id=tenant_id))
-        sent = bool(media_ok or text_ok)
+            sent = bool(text_ok)
+        else:
+            sent = False
     except HTTPException:
         raise
     except Exception as exc:
         logger.error(f"inbox reply send failed: {exc}")
         sent = False
-    if not sent:
-        raise HTTPException(status_code=502, detail="WhatsApp message could not be sent")
     if send_as_media and not media_ok:
-        logger.error(
-            "INBOX_MEDIA_PARTIAL | wa=%s | tenant=%s | text_ok=%s | "
-            "native media failed; customer may only have a text link",
-            wa_id, tenant_id, text_ok,
+        send2_detail = ""
+        try:
+            from routing.whatsapp import get_last_send2_error
+            send2_detail = get_last_send2_error()
+        except Exception:
+            send2_detail = ""
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                "WhatsApp attachment could not be delivered. "
+                "Check PUBLIC_BASE_URL media is publicly fetchable "
+                "(uploads on 172.16.16.114 are not served by leewaybook.in/.43). "
+                + (f"Send2: {send2_detail}" if send2_detail else "Retry or check Send2 credentials/session window.")
+            ),
+        )
+    if not sent:
+        send2_detail = ""
+        try:
+            from routing.whatsapp import get_last_send2_error
+            send2_detail = get_last_send2_error()
+        except Exception:
+            send2_detail = ""
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                "WhatsApp message could not be sent"
+                + (f" — Send2: {send2_detail}" if send2_detail else "")
+            ),
         )
 
     try:
@@ -1541,3 +1560,4 @@ def customer_360(
     if not digits:
         raise HTTPException(status_code=400, detail="wa_id / mobile number required")
     return customer_360_view(tenant_id, digits, limit)
+ 
